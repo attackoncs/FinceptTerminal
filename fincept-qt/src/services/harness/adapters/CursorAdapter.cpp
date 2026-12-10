@@ -8,6 +8,7 @@
 #include "services/harness/adapters/AdapterSupport.h"
 #include "services/harness/parsers/CursorStreamParser.h"
 
+#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -27,14 +28,14 @@ using namespace cursor_adapter_detail;
 
 CursorAdapter::CursorAdapter() {
     desc_.id = QStringLiteral("cursor");
-    desc_.display_name = QStringLiteral("Cursor CLI");
+    desc_.display_name = QCoreApplication::translate("CursorAdapter", "Cursor CLI");
     desc_.vendor = QStringLiteral("Cursor");
     desc_.install_url = QStringLiteral("https://cursor.com/docs/cli");
 #ifndef Q_OS_WIN
     desc_.install_command = QStringLiteral("curl https://cursor.com/install | bash");
 #endif
     desc_.docs_url = QStringLiteral("https://cursor.com/docs/cli");
-    desc_.signin_hint = QStringLiteral("Run `agent login` in a terminal, or set CURSOR_API_KEY.");
+    desc_.signin_hint = QCoreApplication::translate("CursorAdapter", "Run `agent login` in a terminal, or set CURSOR_API_KEY.");
     desc_.signin_command = QStringLiteral("agent login");
     desc_.executable_names = {QStringLiteral("agent")};
     desc_.transport = Transport::PrintJsonl;
@@ -59,7 +60,8 @@ CursorAdapter::CursorAdapter() {
     desc_.api_key_env_vars = {QString::fromLatin1(kCursorKeyVar)};
     desc_.run_mcp_server_name = QString::fromLatin1(kMcpServerName); // "fincept_community" (EditionIdentity.h)
     desc_.beta = true;
-    desc_.beta_note = QStringLiteral("Written from Cursor's CLI documentation; not yet checked against a recorded run");
+    desc_.beta_note = QCoreApplication::translate(
+        "CursorAdapter", "Written from Cursor's CLI documentation; not yet checked against a recorded run");
 }
 
 QStringList CursorAdapter::candidate_paths(const DetectContext& ctx) const {
@@ -128,46 +130,50 @@ LaunchPlan CursorAdapter::build_command(const RunSpec& spec, const Installation&
     Q_UNUSED(inst);
     LaunchPlan plan;
     if (spec.chat) {
-        plan.error = QStringLiteral("Chat calls through Cursor CLI are not available yet.");
+        plan.error = QCoreApplication::translate("CursorAdapter", "Chat calls through Cursor CLI are not available yet.");
         return plan;
     }
     if (spec.permission == PermissionMode::FullAccess) {
-        plan.error = QStringLiteral("Full access is not available for Cursor CLI runs.");
+        plan.error = QCoreApplication::translate("CursorAdapter", "Full access is not available for Cursor CLI runs.");
         return plan;
     }
     if (spec.mcp) {
-        plan.error = QStringLiteral("Cursor CLI has no per-run MCP option in print mode. Add the terminal's MCP server "
-                                    "to Cursor under CONNECT, or run without terminal tools.");
+        plan.error = QCoreApplication::translate(
+            "CursorAdapter",
+            "Cursor CLI has no per-run MCP option in print mode. Add the terminal's MCP server "
+            "to Cursor under CONNECT, or run without terminal tools.");
         return plan;
     }
     if (!spec.effort.isEmpty()) {
-        plan.error = QStringLiteral("Cursor CLI has no documented reasoning-effort option.");
+        plan.error = QCoreApplication::translate("CursorAdapter", "Cursor CLI has no documented reasoning-effort option.");
         return plan;
     }
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Cursor CLI has no turn limit option.");
+        plan.error = QCoreApplication::translate("CursorAdapter", "Cursor CLI has no turn limit option.");
         return plan;
     }
     if (!spec.json_schema.isEmpty()) {
-        plan.error = QStringLiteral("A response schema is not available for Cursor CLI runs.");
+        plan.error = QCoreApplication::translate("CursorAdapter", "A response schema is not available for Cursor CLI runs.");
         return plan;
     }
     if (spec.prompt.trimmed().isEmpty()) {
-        plan.error = QStringLiteral("The prompt is empty.");
+        plan.error = QCoreApplication::translate("CursorAdapter", "The prompt is empty.");
         return plan;
     }
     if (!spec.model.isEmpty() && !cua_sup::valid_model_id(spec.model)) {
-        plan.error = QStringLiteral("The model name “%1” is not valid.").arg(spec.model.left(60));
+        plan.error =
+            QCoreApplication::translate("CursorAdapter", "The model name “%1” is not valid.").arg(spec.model.left(60));
         return plan;
     }
     const bool resume = !spec.resume_session_id.isEmpty();
     if (resume && !cua_sup::valid_session_id(spec.resume_session_id)) {
-        plan.error = QStringLiteral("The session id to resume is not valid.");
+        plan.error = QCoreApplication::translate("CursorAdapter", "The session id to resume is not valid.");
         return plan;
     }
     const QString prompt = resume ? spec.prompt : cua_cad::wrap_codex_prompt(spec.system_prompt, spec.prompt);
     if (prompt.size() > cua_sup::kArgvTextBudgetChars) {
-        plan.error = QStringLiteral("The prompt is too long for Cursor CLI's command line (%1 characters; at most %2).")
+        plan.error = QCoreApplication::translate(
+                         "CursorAdapter", "The prompt is too long for Cursor CLI's command line (%1 characters; at most %2).")
                          .arg(prompt.size())
                          .arg(cua_sup::kArgvTextBudgetChars);
         return plan;
@@ -191,7 +197,7 @@ LaunchPlan CursorAdapter::mcp_config_for_run(const McpEndpoint& endpoint, const 
     Q_UNUSED(endpoint);
     Q_UNUSED(spec);
     LaunchPlan plan;
-    plan.error = QStringLiteral("Cursor CLI has no per-run MCP option in print mode.");
+    plan.error = QCoreApplication::translate("CursorAdapter", "Cursor CLI has no per-run MCP option in print mode.");
     return plan;
 }
 
@@ -228,8 +234,10 @@ std::optional<McpRegistration> CursorAdapter::mcp_registration(const McpEndpoint
             .toJson(QJsonDocument::Indented));
     r.config_path_hint = QStringLiteral("~/.cursor/mcp.json");
     r.token_from_env = false;
-    r.note = QStringLiteral("Merge this entry into \"mcpServers\" in Cursor's mcp.json (copying fills in the token) "
-                            "and update it whenever the token changes.");
+    r.note = QCoreApplication::translate(
+        "CursorAdapter",
+        "Merge this entry into \"mcpServers\" in Cursor's mcp.json (copying fills in the token) "
+        "and update it whenever the token changes.");
     return r;
 }
 

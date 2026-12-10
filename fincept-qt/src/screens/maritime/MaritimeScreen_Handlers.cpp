@@ -355,7 +355,7 @@ void MaritimeScreen::on_places_found(QVector<services::maritime::GeoPlace> place
     for (int i = 0; i < places.size(); ++i) {
         const auto& p = places[i];
         auto* name = new QTableWidgetItem(p.display_name);
-        name->setToolTip(QString("%1\nbbox: %2,%3 → %4,%5")
+        name->setToolTip(tr("%1\nbbox: %2,%3 → %4,%5")
                              .arg(p.display_name)
                              .arg(p.min_lat, 0, 'f', 3)
                              .arg(p.min_lng, 0, 'f', 3)
@@ -781,7 +781,7 @@ void MaritimeScreen::on_ports_found(QVector<services::maritime::PortRecord> port
         // detail without burning a column for fields most rows won't have.
         auto* name = new QTableWidgetItem(p.name);
         if (!p.locode.isEmpty())
-            name->setToolTip(QString("%1\nUN/LOCODE: %2").arg(p.name, p.locode));
+            name->setToolTip(tr("%1\nUN/LOCODE: %2").arg(p.name, p.locode));
         ports_table_->setItem(i, 0, name);
         ports_table_->setItem(i, 1, new QTableWidgetItem(p.country));
         ports_table_->setItem(i, 2, new QTableWidgetItem(services::maritime::port_source_name(p.source)));
@@ -993,7 +993,7 @@ void MaritimeScreen::update_map(const QVector<VesselData>& vessels, bool fit_cam
         if (stat_moving_)
             stat_moving_->setText(QString::number(moving));
         if (stat_speed_)
-            stat_speed_->setText(speed_n > 0 ? QString("%1 kn").arg(speed_sum / speed_n, 0, 'f', 1)
+            stat_speed_->setText(speed_n > 0 ? tr("%1 kn").arg(speed_sum / speed_n, 0, 'f', 1)
                                              : QStringLiteral("—"));
     }
     map_widget_->set_pins(pins);

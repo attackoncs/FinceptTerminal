@@ -3,6 +3,7 @@
 // MarketDataNodes "FRED Economic Data" workflow node.
 #pragma once
 
+#include <QCoreApplication>
 #include <QPair>
 #include <QString>
 #include <QStringList>
@@ -17,24 +18,24 @@ struct FredPreset {
 
 inline const QVector<FredPreset>& fred_presets() {
     static const QVector<FredPreset> kPresets = {
-        {"-- Custom series ID --", ""},
-        {"Real GDP (GDPC1)", "GDPC1"},
-        {"Nominal GDP (GDP)", "GDP"},
-        {"CPI All Items (CPIAUCSL)", "CPIAUCSL"},
-        {"Core CPI (CPILFESL)", "CPILFESL"},
-        {"Unemployment Rate (UNRATE)", "UNRATE"},
-        {"Federal Funds Rate (FEDFUNDS)", "FEDFUNDS"},
-        {"10-Year Treasury Yield (DGS10)", "DGS10"},
-        {"2-Year Treasury Yield (DGS2)", "DGS2"},
-        {"30-Year Mortgage Rate (MORTGAGE30US)", "MORTGAGE30US"},
-        {"M2 Money Supply (M2SL)", "M2SL"},
-        {"Personal Savings Rate (PSAVERT)", "PSAVERT"},
-        {"Industrial Production (INDPRO)", "INDPRO"},
-        {"Retail Sales (RSXFS)", "RSXFS"},
-        {"Housing Starts (HOUST)", "HOUST"},
-        {"Trade Balance (BOPGSTB)", "BOPGSTB"},
-        {"VIX Volatility Index (VIXCLS)", "VIXCLS"},
-        {"S&P 500 (SP500)", "SP500"},
+        {QCoreApplication::translate("EconomicsPresets", "-- Custom series ID --"), ""},
+        {QCoreApplication::translate("EconomicsPresets", "Real GDP (GDPC1)"), "GDPC1"},
+        {QCoreApplication::translate("EconomicsPresets", "Nominal GDP (GDP)"), "GDP"},
+        {QCoreApplication::translate("EconomicsPresets", "CPI All Items (CPIAUCSL)"), "CPIAUCSL"},
+        {QCoreApplication::translate("EconomicsPresets", "Core CPI (CPILFESL)"), "CPILFESL"},
+        {QCoreApplication::translate("EconomicsPresets", "Unemployment Rate (UNRATE)"), "UNRATE"},
+        {QCoreApplication::translate("EconomicsPresets", "Federal Funds Rate (FEDFUNDS)"), "FEDFUNDS"},
+        {QCoreApplication::translate("EconomicsPresets", "10-Year Treasury Yield (DGS10)"), "DGS10"},
+        {QCoreApplication::translate("EconomicsPresets", "2-Year Treasury Yield (DGS2)"), "DGS2"},
+        {QCoreApplication::translate("EconomicsPresets", "30-Year Mortgage Rate (MORTGAGE30US)"), "MORTGAGE30US"},
+        {QCoreApplication::translate("EconomicsPresets", "M2 Money Supply (M2SL)"), "M2SL"},
+        {QCoreApplication::translate("EconomicsPresets", "Personal Savings Rate (PSAVERT)"), "PSAVERT"},
+        {QCoreApplication::translate("EconomicsPresets", "Industrial Production (INDPRO)"), "INDPRO"},
+        {QCoreApplication::translate("EconomicsPresets", "Retail Sales (RSXFS)"), "RSXFS"},
+        {QCoreApplication::translate("EconomicsPresets", "Housing Starts (HOUST)"), "HOUST"},
+        {QCoreApplication::translate("EconomicsPresets", "Trade Balance (BOPGSTB)"), "BOPGSTB"},
+        {QCoreApplication::translate("EconomicsPresets", "VIX Volatility Index (VIXCLS)"), "VIXCLS"},
+        {QCoreApplication::translate("EconomicsPresets", "S&P 500 (SP500)"), "SP500"},
     };
     return kPresets;
 }

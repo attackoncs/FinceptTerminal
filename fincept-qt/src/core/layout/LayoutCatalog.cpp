@@ -711,14 +711,14 @@ Result<void> LayoutCatalog::export_to(const LayoutId& id, const QString& path) {
         LOG_WARN(kCatalogTag, logf("Layout export failed", {{"layout", id.to_string()},
                                                             {"path", log_path(path)},
                                                             {"error", f.errorString()}}));
-        return Result<void>::err(("Export open failed: " + f.errorString()).toStdString());
+        return Result<void>::err(tr("Export open failed: %1").arg(f.errorString()).toStdString());
     }
     f.write(QJsonDocument(wr.value().to_json()).toJson(QJsonDocument::Indented));
     if (!f.commit()) {
         LOG_WARN(kCatalogTag, logf("Layout export failed", {{"layout", id.to_string()},
                                                             {"path", log_path(path)},
                                                             {"error", f.errorString()}}));
-        return Result<void>::err(("Export write failed: " + f.errorString()).toStdString());
+        return Result<void>::err(tr("Export write failed: %1").arg(f.errorString()).toStdString());
     }
     return Result<void>::ok();
 }
@@ -767,16 +767,17 @@ Result<void> LayoutCatalog::set_last_loaded_id(const LayoutId& id) {
 Result<LayoutId> LayoutCatalog::import_from(const QString& path) {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly))
-        return Result<LayoutId>::err(("Import open failed: " + f.errorString()).toStdString());
+        return Result<LayoutId>::err(tr("Import open failed: %1").arg(f.errorString()).toStdString());
     const QByteArray bytes = f.readAll();
     f.close();
 
     QJsonParseError err;
     const QJsonDocument doc = QJsonDocument::fromJson(bytes, &err);
     if (err.error != QJsonParseError::NoError)
-        return Result<LayoutId>::err(("Parse error: " + err.errorString()).toStdString());
+        return Result<LayoutId>::err(tr("Parse error: %1").arg(err.errorString()).toStdString());
     if (!doc.isObject())
-        return Result<LayoutId>::err("Import failed: file is not a layout (JSON root is not an object)");
+        return Result<LayoutId>::err(
+            tr("Import failed: file is not a layout (JSON root is not an object)").toStdString());
 
     layout::Workspace w = layout::Workspace::from_json(doc.object());
     // Mint a fresh id so two users importing the same shared file don't

@@ -8,6 +8,7 @@
 #include "services/harness/adapters/AdapterSupport.h"
 #include "services/harness/parsers/GeminiStreamParser.h"
 
+#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -27,14 +28,16 @@ using namespace gemini_adapter_detail;
 
 GeminiAdapter::GeminiAdapter() {
     desc_.id = QStringLiteral("gemini");
-    desc_.display_name = QStringLiteral("Gemini CLI");
+    desc_.display_name = QCoreApplication::translate("GeminiAdapter", "Gemini CLI");
     desc_.vendor = QStringLiteral("Google");
     desc_.install_url = QStringLiteral("https://geminicli.com/docs/");
     desc_.install_command = QStringLiteral("npm install -g @google/gemini-cli");
     desc_.docs_url = QStringLiteral("https://geminicli.com/docs/");
-    desc_.signin_hint = QStringLiteral("Set GEMINI_API_KEY to a paid Gemini API key in the environment the terminal "
-                                       "starts from. The terminal never uses Gemini CLI's Google sign-in: Google's "
-                                       "terms do not allow third-party software to use it.");
+    desc_.signin_hint = QCoreApplication::translate(
+        "GeminiAdapter",
+        "Set GEMINI_API_KEY to a paid Gemini API key in the environment the terminal "
+        "starts from. The terminal never uses Gemini CLI's Google sign-in: Google's "
+        "terms do not allow third-party software to use it.");
     desc_.executable_names = {QStringLiteral("gemini")};
     desc_.transport = Transport::PrintJsonl;
     Capabilities& c = desc_.caps;
@@ -59,8 +62,10 @@ GeminiAdapter::GeminiAdapter() {
     desc_.api_key_only = true;
     desc_.run_mcp_server_name = QString::fromLatin1(kMcpServerName); // "fincept_community" (EditionIdentity.h)
     desc_.beta = true;
-    desc_.beta_note = QStringLiteral("Written from the Gemini CLI documentation and source; not yet checked against a "
-                                     "recorded run");
+    desc_.beta_note = QCoreApplication::translate(
+        "GeminiAdapter",
+        "Written from the Gemini CLI documentation and source; not yet checked against a "
+        "recorded run");
 }
 
 QStringList GeminiAdapter::candidate_paths(const DetectContext& ctx) const {
@@ -98,9 +103,10 @@ AuthStatus GeminiAdapter::auth_hint(const DetectContext& ctx) const {
     a.api_key_env_present = ctx.has_env(QString::fromLatin1(kGeminiKeyVar));
     if (a.api_key_env_present) {
         a.method = QStringLiteral("api_key");
-        a.note = QStringLiteral("GEMINI_API_KEY is set.");
+        a.note = QCoreApplication::translate("GeminiAdapter", "GEMINI_API_KEY is set.");
     } else {
-        a.note = QStringLiteral("GEMINI_API_KEY is not set — runs need a paid Gemini API key.");
+        a.note = QCoreApplication::translate("GeminiAdapter",
+                                             "GEMINI_API_KEY is not set — runs need a paid Gemini API key.");
     }
     return a;
 }
@@ -122,12 +128,15 @@ QVector<ModelInfo> GeminiAdapter::builtin_models(const QString& version) const {
         const char* id;
         const char* label;
     };
-    static const Alias kAliases[] = {{"auto", "Auto"}, {"pro", "Pro"}, {"flash", "Flash"}, {"flash-lite", "Flash-Lite"}};
+    static const Alias kAliases[] = {{"auto", QT_TRANSLATE_NOOP("GeminiAdapter", "Auto")},
+                                     {"pro", "Pro"},
+                                     {"flash", "Flash"},
+                                     {"flash-lite", "Flash-Lite"}};
     QVector<ModelInfo> out;
     for (const Alias& a : kAliases) {
         ModelInfo m;
         m.id = QString::fromLatin1(a.id);
-        m.label = QString::fromLatin1(a.label);
+        m.label = QCoreApplication::translate("GeminiAdapter", a.label);
         out.append(m);
     }
     return out;
@@ -143,54 +152,60 @@ LaunchPlan GeminiAdapter::build_command(const RunSpec& spec, const Installation&
     Q_UNUSED(inst);
     LaunchPlan plan;
     if (spec.chat) {
-        plan.error = QStringLiteral("Chat calls through Gemini CLI are not available yet.");
+        plan.error = QCoreApplication::translate("GeminiAdapter", "Chat calls through Gemini CLI are not available yet.");
         return plan;
     }
     if (!spec.api_key_env_present) {
-        plan.error = QStringLiteral("Gemini CLI runs need a paid Gemini API key: set GEMINI_API_KEY. Google's terms do "
-                                    "not allow third-party software to use Gemini CLI's Google sign-in, so the "
-                                    "terminal never runs it that way.");
+        plan.error = QCoreApplication::translate(
+            "GeminiAdapter",
+            "Gemini CLI runs need a paid Gemini API key: set GEMINI_API_KEY. Google's terms do "
+            "not allow third-party software to use Gemini CLI's Google sign-in, so the "
+            "terminal never runs it that way.");
         return plan;
     }
     if (spec.permission == PermissionMode::FullAccess) {
-        plan.error = QStringLiteral("Full access is not available for Gemini CLI runs.");
+        plan.error = QCoreApplication::translate("GeminiAdapter", "Full access is not available for Gemini CLI runs.");
         return plan;
     }
     if (spec.mcp) {
-        plan.error = QStringLiteral("Gemini CLI has no per-run MCP option. Add the terminal's MCP server to Gemini "
-                                    "CLI's settings under CONNECT, or run without terminal tools.");
+        plan.error = QCoreApplication::translate(
+            "GeminiAdapter",
+            "Gemini CLI has no per-run MCP option. Add the terminal's MCP server to Gemini "
+            "CLI's settings under CONNECT, or run without terminal tools.");
         return plan;
     }
     if (!spec.effort.isEmpty()) {
-        plan.error = QStringLiteral("Gemini CLI has no reasoning-effort option.");
+        plan.error = QCoreApplication::translate("GeminiAdapter", "Gemini CLI has no reasoning-effort option.");
         return plan;
     }
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Gemini CLI has no turn limit option.");
+        plan.error = QCoreApplication::translate("GeminiAdapter", "Gemini CLI has no turn limit option.");
         return plan;
     }
     if (!spec.json_schema.isEmpty()) {
-        plan.error = QStringLiteral("A response schema is not available for Gemini CLI runs.");
+        plan.error = QCoreApplication::translate("GeminiAdapter", "A response schema is not available for Gemini CLI runs.");
         return plan;
     }
     if (spec.prompt.trimmed().isEmpty()) {
-        plan.error = QStringLiteral("The prompt is empty.");
+        plan.error = QCoreApplication::translate("GeminiAdapter", "The prompt is empty.");
         return plan;
     }
     if (!spec.model.isEmpty() && !gma_sup::valid_model_id(spec.model)) {
-        plan.error = QStringLiteral("The model name “%1” is not valid.").arg(spec.model.left(60));
+        plan.error =
+            QCoreApplication::translate("GeminiAdapter", "The model name “%1” is not valid.").arg(spec.model.left(60));
         return plan;
     }
     const bool resume = !spec.resume_session_id.isEmpty();
     if (resume && !gma_sup::valid_uuid(spec.resume_session_id)) {
         // -r also takes "latest" or an index; only a session id is ever passed.
-        plan.error = QStringLiteral("The session id to resume is not valid.");
+        plan.error = QCoreApplication::translate("GeminiAdapter", "The session id to resume is not valid.");
         return plan;
     }
     // No system-prompt flag: the context is wrapped into the first prompt only.
     const QString prompt = resume ? spec.prompt : gma_cad::wrap_codex_prompt(spec.system_prompt, spec.prompt);
     if (prompt.size() > gma_sup::kArgvTextBudgetChars) {
-        plan.error = QStringLiteral("The prompt is too long for Gemini CLI's command line (%1 characters; at most %2).")
+        plan.error = QCoreApplication::translate(
+                         "GeminiAdapter", "The prompt is too long for Gemini CLI's command line (%1 characters; at most %2).")
                          .arg(prompt.size())
                          .arg(gma_sup::kArgvTextBudgetChars);
         return plan;
@@ -216,7 +231,7 @@ LaunchPlan GeminiAdapter::mcp_config_for_run(const McpEndpoint& endpoint, const 
     Q_UNUSED(endpoint);
     Q_UNUSED(spec);
     LaunchPlan plan;
-    plan.error = QStringLiteral("Gemini CLI has no per-run MCP option.");
+    plan.error = QCoreApplication::translate("GeminiAdapter", "Gemini CLI has no per-run MCP option.");
     return plan;
 }
 
@@ -256,9 +271,11 @@ std::optional<McpRegistration> GeminiAdapter::mcp_registration(const McpEndpoint
             .toJson(QJsonDocument::Indented));
     r.config_path_hint = QStringLiteral("~/.gemini/settings.json");
     r.token_from_env = false;
-    r.note = QStringLiteral("Gemini CLI stores the token as a literal header, so the terminal does not add the server "
-                            "for you. Run the command yourself, or merge the entry into \"mcpServers\" in your "
-                            "settings.json (copying fills in the token); repeat it whenever the token changes.");
+    r.note = QCoreApplication::translate(
+        "GeminiAdapter",
+        "Gemini CLI stores the token as a literal header, so the terminal does not add the server "
+        "for you. Run the command yourself, or merge the entry into \"mcpServers\" in your "
+        "settings.json (copying fills in the token); repeat it whenever the token changes.");
     return r;
 }
 

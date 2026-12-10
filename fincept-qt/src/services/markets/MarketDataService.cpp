@@ -84,12 +84,15 @@ bool mds_looks_rate_limited(const QString& code, const QString& text) {
 // ("quote", "sparkline data", "price history (1mo, 1d)").
 QString mds_default_message(const QString& code, const QString& symbol, const QString& what) {
     if (code == QLatin1String("not_found"))
-        return QStringLiteral("%1: symbol not found on Yahoo Finance (it may be delisted, or need an exchange "
-                              "suffix such as .NS)")
+        return QCoreApplication::translate("MarketDataService",
+                                           "%1: symbol not found on Yahoo Finance (it may be delisted, or need an "
+                                           "exchange suffix such as .NS)")
             .arg(symbol);
     if (code == QLatin1String("network"))
-        return QStringLiteral("Could not reach Yahoo Finance for %1 (network error)").arg(symbol);
-    return QStringLiteral("No %1 returned for %2 by Yahoo Finance").arg(what, symbol);
+        return QCoreApplication::translate("MarketDataService", "Could not reach Yahoo Finance for %1 (network error)")
+            .arg(symbol);
+    return QCoreApplication::translate("MarketDataService", "No %1 returned for %2 by Yahoo Finance")
+        .arg(what, symbol);
 }
 
 // Turn a script/worker error (`code` may be empty for older scripts) into
@@ -105,8 +108,9 @@ MdsFailure mds_classify(const QString& code, const QString& raw, const QString& 
         MdsFailure f;
         f.rate_limited = true;
         if (retry_after_s <= 0) {
-            f.message = QStringLiteral("Yahoo Finance is rate limiting requests (too many requests) - retrying "
-                                       "automatically in a minute");
+            f.message = QCoreApplication::translate("MarketDataService",
+                                                  "Yahoo Finance is rate limiting requests (too many requests) - "
+                                                  "retrying automatically in a minute");
             f.retry_after = mds_kRateLimitRetry;
             return f;
         }
@@ -513,8 +517,9 @@ void MarketDataService::refresh(const QStringList& topics) {
             if (parts.size() == 3)
                 hist_reqs.append({t, parts.at(0), parts.at(1), parts.at(2)});
             else
-                mds_publish_failure(t, {QStringLiteral("Malformed history topic (expected "
-                                                       "market:history:<symbol>:<period>:<interval>)"),
+                mds_publish_failure(t, {QCoreApplication::translate("MarketDataService",
+                                                                    "Malformed history topic (expected "
+                                                                    "market:history:<symbol>:<period>:<interval>)"),
                                         datahub::DataHub::kNegativeCacheRetry});
         }
     }
@@ -579,8 +584,10 @@ void MarketDataService::refresh(const QStringList& topics) {
                 // widgets that depend on these topics would spin forever on
                 // producer failure.
                 // A failed reply may still carry the script's code / retry hint.
-                const MdsFailure f = mds_classify(root.value("code").toString(), err, QString(),
-                                                  QStringLiteral("Market data refresh failed"), mds_retry_after_s(root));
+                const MdsFailure f =
+                    mds_classify(root.value("code").toString(), err, QString(),
+                                 QCoreApplication::translate("MarketDataService", "Market data refresh failed"),
+                                 mds_retry_after_s(root));
                 if (f.rate_limited)
                     ++self->traffic_.rate_limited;
                 // Logged when the batch starts failing or the reason changes; repeats
@@ -677,10 +684,12 @@ void MarketDataService::refresh(const QStringList& topics) {
                     // pass below reports it.
                     if (!row_err.isEmpty() && !quote_errors.contains(sym) && quote_wanted.contains(sym)) {
                         quotes_seen.insert(sym);
-                        fail(quote_topic(sym), mds_classify(q.value("code").toString(), row_err, sym,
-                                                            mds_default_message(q.value("code").toString(), sym,
-                                                                                QStringLiteral("quote")),
-                                                            mds_retry_after_s(q)));
+                        fail(quote_topic(sym),
+                             mds_classify(q.value("code").toString(), row_err, sym,
+                                          mds_default_message(
+                                              q.value("code").toString(), sym,
+                                              QCoreApplication::translate("MarketDataService", "quote")),
+                                          mds_retry_after_s(q)));
                     }
                     continue;
                 }
@@ -714,7 +723,9 @@ void MarketDataService::refresh(const QStringList& topics) {
                     retry_s = root_retry_s;
                 }
                 fail(quote_topic(s),
-                     mds_classify(code, reason, s, mds_default_message(code, s, QStringLiteral("quote")), retry_s));
+                     mds_classify(code, reason, s,
+                                  mds_default_message(code, s, QCoreApplication::translate("MarketDataService", "quote")),
+                                  retry_s));
             }
 
             // Sparklines — {sym: [closes]}, or {"error": "..."} when the whole
@@ -752,7 +763,10 @@ void MarketDataService::refresh(const QStringList& topics) {
                     continue;
                 fail(sparkline_topic(s),
                      mds_classify(spark_code, spark_total_error, s,
-                                  mds_default_message(spark_code, s, QStringLiteral("sparkline data")), spark_retry_s));
+                                  mds_default_message(
+                                      spark_code, s,
+                                      QCoreApplication::translate("MarketDataService", "sparkline data")),
+                                  spark_retry_s));
             }
 
             // Histories — array of {symbol, period, interval, points[], error?, code?}.
@@ -777,7 +791,7 @@ void MarketDataService::refresh(const QStringList& topics) {
                 const QString herr = h.value("error").toString();
                 if (!herr.isEmpty() || pts.isEmpty()) {
                     const QString code = h.value("code").toString();
-                    const QString what = QStringLiteral("price history (%1, %2)").arg(per, ivl);
+                    const QString what = QCoreApplication::translate("MarketDataService", "price history (%1, %2)").arg(per, ivl);
                     fail(topic,
                          mds_classify(code, herr, sym, mds_default_message(code, sym, what), mds_retry_after_s(h)));
                     continue;
@@ -801,7 +815,8 @@ void MarketDataService::refresh(const QStringList& topics) {
             for (const auto& h : hist_reqs) {
                 if (hists_seen.contains(h.topic))
                     continue;
-                const QString what = QStringLiteral("price history (%1, %2)").arg(h.period, h.interval);
+                const QString what =
+                    QCoreApplication::translate("MarketDataService", "price history (%1, %2)").arg(h.period, h.interval);
                 fail(h.topic, mds_classify(QString(), QString(), h.symbol, mds_default_message(QString(), h.symbol, what)));
             }
             if (saw_rate_limit)
@@ -925,7 +940,9 @@ void MarketDataService::refresh_info(const QStringList& symbols) {
                     retry_s = mds_retry_after_s(e);
                 }
                 const MdsFailure f =
-                    mds_classify(code, reason, s, mds_default_message(code, s, QStringLiteral("fundamentals")), retry_s);
+                    mds_classify(code, reason, s,
+                                 mds_default_message(code, s, QCoreApplication::translate("MarketDataService", "fundamentals")),
+                                 retry_s);
                 saw_rate_limit = saw_rate_limit || f.rate_limited;
                 mds_publish_failure(info_topic(s), f);
             }
@@ -1213,7 +1230,8 @@ void MarketDataService::flush_batch() {
                 LOG_DEBUG("MarketData", QString("Fetched %1 quotes (cached)").arg(all_quotes.size()));
             } else {
                 const MdsFailure f =
-                    mds_classify(QString(), result.error, QString(), QStringLiteral("Quote fetch failed"));
+                    mds_classify(QString(), result.error, QString(),
+                                 QCoreApplication::translate("MarketDataService", "Quote fetch failed"));
                 batch_failure = f.message;
                 saw_rate_limit = f.rate_limited;
                 LOG_WARN("MarketData", "Batch fetch failed: " + result.error.left(300));
@@ -1231,15 +1249,17 @@ void MarketDataService::flush_batch() {
                     if (!e.isEmpty()) {
                         const QString code = e.value("code").toString();
                         return mds_classify(code, e.value("message").toString(), s,
-                                            mds_default_message(code, s, QStringLiteral("quote")),
+                                            mds_default_message(code, s, QCoreApplication::translate("MarketDataService", "quote")),
                                             mds_retry_after_s(e))
                             .message;
                     }
                 }
-                return syms.size() == 1 ? mds_default_message(QString(), syms.first(), QStringLiteral("quote"))
-                                        : QStringLiteral("No quotes returned by Yahoo Finance for %1")
-                                              .arg(syms.mid(0, 5).join(QStringLiteral(", ")) +
-                                                   (syms.size() > 5 ? QStringLiteral(", ...") : QString()));
+                return syms.size() == 1
+                           ? mds_default_message(QString(), syms.first(),
+                                                 QCoreApplication::translate("MarketDataService", "quote"))
+                           : QCoreApplication::translate("MarketDataService", "No quotes returned by Yahoo Finance for %1")
+                                 .arg(syms.mid(0, 5).join(QStringLiteral(", ")) +
+                                      (syms.size() > 5 ? QStringLiteral(", ...") : QString()));
             };
 
             // Fan out results to each waiting callback: what it was served before

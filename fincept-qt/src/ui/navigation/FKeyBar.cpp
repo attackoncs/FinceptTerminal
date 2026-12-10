@@ -1,5 +1,6 @@
 #include "ui/navigation/FKeyBar.h"
 
+#include "core/i18n/TabBarCatalog.h"
 #include "ui/theme/Theme.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/widgets/MnemonicText.h"
@@ -30,13 +31,9 @@ TabBar::TabBar(QWidget* parent) : QWidget(parent) {
     tab_layout_->setContentsMargins(4, 0, 4, 0);
     tab_layout_->setSpacing(2);
 
-    tab_defs_ = {
-        {"dashboard", "DASHBOARD"},   {"markets", "MARKETS"},      {"crypto_trading", "CRYPTO"},
-        {"equity_trading", "EQUITY"}, {"portfolio", "PORTFOLIO"},  {"news", "NEWS"},
-        {"ai_chat", "AI CHAT"},       {"backtesting", "BACKTEST"}, {"algo_trading", "ALGO"},
-        {"node_editor", "NODES"},     {"code_editor", "CODE"},     {"ai_quant_lab", "QUANT LAB"},
-        {"quantlib", "QUANTLIB"},     {"settings", "SETTINGS"},    {"profile", "PROFILE"},
-    };
+    // Labels: TabBarCatalog msgids + fincept_*.ts (context fincept::ui::TabBar).
+    for (const auto& e : fincept::i18n::TabBarCatalog::entries())
+        tab_defs_.push_back({e.id, e.msgid});
     for (const auto& def : tab_defs_)
         add_tab(def);
     scroll_area->setWidget(container);
@@ -128,10 +125,9 @@ void TabBar::update_overflow() {
 }
 
 void TabBar::retranslateUi() {
-    // Tab definitions and button order are stable — walk in parallel and
-    // reapply translated text + tooltip via the source label as the tr() key.
+    // msgid → current language via TabBarCatalog (explicit Linguist context).
     for (int i = 0; i < tab_defs_.size() && i < tab_buttons_.size(); ++i) {
-        const QString text = tr(tab_defs_[i].source_label.toUtf8().constData());
+        const QString text = fincept::i18n::TabBarCatalog::label(tab_defs_[i].source_label);
         tab_buttons_[i]->setText(text);
         tab_buttons_[i]->setToolTip(text);
     }

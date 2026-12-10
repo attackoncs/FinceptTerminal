@@ -4,6 +4,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QDate>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -20,10 +21,21 @@ static constexpr const char* kUnComtradeColor = "#0891B2"; // cyan
 } // namespace
 
 // ISO numeric reporter codes for major economies
-static const QList<QPair<QString, QString>> kReporters = {
-    {"United States", "842"}, {"China", "156"},  {"Germany", "276"}, {"Japan", "392"},  {"United Kingdom", "826"},
-    {"France", "251"},        {"India", "699"},  {"Brazil", "76"},   {"Canada", "124"}, {"South Korea", "410"},
-    {"Australia", "36"},      {"Russia", "643"}, {"Mexico", "484"},  {"World", "0"},
+static const QList<QPair<const char*, QString>> kReporters = {
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "United States"), "842"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "China"), "156"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "Germany"), "276"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "Japan"), "392"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "United Kingdom"), "826"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "France"), "251"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "India"), "699"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "Brazil"), "76"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "Canada"), "124"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "South Korea"), "410"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "Australia"), "36"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "Russia"), "643"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "Mexico"), "484"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnComtradePanel", "World"), "0"},
 };
 
 UnComtradePanel::UnComtradePanel(QWidget* parent) : EconPanelBase(kUnComtradeSourceId, kUnComtradeColor, parent) {
@@ -52,7 +64,7 @@ void UnComtradePanel::build_controls(QHBoxLayout* thl) {
 
     reporter_combo_ = new QComboBox;
     for (const auto& p : kReporters)
-        reporter_combo_->addItem(p.first, p.second);
+        reporter_combo_->addItem(tr(p.first), p.second);
     reporter_combo_->setMinimumHeight(26);
 
     flow_combo_ = new QComboBox;
@@ -126,9 +138,9 @@ void UnComtradePanel::on_result(const QString& request_id, const services::Econo
         // One row per commodity line for a single year is a cross-section, not a
         // time series — the aggregate stat cards would be meaningless.
         set_stats_visible(cmd_combo_->currentData().toString() == QLatin1String("TOTAL"));
-        const QString title = "UN Comtrade: " + reporter_combo_->currentText() + " — " +
-                              flow_combo_->currentText() + " " + period_combo_->currentText() + " (" +
-                              cmd_combo_->currentText() + ")";
+        const QString title = tr("UN Comtrade: %1 — %2 %3 (%4)")
+                                  .arg(reporter_combo_->currentText(), flow_combo_->currentText(),
+                                       period_combo_->currentText(), cmd_combo_->currentText());
         display(arr, title);
         LOG_DEBUG("UnComtradePanel", QString("Displayed %1 rows").arg(arr.size()));
     }
@@ -151,6 +163,10 @@ void UnComtradePanel::retranslateUi() {
         year_lbl_->setText(tr("YEAR"));
     if (cmd_lbl_)
         cmd_lbl_->setText(tr("COMMODITY"));
+    if (reporter_combo_) {
+        for (int i = 0; i < kReporters.size() && i < reporter_combo_->count(); ++i)
+            reporter_combo_->setItemText(i, tr(kReporters[i].first));
+    }
     if (flow_combo_ && flow_combo_->count() >= 4) {
         flow_combo_->setItemText(0, tr("Exports"));
         flow_combo_->setItemText(1, tr("Imports"));

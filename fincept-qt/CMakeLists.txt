@@ -35,6 +35,14 @@ endif()
 
 project(FinceptTerminal VERSION 4.5.3 LANGUAGES C CXX)
 
+# CMake 3.31 on some EL10 / WSL hosts leaves CMAKE_EXECUTABLE_FORMAT unset.
+# Ninja then falsely errors at generate time with "requires changing an RPATH
+# ... unless on an ELF-based platform" even though we are on Linux. Force ELF
+# so install-time RPATH rewriting is allowed and build-tree RPATHs stay intact.
+if(UNIX AND NOT APPLE AND NOT CMAKE_EXECUTABLE_FORMAT)
+    set(CMAKE_EXECUTABLE_FORMAT "ELF")
+endif()
+
 # Strip C/C++ flags out of RC invocations — rc.exe only understands /D, /I, /fo.
 if(WIN32)
     set(CMAKE_RC_FLAGS "/nologo" CACHE STRING "" FORCE)
@@ -561,19 +569,22 @@ set(CMAKE_SKIP_INSTALL_RULES TRUE CACHE BOOL "" FORCE)
 
 # ── Qt6::GuiPrivate availability check ───────────────────────────────────────
 # QXlsx requires Qt6::GuiPrivate (uses private/qzipreader_p.h internally).
-# The Qt6::GuiPrivate target is created as a side-effect of loading Qt6::Gui
-# (which is pulled in by Qt6::Widgets above). There is NO separate cmake
-# package called "Qt6GuiPrivate" — so find_package(Qt6 COMPONENTS GuiPrivate)
-# always fails. The correct check is: if(TARGET Qt6::GuiPrivate).
 #
-# The official Qt installer (jurplel/install-qt-action, aqtinstall) always
-# includes private headers. System Qt packages require an extra package:
+# Qt <= 6.9: GuiPrivate was often created as a side-effect of loading Qt6::Gui.
+# Qt >= 6.10: private modules are separate CMake packages and are NOT loaded
+# automatically unless QT_FIND_PRIVATE_MODULES is set, or you find them
+# explicitly via find_package(Qt6 COMPONENTS GuiPrivate).
+#
+# System Qt packages require an extra package:
 #   Ubuntu/Debian : sudo apt-get install qt6-base-private-dev
-#   Fedora        : sudo dnf install qt6-qtbase-private-devel
+#   Fedora/RHEL   : sudo dnf install qt6-qtbase-private-devel  (often in CRB)
 #   Arch Linux    : qt6-base (private headers included by default)
 #   macOS Homebrew: included by default
 # When private headers are absent, QXlsx is disabled and Excel export shows
 # a "not available" message rather than crashing or failing to build.
+if(NOT TARGET Qt6::GuiPrivate)
+    find_package(Qt6 ${_FINCEPT_QT_VER_ARGS} QUIET COMPONENTS GuiPrivate)
+endif()
 if(TARGET Qt6::GuiPrivate)
     set(FINCEPT_HAS_PRIVATE_HEADERS TRUE)
 else()
@@ -583,7 +594,7 @@ else()
         "  Qt6::GuiPrivate not found — Excel export (QXlsx) will be disabled.\n"
         "  To enable it, install Qt6 private headers:\n"
         "    Ubuntu/Debian : sudo apt-get install qt6-base-private-dev\n"
-        "    Fedora        : sudo dnf install qt6-qtbase-private-devel\n"
+        "    Fedora/RHEL   : sudo dnf install qt6-qtbase-private-devel\n"
         "    Arch Linux    : qt6-base (already includes private headers)\n"
         "    macOS Homebrew: already included\n"
         "    CI/official   : jurplel/install-qt-action always includes them\n"
@@ -738,6 +749,22 @@ endforeach()
 # PATCH_COMMAND removes -framework AGL which was deleted in macOS 14 (Sonoma).
 # Uses a portable CMake script instead of sed (sed is unavailable in MSVC
 # Developer Command Prompt on Windows and is fragile across platforms).
+#
+# Interrupted GitHub clones leave an empty _deps/qgeoview-src while the
+# populate stamp still says "done", so MakeAvailable skips re-fetch and no
+# qgeoview target is created. Detect that and wipe the tree before Declare.
+set(_FINCEPT_QGV_SRC "${CMAKE_BINARY_DIR}/_deps/qgeoview-src")
+if(IS_DIRECTORY "${_FINCEPT_QGV_SRC}"
+   AND NOT EXISTS "${_FINCEPT_QGV_SRC}/lib/CMakeLists.txt")
+    message(STATUS
+        "QGeoView: incomplete FetchContent tree at ${_FINCEPT_QGV_SRC} — resetting")
+    file(REMOVE_RECURSE
+        "${_FINCEPT_QGV_SRC}"
+        "${CMAKE_BINARY_DIR}/_deps/qgeoview-build"
+        "${CMAKE_BINARY_DIR}/_deps/qgeoview-subbuild")
+endif()
+unset(_FINCEPT_QGV_SRC)
+
 FetchContent_Declare(
     QGeoView
     GIT_REPOSITORY https://github.com/AmonRaNet/QGeoView.git
@@ -753,6 +780,12 @@ set(QGV_BUILD_SAMPLES OFF CACHE BOOL "" FORCE)
 set(QGV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(QGeoView)
+if(NOT TARGET qgeoview)
+    message(FATAL_ERROR
+        "QGeoView did not create target 'qgeoview'. Delete "
+        "'${CMAKE_BINARY_DIR}/_deps/qgeoview-*' and reconfigure "
+        "(usually caused by an interrupted GitHub clone).")
+endif()
 # QGeoView has anonymous-namespace symbol clashes under unity build
 set_target_properties(qgeoview PROPERTIES UNITY_BUILD OFF)
 # Silence upstream warnings so CI's -Werror doesn't fail on third-party code.
@@ -903,6 +936,7 @@ set(CORE_SOURCES
     src/core/session/SessionManager.cpp
     src/core/session/ScreenStateManager.cpp
     src/core/i18n/LanguageManager.cpp
+    src/core/i18n/TabBarCatalog.cpp
     src/core/currency/CurrencyManager.cpp
     src/core/keys/KeyConfigManager.cpp
     src/core/keys/WindowCycler.cpp
@@ -4651,15 +4685,17 @@ add_custom_command(TARGET FinceptTerminal POST_BUILD
 #
 # Sourcing strategy (in priority order):
 #   1. -DFINCEPT_YTDLP_EXE=/abs/path/to/yt-dlp[.exe]  — explicit override (air-gapped builds)
-#   2. Auto-download the pinned release from GitHub at configure time, verified by SHA-256.
+#   2. yt-dlp already on PATH (local/dev machines; avoids a GitHub round-trip)
+#   3. Auto-download the pinned release from GitHub at configure time, verified by SHA-256
+#      (opt-in via -DFINCEPT_DOWNLOAD_YTDLP=ON — used by CI/release)
 #
-# The download is the default so a clean checkout on any platform self-provisions
-# yt-dlp with zero machine setup. The pinned version + hashes make it reproducible
-# and tamper-evident. Bump FINCEPT_YTDLP_VERSION + the three hashes together when
-# upgrading (hashes come from the release's SHA2-256SUMS file).
+# Default download is OFF so slow/blocked GitHub access does not stall local
+# configure. Release/CI builds pass -DFINCEPT_DOWNLOAD_YTDLP=ON (and usually
+# -DFINCEPT_REQUIRE_BUNDLED_YTDLP=ON). Bump FINCEPT_YTDLP_VERSION + the three
+# hashes together when upgrading (hashes come from the release's SHA2-256SUMS).
 set(FINCEPT_YTDLP_EXE "" CACHE FILEPATH "Path to yt-dlp executable to bundle (overrides auto-download)")
 set(FINCEPT_YTDLP_VERSION "2026.03.17" CACHE STRING "Pinned yt-dlp release tag to download")
-option(FINCEPT_DOWNLOAD_YTDLP "Auto-download yt-dlp at configure time if no override is set" ON)
+option(FINCEPT_DOWNLOAD_YTDLP "Auto-download yt-dlp at configure time if no local copy is found" OFF)
 # Default OFF so a transient network failure doesn't hard-block local dev builds.
 # Set ON for official release builds so a missing yt-dlp fails the build loudly.
 option(FINCEPT_REQUIRE_BUNDLED_YTDLP "Fail configure if yt-dlp can't be provisioned" OFF)
@@ -4682,8 +4718,22 @@ if(FINCEPT_YTDLP_EXE AND EXISTS "${FINCEPT_YTDLP_EXE}")
     # 1. Explicit override.
     set(FINCEPT_YTDLP_TO_BUNDLE "${FINCEPT_YTDLP_EXE}")
     message(STATUS "yt-dlp: using override ${FINCEPT_YTDLP_EXE}")
-elseif(FINCEPT_DOWNLOAD_YTDLP)
-    # 2. Auto-download the pinned, hash-verified release into the build tree.
+else()
+    # 2. Prefer a system install so local configure never waits on GitHub.
+    if(WIN32)
+        find_program(_FINCEPT_YTDLP_SYSTEM NAMES yt-dlp.exe yt-dlp)
+    else()
+        find_program(_FINCEPT_YTDLP_SYSTEM NAMES yt-dlp)
+    endif()
+    if(_FINCEPT_YTDLP_SYSTEM)
+        set(FINCEPT_YTDLP_TO_BUNDLE "${_FINCEPT_YTDLP_SYSTEM}")
+        message(STATUS "yt-dlp: using system ${_FINCEPT_YTDLP_SYSTEM}")
+    endif()
+    unset(_FINCEPT_YTDLP_SYSTEM)
+endif()
+
+if(NOT FINCEPT_YTDLP_TO_BUNDLE AND FINCEPT_DOWNLOAD_YTDLP)
+    # 3. Auto-download the pinned, hash-verified release into the build tree.
     # The download dir must not be named "yt-dlp": on Linux that is exactly the
     # POST_BUILD target <bin_dir>/yt-dlp below, so the copy landed back inside
     # the directory and no runnable yt-dlp ever sat beside the binary (#415).
@@ -4703,6 +4753,10 @@ elseif(FINCEPT_DOWNLOAD_YTDLP)
         file(SHA256 "${FINCEPT_YTDLP_DL_FILE}" _ytdlp_existing_hash)
         if(_ytdlp_existing_hash STREQUAL "${FINCEPT_YTDLP_SHA256}")
             set(_ytdlp_need_download FALSE)
+            message(STATUS "yt-dlp: reusing cached ${FINCEPT_YTDLP_DL_FILE}")
+        else()
+            message(STATUS "yt-dlp: discarding corrupt/partial cache at ${FINCEPT_YTDLP_DL_FILE}")
+            file(REMOVE "${FINCEPT_YTDLP_DL_FILE}")
         endif()
     endif()
 
@@ -4713,10 +4767,12 @@ elseif(FINCEPT_DOWNLOAD_YTDLP)
         # STATUS cannot intercept, so every build without network access —
         # the Flatpak sandbox, distro build farms — died at this line and the
         # warning below was unreachable. The hash is checked by hand instead.
+        # TIMEOUT keeps slow/blocked GitHub mirrors from stalling configure.
         file(DOWNLOAD
             "${FINCEPT_YTDLP_URL}"
             "${FINCEPT_YTDLP_DL_FILE}"
             SHOW_PROGRESS
+            TIMEOUT 60
             STATUS _ytdlp_dl_status
             TLS_VERIFY ON)
         list(GET _ytdlp_dl_status 0 _ytdlp_dl_code)
@@ -4765,11 +4821,8 @@ if(FINCEPT_YTDLP_TO_BUNDLE AND EXISTS "${FINCEPT_YTDLP_TO_BUNDLE}")
     endif()
 else()
     set(FINCEPT_YTDLP_MISSING_MSG
-        "yt-dlp could not be provisioned. Auto-download is "
-        "${FINCEPT_DOWNLOAD_YTDLP} for version ${FINCEPT_YTDLP_VERSION}; set "
-        "-DFINCEPT_YTDLP_EXE=/path/to/yt-dlp to supply it manually (e.g. air-gapped builds). "
-        "Bundling is required so end users need no setup."
-    )
+        "yt-dlp could not be provisioned. Auto-download is ${FINCEPT_DOWNLOAD_YTDLP} for version ${FINCEPT_YTDLP_VERSION}; set -DFINCEPT_YTDLP_EXE=/path/to/yt-dlp to supply it manually (e.g. air-gapped builds). Bundling is required so end users need no setup.")
+
     if(FINCEPT_REQUIRE_BUNDLED_YTDLP)
         message(FATAL_ERROR "${FINCEPT_YTDLP_MISSING_MSG}")
     else()

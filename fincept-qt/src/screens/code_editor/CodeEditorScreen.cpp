@@ -718,17 +718,19 @@ void CodeEditorScreen::open_template(int catalog_index) {
     const services::NotebookCatalogEntry& e = cat[catalog_index];
     if (!confirm_discard(tr("Opening this template")))
         return;
+    const QString title_tr =
+        e.title.isEmpty() ? e.title : QCoreApplication::translate("NotebookCatalog", e.title.toUtf8().constData());
     const QString path = lib.working_copy_for(e);
     QString why;
     if (path.isEmpty() || !load_path(path, &why)) {
         QMessageBox::warning(this, tr("Open Template"),
-                             tr("Could not open \"%1\".\n\n%2").arg(e.title, why.isEmpty() ? tr("The bundled notebook is "
+                             tr("Could not open \"%1\".\n\n%2").arg(title_tr, why.isEmpty() ? tr("The bundled notebook is "
                                                                                                 "missing from this build.")
                                                                                           : why));
         return;
     }
     status_->show_notice(tr("Opened your copy of \"%1\". Nothing has run — press Ctrl+Shift+Enter to run it all.")
-                             .arg(e.title));
+                             .arg(title_tr));
 }
 
 void CodeEditorScreen::recover_unsaved() {
@@ -2574,11 +2576,17 @@ void ce_query_templates(const QString& query, quint64, command::ResultSink sink)
     QList<command::CommandItem> all;
     all.reserve(cat.size());
     for (const services::NotebookCatalogEntry& e : cat) {
+        const QString title_tr =
+            e.title.isEmpty() ? e.title : QCoreApplication::translate("NotebookCatalog", e.title.toUtf8().constData());
+        const QString cat_tr = e.category.isEmpty()
+                                   ? e.category
+                                   : QCoreApplication::translate("NotebookCatalog", e.category.toUtf8().constData());
         command::CommandItem it;
         it.id = QStringLiteral("code_editor.template.") + e.id;
-        it.title = e.title;
+        it.title = title_tr;
         it.keywords = e.tags;
-        it.keywords << e.category << QStringLiteral("template") << QStringLiteral("notebook") << QStringLiteral("example");
+        it.keywords << e.category << cat_tr << e.title << QStringLiteral("template") << QStringLiteral("notebook")
+                    << QStringLiteral("example");
         it.group = QString::fromLatin1(command::groups::kData);
         it.subtitle = subtitle;
         it.screen_id = QStringLiteral("code_editor");

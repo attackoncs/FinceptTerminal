@@ -9,6 +9,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -23,26 +24,28 @@ static constexpr const char* kCensusColor = "#7C3AED"; // purple
 } // namespace
 
 struct CensusDataset {
-    QString label;
+    const char* label;
     QString command;
     QString description;
 };
 
 static const QList<CensusDataset> kCensusDatasets = {
-    {"Population by State (ACS)", "acs", "Total population estimate by US state"},
-    {"Housing by State (ACS)", "housing", "Housing units, occupancy & tenure by state"},
+    {QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Population by State (ACS)"), "acs",
+     "Total population estimate by US state"},
+    {QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Housing by State (ACS)"), "housing",
+     "Housing units, occupancy & tenure by state"},
 };
 
 // Rename Census variable codes to human-readable labels
-static const QMap<QString, QString> kVarNames = {
-    {"NAME", "State"},
-    {"B01003_001E", "Total Population"},
-    {"state", "State FIPS"},
-    {"B25001_001E", "Total Housing Units"},
-    {"B25002_002E", "Occupied Units"},
-    {"B25002_003E", "Vacant Units"},
-    {"B25003_002E", "Owner Occupied"},
-    {"B25003_003E", "Renter Occupied"},
+static const QMap<QString, const char*> kVarNames = {
+    {"NAME", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "State")},
+    {"B01003_001E", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Total Population")},
+    {"state", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "State FIPS")},
+    {"B25001_001E", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Total Housing Units")},
+    {"B25002_002E", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Occupied Units")},
+    {"B25002_003E", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Vacant Units")},
+    {"B25003_002E", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Owner Occupied")},
+    {"B25003_003E", QT_TRANSLATE_NOOP("fincept::screens::CensusPanel", "Renter Occupied")},
 };
 
 QJsonArray CensusPanel::flatten_census(const QJsonObject& response) {
@@ -58,7 +61,8 @@ QJsonArray CensusPanel::flatten_census(const QJsonObject& response) {
         const QJsonObject orig = rv.toObject();
         QJsonObject renamed;
         for (auto it = orig.constBegin(); it != orig.constEnd(); ++it) {
-            const QString friendly = kVarNames.value(it.key(), it.key());
+            const auto var_it = kVarNames.constFind(it.key());
+            const QString friendly = var_it != kVarNames.cend() ? tr(var_it.value()) : it.key();
             renamed[friendly] = it.value();
         }
         rows.append(renamed);
@@ -94,7 +98,7 @@ void CensusPanel::build_controls(QHBoxLayout* thl) {
 
     dataset_combo_ = new QComboBox;
     for (const auto& d : kCensusDatasets)
-        dataset_combo_->addItem(d.label, d.command);
+        dataset_combo_->addItem(tr(d.label), d.command);
     dataset_combo_->setMinimumHeight(26);
     dataset_combo_->setMinimumWidth(220);
     dataset_combo_->setToolTip(tr("ACS 5-year estimates, state level"));
@@ -107,7 +111,7 @@ void CensusPanel::on_fetch() {
     const int idx = dataset_combo_->currentIndex();
     const auto& dataset = kCensusDatasets[idx];
 
-    show_loading(tr("Fetching Census: %1…").arg(dataset.label));
+    show_loading(tr("Fetching Census: %1…").arg(tr(dataset.label)));
     execute_query(kCensusSourceId, kCensusScript, dataset.command, {},
                   "census_" + dataset.command);
 }
@@ -136,8 +140,9 @@ void CensusPanel::on_result(const QString& request_id, const services::Economics
     }
 
     const int idx = dataset_combo_->currentIndex();
-    const QString title =
-        "Census: " + (idx >= 0 && idx < kCensusDatasets.size() ? kCensusDatasets[idx].label : request_id.mid(7));
+    const QString title = tr("Census: %1")
+                              .arg(idx >= 0 && idx < kCensusDatasets.size() ? tr(kCensusDatasets[idx].label)
+                                                                            : request_id.mid(7));
     display(rows, title);
     LOG_DEBUG("CensusPanel", QString("Displayed %1 rows for %2").arg(rows.size()).arg(title));
 }
@@ -153,8 +158,11 @@ void CensusPanel::changeEvent(QEvent* event) {
 void CensusPanel::retranslateUi() {
     if (dataset_lbl_)
         dataset_lbl_->setText(tr("DATASET"));
-    if (dataset_combo_)
+    if (dataset_combo_) {
         dataset_combo_->setToolTip(tr("ACS 5-year estimates, state level"));
+        for (int i = 0; i < kCensusDatasets.size() && i < dataset_combo_->count(); ++i)
+            dataset_combo_->setItemText(i, tr(kCensusDatasets[i].label));
+    }
     EconPanelBase::retranslateUi();
 }
 

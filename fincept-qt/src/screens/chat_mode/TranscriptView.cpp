@@ -38,16 +38,6 @@ namespace fincept::chat_mode {
 namespace tr_ = fincept::chat_mode::transcript;
 namespace al = fincept::agent_tasks::artefact_logic;
 
-namespace transcript_view_detail {
-
-QString ctv_tr(const char* text) {
-    return QCoreApplication::translate("fincept::chat_mode::TranscriptView", text);
-}
-
-} // namespace transcript_view_detail
-
-using namespace transcript_view_detail;
-
 struct TranscriptView::Impl {
     TranscriptView* q = nullptr;
     std::vector<tr_::ItemPtr> items;
@@ -350,16 +340,16 @@ TranscriptView::TranscriptView(QWidget* parent) : QAbstractScrollArea(parent), d
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     setFocusPolicy(Qt::StrongFocus);
-    setAccessibleName(ctv_tr("Conversation"));
-    setAccessibleDescription(ctv_tr("The conversation as a document. Up / Down / Page Up / Page Down scroll, End jumps "
-                                    "to the newest message; Tab reaches the actions of the messages on screen."));
+    setAccessibleName(tr("Conversation"));
+    setAccessibleDescription(tr("The conversation as a document. Up / Down / Page Up / Page Down scroll, End jumps "
+                                "to the newest message; Tab reaches the actions of the messages on screen."));
     viewport()->installEventFilter(this);
 
-    d_->pill = new QPushButton(ctv_tr("↓ NEW"), viewport());
+    d_->pill = new QPushButton(tr("↓ NEW"), viewport());
     d_->pill->setObjectName(QStringLiteral("ctbNewPill"));
     d_->pill->setCursor(Qt::PointingHandCursor);
-    d_->pill->setToolTip(ctv_tr("New output below — jump to the newest and follow it"));
-    d_->pill->setAccessibleName(ctv_tr("Jump to the newest output"));
+    d_->pill->setToolTip(tr("New output below — jump to the newest and follow it"));
+    d_->pill->setAccessibleName(tr("Jump to the newest output"));
     d_->pill->setVisible(false);
     connect(d_->pill, &QPushButton::clicked, this, [this]() { scroll_to_bottom(); });
 
@@ -550,7 +540,7 @@ QString TranscriptView::to_markdown() const {
     for (const tr_::Turn& t : d_->turns) {
         if (t.text.trimmed().isEmpty())
             continue;
-        const QString who = t.role == QLatin1String("user") ? ctv_tr("You") : ctv_tr("Agent");
+        const QString who = t.role == QLatin1String("user") ? tr("You") : tr("Agent");
         const QString when = t.when.isValid() ? QLocale().toString(t.when.toLocalTime(), QLocale::ShortFormat) : QString();
         out << QStringLiteral("### %1%2").arg(who, when.isEmpty() ? QString() : QStringLiteral(" · ") + when);
         out << (t.role == QLatin1String("user") ? QStringLiteral("> ") + QString(t.text).replace(QLatin1Char('\n'), QStringLiteral("\n> "))
@@ -630,7 +620,7 @@ void TranscriptView::showEvent(QShowEvent* e) {
 void TranscriptView::changeEvent(QEvent* e) {
     QAbstractScrollArea::changeEvent(e);
     if (e->type() == QEvent::LanguageChange) {
-        d_->pill->setText(ctv_tr("↓ NEW"));
+        d_->pill->setText(tr("↓ NEW"));
         for (tr_::Block* b : std::as_const(d_->realized))
             b->sync();
     }

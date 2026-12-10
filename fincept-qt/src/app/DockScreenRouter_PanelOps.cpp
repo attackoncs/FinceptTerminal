@@ -396,11 +396,11 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
     // Rename — reuses the inline editor code path. Simpler to pop a modal
     // prompt here; the inline editor requires the label's geometry which is
     // awkward to invoke from a menu click.
-    auto* act_rename = menu.addAction("Rename Tab…");
+    auto* act_rename = menu.addAction(tr("Rename Tab…"));
     connect(act_rename, &QAction::triggered, this, [this, id, dw]() {
         bool ok = false;
         const QString name =
-            QInputDialog::getText(nullptr, "Rename Tab", "New name:", QLineEdit::Normal, dw->windowTitle(), &ok);
+            QInputDialog::getText(nullptr, tr("Rename Tab"), tr("New name:"), QLineEdit::Normal, dw->windowTitle(), &ok);
         if (ok && !name.trimmed().isEmpty()) {
             dw->setWindowTitle(name.trimmed());
             save_tab_title(id, name.trimmed());
@@ -411,7 +411,7 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
     // from here reliably without re-running the factory lookup, so we flag the
     // item as enabled and let duplicate_panel no-op with a log warning on
     // unsupported screens.
-    auto* act_dup = menu.addAction("Duplicate Panel");
+    auto* act_dup = menu.addAction(tr("Duplicate Panel"));
     connect(act_dup, &QAction::triggered, this, [this, id]() { duplicate_panel(id); });
     if (dock_router_panel_ops_detail::drp_is_single_instance_screen(id)) {
         act_dup->setEnabled(false);
@@ -427,7 +427,7 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
     // re-dock a floating widget we close its view and re-open it, which
     // causes ADS to re-attach it to the main container.
     const bool floating = dw->isFloating();
-    auto* act_float = menu.addAction(floating ? "Re-dock Panel" : "Float Panel");
+    auto* act_float = menu.addAction(floating ? tr("Re-dock Panel") : tr("Float Panel"));
     connect(act_float, &QAction::triggered, this, [this, dw, floating]() {
         if (floating) {
             dw->toggleView(false);
@@ -445,7 +445,7 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
     if (floating) {
         if (auto* fc = dw->floatingDockContainer()) {
             const bool on = fc->windowFlags().testFlag(Qt::WindowStaysOnTopHint);
-            auto* act_top = menu.addAction("Always on Top");
+            auto* act_top = menu.addAction(tr("Always on Top"));
             act_top->setCheckable(true);
             act_top->setChecked(on);
             connect(act_top, &QAction::triggered, this, [fc, on]() {
@@ -467,12 +467,12 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
     // dw->widget(), so cast from the stored screen to test the interface.
     if (auto* screen = screens_.value(id, nullptr)) {
         if (auto* linked = dynamic_cast<IGroupLinked*>(screen)) {
-            auto* group_menu = menu.addMenu("Link to Group");
+            auto* group_menu = menu.addMenu(tr("Link to Group"));
             group_menu->setStyleSheet(menu.styleSheet());
             const SymbolGroup current = linked->group();
             auto& registry = SymbolGroupRegistry::instance();
 
-            auto* unlink = group_menu->addAction("(None)");
+            auto* unlink = group_menu->addAction(tr("(None)"));
             unlink->setCheckable(true);
             unlink->setChecked(current == SymbolGroup::None);
             connect(unlink, &QAction::triggered, this, [this, id]() {
@@ -493,7 +493,7 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
                 const bool en = registry.enabled(g);
                 QString label = QStringLiteral("%1  (%2)").arg(registry.name(g)).arg(symbol_group_letter(g));
                 if (!en)
-                    label += QStringLiteral("  — disabled");
+                    label += tr("  — disabled");
                 auto* a = group_menu->addAction(label);
                 a->setCheckable(true);
                 a->setChecked(g == current);
@@ -522,11 +522,11 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
 
     // Phase 5: tear off into a new WindowFrame. Always offered; a refusal is
     // shown to the user (a cancelled monitor picker is not an error).
-    auto* act_tear_off = menu.addAction("Tear off into new window");
+    auto* act_tear_off = menu.addAction(tr("Tear off into new window"));
     connect(act_tear_off, &QAction::triggered, this, [this, id]() {
         QString error;
         if (!tear_off_to_new_frame(id, &error) && !error.isEmpty())
-            QMessageBox::warning(qobject_cast<QWidget*>(parent()), "Tear Off Panel", error);
+            QMessageBox::warning(qobject_cast<QWidget*>(parent()), tr("Tear Off Panel"), error);
     });
 
     // Phase 5: move to another open WindowFrame. Submenu lists every
@@ -541,7 +541,7 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
             if (f && f != this_frame)
                 ++peers;
         if (peers > 0) {
-            auto* move_menu = menu.addMenu("Move to window");
+            auto* move_menu = menu.addMenu(tr("Move to window"));
             move_menu->setStyleSheet(menu.styleSheet());
             int display_num = 1;
             for (auto* f : frames) {
@@ -551,14 +551,14 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
                     ++display_num;
                     continue;
                 }
-                const QString label = QString("Window %1").arg(display_num);
+                const QString label = tr("Window %1").arg(display_num);
                 auto* a = move_menu->addAction(label);
                 connect(a, &QAction::triggered, this, [this, id, f]() {
                     if (!f || !f->dock_router())
                         return;
                     QString error;
                     if (!move_panel_to_frame(id, f->dock_router(), &error) && !error.isEmpty())
-                        QMessageBox::warning(qobject_cast<QWidget*>(parent()), "Move Panel", error);
+                        QMessageBox::warning(qobject_cast<QWidget*>(parent()), tr("Move Panel"), error);
                 });
                 ++display_num;
             }
@@ -569,11 +569,11 @@ void DockScreenRouter::show_tab_context_menu(const QString& id, const QPoint& gl
 
     // Copy tab title to clipboard — small but handy for sharing a panel id
     // over chat / for scripting.
-    auto* act_copy = menu.addAction("Copy Tab Title");
+    auto* act_copy = menu.addAction(tr("Copy Tab Title"));
     connect(act_copy, &QAction::triggered, this, [dw]() { QApplication::clipboard()->setText(dw->windowTitle()); });
 
     // Close tab.
-    auto* act_close = menu.addAction("Close Tab");
+    auto* act_close = menu.addAction(tr("Close Tab"));
     connect(act_close, &QAction::triggered, this, [dw]() { dw->toggleView(false); });
 
     menu.exec(global_pos);

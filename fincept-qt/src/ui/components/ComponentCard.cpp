@@ -4,6 +4,7 @@
 #include "ui/widgets/ThemeHelpers.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QDrag>
 #include <QFontMetrics>
 #include <QHBoxLayout>
@@ -16,6 +17,10 @@ namespace fincept::ui {
 namespace {
 
 constexpr const char* kScreenIdMime = "application/x-fincept-screen-id";
+
+QString ccard_tr_catalog(const QString& text) {
+    return text.isEmpty() ? text : QCoreApplication::translate("ComponentCatalog", text.toUtf8().constData());
+}
 
 /// Category accent: a fixed slot of the theme's categorical palette per
 /// category (never a price-direction hue), legible on either theme.
@@ -90,18 +95,18 @@ void ComponentCard::build_ui() {
     auto* cat_row = new QHBoxLayout;
     cat_row->setContentsMargins(0, 0, 0, 0);
     cat_row->setSpacing(0);
-    auto* cat = new QLabel(meta_.category.toUpper(), body);
+    auto* cat = new QLabel(ccard_tr_catalog(meta_.category).toUpper(), body);
     cat->setStyleSheet(
         QString("color:%1;font-size:" + fincept::ui::fonts::px(-4) + "px;letter-spacing:1.5px;font-weight:700;").arg(category_color(meta_.category)));
     cat_row->addWidget(cat);
     cat_row->addStretch(1);
     auto* stars = new QLabel(popularity_stars(meta_.popularity), body);
     stars->setStyleSheet(QString("color:%1;font-size:" + fincept::ui::fonts::px(-2) + "px;").arg(colors::AMBER()));
-    stars->setToolTip(QString("Use count: %1").arg(meta_.popularity));
+    stars->setToolTip(tr("Use count: %1").arg(meta_.popularity));
     cat_row->addWidget(stars);
     bl->addLayout(cat_row);
 
-    auto* title = new QLabel(meta_.title, body);
+    auto* title = new QLabel(ccard_tr_catalog(meta_.title), body);
     title->setStyleSheet(QString("color:%1;font-size:" + fincept::ui::fonts::px(0) + "px;font-weight:700;").arg(colors::TEXT_PRIMARY()));
     bl->addWidget(title);
 
@@ -109,7 +114,7 @@ void ComponentCard::build_ui() {
     desc->setObjectName(QStringLiteral("componentCardDesc"));
     desc->setWordWrap(true);
     desc->setStyleSheet(QString("color:%1;font-size:" + fincept::ui::fonts::px(-3) + "px;").arg(colors::TEXT_SECONDARY()));
-    const QString text = meta_.description.isEmpty() ? QStringLiteral(" ") : meta_.description;
+    const QString text = meta_.description.isEmpty() ? QStringLiteral(" ") : ccard_tr_catalog(meta_.description);
     desc->setText(text);
     bl->addWidget(desc);
     bl->addStretch(1);
@@ -159,7 +164,7 @@ void ComponentCard::mouseMoveEvent(QMouseEvent* e) {
     auto* drag = new QDrag(this);
     auto* mime = new QMimeData;
     mime->setData(kScreenIdMime, meta_.id.toUtf8());
-    mime->setText(meta_.title); // fallback for generic text targets
+    mime->setText(ccard_tr_catalog(meta_.title)); // fallback for generic text targets
     drag->setMimeData(mime);
     drag->exec(Qt::CopyAction, Qt::CopyAction);
 }

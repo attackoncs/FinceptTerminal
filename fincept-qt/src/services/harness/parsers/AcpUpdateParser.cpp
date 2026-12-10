@@ -10,6 +10,7 @@
 
 #include "services/harness/parsers/AcpUpdateParser.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonValue>
 
@@ -41,14 +42,15 @@ QString chunk_text(const QJsonValue& content) {
 
 QString stop_reason_label(const QString& reason) {
     if (reason == QLatin1String("max_tokens"))
-        return QStringLiteral("the model's output token limit was reached");
+        return QCoreApplication::translate("AcpUpdateParser", "the model's output token limit was reached");
     if (reason == QLatin1String("max_turn_requests"))
-        return QStringLiteral("the maximum number of model requests for this turn was reached");
+        return QCoreApplication::translate("AcpUpdateParser",
+                                           "the maximum number of model requests for this turn was reached");
     if (reason == QLatin1String("refusal"))
-        return QStringLiteral("the model refused to continue");
+        return QCoreApplication::translate("AcpUpdateParser", "the model refused to continue");
     if (reason == QLatin1String("cancelled"))
-        return QStringLiteral("the turn was cancelled");
-    return QStringLiteral("stopped (%1)").arg(reason.left(60));
+        return QCoreApplication::translate("AcpUpdateParser", "the turn was cancelled");
+    return QCoreApplication::translate("AcpUpdateParser", "stopped (%1)").arg(reason.left(60));
 }
 
 /// The readable body of a tool call's ToolCallContent[].
@@ -63,10 +65,12 @@ QString tool_content_text(const QJsonValue& content) {
                 parts << t;
         } else if (type == QLatin1String("diff")) {
             const bool is_new = !item.contains(QStringLiteral("oldText")) || item.value(QStringLiteral("oldText")).isNull();
-            parts << QStringLiteral("diff  %1%2").arg(item.value(QStringLiteral("path")).toString(),
-                                                    is_new ? QStringLiteral("  (new file)") : QString());
+            parts << QStringLiteral("diff  %1%2")
+                         .arg(item.value(QStringLiteral("path")).toString(),
+                              is_new ? QCoreApplication::translate("AcpUpdateParser", "  (new file)") : QString());
         } else if (type == QLatin1String("terminal")) {
-            parts << QStringLiteral("[terminal %1]").arg(item.value(QStringLiteral("terminalId")).toString());
+            parts << QCoreApplication::translate("AcpUpdateParser", "[terminal %1]")
+                         .arg(item.value(QStringLiteral("terminalId")).toString());
         } else if (!item.isEmpty()) {
             parts << aup_sps::compact_json(item);
         }
@@ -107,7 +111,8 @@ QVector<aup_cad::AgentEvent> AcpUpdateParser::parse_line(const QString& line) {
         }
         // e.g. session/request_permission — a client request this stream cannot answer.
         flush(out);
-        out.append(aup_sps::make_event(aup_cad::EventKind::Status, QStringLiteral("ACP · ") + method,
+        out.append(aup_sps::make_event(aup_cad::EventKind::Status,
+                                       QCoreApplication::translate("AcpUpdateParser", "ACP · %1").arg(method),
                                        aup_sps::json_summary(params, {}, 2048), false, {}, trimmed));
         return out;
     }
@@ -132,7 +137,7 @@ QVector<aup_cad::AgentEvent> AcpUpdateParser::parse_line(const QString& line) {
         return out;
     }
     flush(out);
-    out.append(aup_sps::make_event(aup_cad::EventKind::Status, QStringLiteral("Event"),
+    out.append(aup_sps::make_event(aup_cad::EventKind::Status, QCoreApplication::translate("AcpUpdateParser", "Event"),
                                    aup_sps::json_summary(o, {QStringLiteral("jsonrpc")}, 4096), false, {}, trimmed));
     return out;
 }
@@ -171,7 +176,8 @@ void AcpUpdateParser::on_update(const QJsonObject& update, const QString& raw, Q
         } else if (kind == QLatin1String("current_mode_update")) {
             const QString mode = update.value(QStringLiteral("currentModeId")).toString();
             if (!mode.isEmpty())
-                out.append(aup_sps::make_event(aup_cad::EventKind::Status, QStringLiteral("Mode · ") + mode.left(60)));
+                out.append(aup_sps::make_event(
+                    aup_cad::EventKind::Status, QCoreApplication::translate("AcpUpdateParser", "Mode · %1").arg(mode.left(60))));
         }
         return; // commands / config options / session title: nothing for the transcript
     }
@@ -197,11 +203,11 @@ void AcpUpdateParser::on_update(const QJsonObject& update, const QString& raw, Q
                                                                           : QStringLiteral("[ ] ");
             QString text = mark + e.value(QStringLiteral("content")).toString();
             if (e.value(QStringLiteral("priority")).toString() == QLatin1String("high"))
-                text += QStringLiteral("  (high priority)");
+                text += QCoreApplication::translate("AcpUpdateParser", "  (high priority)");
             lines << text;
         }
-        out.append(aup_sps::make_event(aup_cad::EventKind::Status, QStringLiteral("Plan"), lines.join(QLatin1Char('\n')),
-                                       false, QStringLiteral("plan")));
+        out.append(aup_sps::make_event(aup_cad::EventKind::Status, QCoreApplication::translate("AcpUpdateParser", "Plan"),
+                                       lines.join(QLatin1Char('\n')), false, QStringLiteral("plan")));
         return;
     }
     if (kind == QLatin1String("notice")) {
@@ -212,12 +218,15 @@ void AcpUpdateParser::on_update(const QJsonObject& update, const QString& raw, Q
         if (err)
             facts_.last_error = (title + QLatin1Char('\n') + description).trimmed().left(2000);
         out.append(aup_sps::make_event(err ? aup_cad::EventKind::Error : aup_cad::EventKind::Status,
-                                       title.isEmpty() ? QStringLiteral("Notice") : title, description, err, {}, raw));
+                                       title.isEmpty() ? QCoreApplication::translate("AcpUpdateParser", "Notice") : title,
+                                       description, err, {}, raw));
         return;
     }
-    out.append(aup_sps::make_event(aup_cad::EventKind::Status,
-                                   kind.isEmpty() ? QStringLiteral("Update") : QStringLiteral("Update · ") + kind.left(60),
-                                   aup_sps::json_summary(update, {QStringLiteral("sessionUpdate")}, 2048), false, {}, raw));
+    out.append(aup_sps::make_event(
+        aup_cad::EventKind::Status,
+        kind.isEmpty() ? QCoreApplication::translate("AcpUpdateParser", "Update")
+                       : QCoreApplication::translate("AcpUpdateParser", "Update · %1").arg(kind.left(60)),
+        aup_sps::json_summary(update, {QStringLiteral("sessionUpdate")}, 2048), false, {}, raw));
 }
 
 void AcpUpdateParser::on_chunk(aup_cad::EventKind kind, const QJsonObject& update, QVector<aup_cad::AgentEvent>& out) {
@@ -233,7 +242,10 @@ void AcpUpdateParser::on_chunk(aup_cad::EventKind kind, const QJsonObject& updat
             key = QStringLiteral("%1-%2").arg(text ? QStringLiteral("msg") : QStringLiteral("thought")).arg(++message_counter_);
         else
             key = text ? mid : QStringLiteral("thought:") + mid;
-        acc_.start(kind, key, text ? QStringLiteral("Assistant") : QStringLiteral("Thinking"), mid);
+        acc_.start(kind, key,
+                   text ? QCoreApplication::translate("AcpUpdateParser", "Assistant")
+                        : QCoreApplication::translate("AcpUpdateParser", "Thinking"),
+                   mid);
     }
     if (auto ev = acc_.append(piece))
         out.append(*ev);
@@ -244,7 +256,8 @@ void AcpUpdateParser::on_tool(const QJsonObject& update, bool is_new, const QStr
     Q_UNUSED(is_new); // a tool_call_update for an id never announced is announced first
     const QString id = update.value(QStringLiteral("toolCallId")).toString().left(200);
     if (id.isEmpty()) {
-        out.append(aup_sps::make_event(aup_cad::EventKind::Status, QStringLiteral("Tool call"),
+        out.append(aup_sps::make_event(aup_cad::EventKind::Status,
+                                       QCoreApplication::translate("AcpUpdateParser", "Tool call"),
                                        aup_sps::json_summary(update, {QStringLiteral("sessionUpdate")}, 2048), false,
                                        {}, raw));
         return;
@@ -271,7 +284,10 @@ void AcpUpdateParser::on_tool(const QJsonObject& update, bool is_new, const QStr
             acp_add_unique(st.new_files, path);
     }
 
-    const QString display = !st.title.isEmpty() ? st.title : (!st.kind.isEmpty() ? st.kind : QStringLiteral("Tool call"));
+    const QString display =
+        !st.title.isEmpty()
+            ? st.title
+            : (!st.kind.isEmpty() ? st.kind : QCoreApplication::translate("AcpUpdateParser", "Tool call"));
     if (!st.announced) {
         st.announced = true;
         ++facts_.tool_calls;
@@ -298,7 +314,8 @@ void AcpUpdateParser::on_tool(const QJsonObject& update, bool is_new, const QStr
             body = aup_sps::compact_json(output);
     }
     if (body.isEmpty())
-        body = failed ? QStringLiteral("(failed)") : QStringLiteral("(completed)");
+        body = failed ? QCoreApplication::translate("AcpUpdateParser", "(failed)")
+                      : QCoreApplication::translate("AcpUpdateParser", "(completed)");
     out.append(aup_sps::make_event(aup_cad::EventKind::ToolResult, display, body, failed, id));
     if (failed)
         return;
@@ -320,7 +337,7 @@ void AcpUpdateParser::on_tool(const QJsonObject& update, bool is_new, const QStr
     }
     if (!lines.isEmpty())
         out.append(aup_sps::make_event(aup_cad::EventKind::FileChange,
-                                       QStringLiteral("Files changed (%1)").arg(lines.size()),
+                                       QCoreApplication::translate("AcpUpdateParser", "Files changed (%1)").arg(lines.size()),
                                        lines.join(QLatin1Char('\n')), false, id));
 }
 
@@ -331,7 +348,7 @@ void AcpUpdateParser::on_response(const QJsonObject& o, const QString& raw, QVec
         // prompt itself, so an error response ends the run as failed.
         flush(out);
         QString msg;
-        QString title = QStringLiteral("Agent error");
+        QString title = QCoreApplication::translate("AcpUpdateParser", "Agent error");
         if (err.isObject()) {
             const QJsonObject e = err.toObject();
             msg = e.value(QStringLiteral("message")).toString();
@@ -340,12 +357,13 @@ void AcpUpdateParser::on_response(const QJsonObject& o, const QString& raw, QVec
                 msg += (msg.isEmpty() ? QString() : QStringLiteral("\n")) + aup_sps::compact_json(data).left(2000);
             const QJsonValue code = e.value(QStringLiteral("code"));
             if (code.isDouble())
-                title += QStringLiteral(" %1").arg(static_cast<qint64>(code.toDouble()));
+                title = QCoreApplication::translate("AcpUpdateParser", "Agent error %1")
+                            .arg(static_cast<qint64>(code.toDouble()));
         } else {
             msg = aup_sps::compact_json(err);
         }
         if (msg.trimmed().isEmpty())
-            msg = QStringLiteral("The agent returned an error without a message.");
+            msg = QCoreApplication::translate("AcpUpdateParser", "The agent returned an error without a message.");
         facts_.last_error = msg.left(2000);
         facts_.saw_result = true;
         facts_.result_is_error = true;
@@ -361,7 +379,8 @@ void AcpUpdateParser::on_response(const QJsonObject& o, const QString& raw, QVec
         return;
     }
     if (!result.isEmpty()) // initialize / session/new … answers; an empty acknowledgement shows nothing
-        out.append(aup_sps::make_event(aup_cad::EventKind::Status, QStringLiteral("ACP response"),
+        out.append(aup_sps::make_event(aup_cad::EventKind::Status,
+                                       QCoreApplication::translate("AcpUpdateParser", "ACP response"),
                                        aup_sps::json_summary(result, {}, 2048), false, {}, raw));
 }
 
@@ -374,12 +393,15 @@ void AcpUpdateParser::on_stop(const QString& reason, const QJsonObject& usage, c
     facts_.result_is_error = !ok;
     if (ok) {
         if (!facts_.final_text.trimmed().isEmpty())
-            out.append(aup_sps::make_event(aup_cad::EventKind::Final, QStringLiteral("Result"), facts_.final_text));
+            out.append(aup_sps::make_event(aup_cad::EventKind::Final,
+                                           QCoreApplication::translate("AcpUpdateParser", "Result"), facts_.final_text));
     } else {
         const QString label = stop_reason_label(reason);
-        facts_.result_error = QStringLiteral("Run ended: ") + label;
-        out.append(aup_sps::make_event(aup_cad::EventKind::Error, QStringLiteral("Run ended — ") + label,
-                                       QStringLiteral("Stop reason: ") + reason, true, {}, raw));
+        facts_.result_error = QCoreApplication::translate("AcpUpdateParser", "Run ended: %1").arg(label);
+        out.append(aup_sps::make_event(aup_cad::EventKind::Error,
+                                       QCoreApplication::translate("AcpUpdateParser", "Run ended — %1").arg(label),
+                                       QCoreApplication::translate("AcpUpdateParser", "Stop reason: %1").arg(reason),
+                                       true, {}, raw));
     }
     take_usage(usage, raw, out);
 }
@@ -401,15 +423,15 @@ void AcpUpdateParser::take_usage(const QJsonObject& usage, const QString& raw, Q
     facts_.cached_tokens += cached;
     QStringList parts;
     if (facts_.cost_usd.has_value())
-        parts << QStringLiteral("cost $%1").arg(*facts_.cost_usd, 0, 'f', 4);
-    parts << QStringLiteral("input %1 tok").arg(aup_sps::grouped_number(in));
+        parts << QCoreApplication::translate("AcpUpdateParser", "cost $%1").arg(*facts_.cost_usd, 0, 'f', 4);
+    parts << QCoreApplication::translate("AcpUpdateParser", "input %1 tok").arg(aup_sps::grouped_number(in));
     if (cached > 0)
-        parts << QStringLiteral("cached %1").arg(aup_sps::grouped_number(cached));
-    parts << QStringLiteral("output %1 tok").arg(aup_sps::grouped_number(outt));
+        parts << QCoreApplication::translate("AcpUpdateParser", "cached %1").arg(aup_sps::grouped_number(cached));
+    parts << QCoreApplication::translate("AcpUpdateParser", "output %1 tok").arg(aup_sps::grouped_number(outt));
     if (thought > 0)
-        parts << QStringLiteral("thinking %1").arg(aup_sps::grouped_number(thought));
-    out.append(aup_sps::make_event(aup_cad::EventKind::Usage, QStringLiteral("Usage"), parts.join(QStringLiteral(" · ")),
-                                   false, {}, raw));
+        parts << QCoreApplication::translate("AcpUpdateParser", "thinking %1").arg(aup_sps::grouped_number(thought));
+    out.append(aup_sps::make_event(aup_cad::EventKind::Usage, QCoreApplication::translate("AcpUpdateParser", "Usage"),
+                                   parts.join(QStringLiteral(" · ")), false, {}, raw));
 }
 
 void AcpUpdateParser::flush(QVector<aup_cad::AgentEvent>& out) {

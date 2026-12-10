@@ -4,6 +4,7 @@
 #include "screens/economics/panels/EconomicsPresets.h"
 #include "services/workflow/NodeRegistry.h"
 
+#include <QCoreApplication>
 #include <QDate>
 #include <QHash>
 #include <QJsonArray>
@@ -31,18 +32,21 @@ void run_python_json(const QString& script, const QStringList& args,
         QString json_str = extract_json(res.output).trimmed();
         auto doc = QJsonDocument::fromJson(json_str.toUtf8());
         if (doc.isNull()) {
-            cb(false, {}, "Invalid JSON: " + res.output.left(200));
+            cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Invalid JSON: %1").arg(res.output.left(200)));
             return;
         }
         // Check for Python-level error: {"success": false, "error": "..."} or {"error": "..."}
         if (doc.isObject()) {
             auto obj = doc.object();
             if (obj.contains("success") && !obj.value("success").toBool(true)) {
-                cb(false, {}, obj.value("error").toString("Python script returned failure"));
+                cb(false, {},
+                   obj.value("error").toString(
+                       QCoreApplication::translate("WorkflowNodes", "Python script returned failure")));
                 return;
             }
             if (obj.contains("error") && obj.size() <= 2 && !obj.contains("data")) {
-                cb(false, {}, obj.value("error").toString("Unknown error"));
+                cb(false, {},
+                   obj.value("error").toString(QCoreApplication::translate("WorkflowNodes", "Unknown error")));
                 return;
             }
         }
@@ -59,7 +63,8 @@ void mkt_run_sec_json(const QStringList& args, std::function<void(bool, QJsonVal
     opts.expect_json = false;
     PythonRunner::instance().run_with_options("sec_data.py", args, opts, [cb](const PythonResult& res) {
         if (!res.success) {
-            cb(false, {}, res.error.isEmpty() ? QStringLiteral("sec_data.py failed") : res.error);
+            cb(false, {},
+               res.error.isEmpty() ? QCoreApplication::translate("WorkflowNodes", "sec_data.py failed") : res.error);
             return;
         }
         QString json_str = extract_json(res.output).trimmed();
@@ -67,14 +72,16 @@ void mkt_run_sec_json(const QStringList& args, std::function<void(bool, QJsonVal
         json_str.replace(non_json_re, QStringLiteral(" null"));
         const auto doc = QJsonDocument::fromJson(json_str.toUtf8());
         if (!doc.isObject()) {
-            cb(false, {}, "Invalid JSON from sec_data.py: " + res.output.left(200));
+            cb(false, {},
+               QCoreApplication::translate("WorkflowNodes", "Invalid JSON from sec_data.py: %1")
+                   .arg(res.output.left(200)));
             return;
         }
         const QJsonObject obj = doc.object();
         if (obj.contains("error") || !obj.value("success").toBool(true)) {
             const QJsonValue e = obj.value("error");
             const QString msg = e.isObject() ? e.toObject().value("error").toString() : e.toString();
-            cb(false, {}, msg.isEmpty() ? QStringLiteral("SEC request failed") : msg);
+            cb(false, {}, msg.isEmpty() ? QCoreApplication::translate("WorkflowNodes", "SEC request failed") : msg);
             return;
         }
         cb(true, obj, {});
@@ -109,7 +116,8 @@ QJsonObject mkt_top_of_book(const QString& symbol, int requested_depth, const QJ
     out["levels"] = 1;
     out["requested_depth"] = requested_depth;
     out["source"] = source;
-    out["note"] = "Top of book only, from a delayed quote. Level 2 depth is not published by this source.";
+    out["note"] = QCoreApplication::translate(
+        "WorkflowNodes", "Top of book only, from a delayed quote. Level 2 depth is not published by this source.");
     out["node_type"] = "market.get_depth";
     return out;
 }
@@ -121,19 +129,22 @@ QJsonObject mkt_top_of_book(const QString& symbol, int requested_depth, const QJ
 void register_market_data_nodes(NodeRegistry& registry) {
     registry.register_type({
         .type_id = "market.get_quote",
-        .display_name = "Get Quote",
-        .category = "Market Data",
-        .description = "Fetch real-time market quote for a symbol",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Get Quote"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Fetch real-time market quote for a symbol"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::MarketData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::MarketData}},
         .parameters =
             {
                 // Quotes always come from yfinance_data.py; a "Source" select (alpha_vantage /
                 // polygon / databento) was offered but never read, so it was removed.
-                {"symbol", "Symbol", "string", "AAPL", {}, "Ticker symbol", true},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "AAPL", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol"), true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -145,19 +156,24 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_historical",
-        .display_name = "Historical Data",
-        .category = "Market Data",
-        .description = "Fetch OHLCV historical price data",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Historical Data"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Fetch OHLCV historical price data"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::PriceData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::PriceData}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "AAPL", {}, "Ticker symbol", true},
-                {"period", "Period", "select", "1y", {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "max"}, ""},
-                {"interval", "Interval", "select", "1d", {"1m", "5m", "15m", "1h", "1d", "1wk", "1mo"}, ""},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "AAPL", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol"), true},
+                {"period", QCoreApplication::translate("WorkflowNodes", "Period"), "select", "1y",
+                 {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "max"}, ""},
+                {"interval", QCoreApplication::translate("WorkflowNodes", "Interval"), "select", "1d",
+                 {"1m", "5m", "15m", "1h", "1d", "1wk", "1mo"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -171,29 +187,36 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_depth",
-        .display_name = "Market Depth",
-        .category = "Market Data",
-        .description = "Best bid / ask with sizes from a delayed quote (Level 2 depth is not available)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Market Depth"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Best bid / ask with sizes from a delayed quote (Level 2 depth is not available)"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::MarketData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::MarketData}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "AAPL", {}, "Ticker symbol", true},
-                {"depth", "Depth", "number", 10, {}, "Levels wanted (only the top level is available)"},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "AAPL", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol"), true},
+                {"depth", QCoreApplication::translate("WorkflowNodes", "Depth"), "number", 10, {},
+                 QCoreApplication::translate("WorkflowNodes", "Levels wanted (only the top level is available)")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 const QString symbol = params.value("symbol").toString("AAPL").trimmed().toUpper();
                 if (symbol.isEmpty()) {
-                    cb(false, {}, "Symbol is required for market depth");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Symbol is required for market depth"));
                     return;
                 }
                 if (symbol.startsWith(QLatin1Char('^'))) {
-                    cb(false, {}, QString("%1 is an index: indices have no bid / ask").arg(symbol));
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "%1 is an index: indices have no bid / ask")
+                           .arg(symbol));
                     return;
                 }
                 const int depth = qMax(1, static_cast<int>(params.value("depth").toDouble(10)));
@@ -205,19 +228,26 @@ void register_market_data_nodes(NodeRegistry& registry) {
                         "yfinance_data.py", {"quote", symbol},
                         [cb, symbol, depth, cboe_note](bool ok, QJsonValue val, QString err) {
                             if (!ok) {
-                                cb(false, {}, QString("No quote for %1%2: %3").arg(symbol, cboe_note, err));
+                                cb(false, {},
+                                   QCoreApplication::translate("WorkflowNodes", "No quote for %1%2: %3")
+                                       .arg(symbol, cboe_note, err));
                                 return;
                             }
                             const QJsonObject quote = val.toObject();
                             if (quote.value("quote_type").toString().compare("INDEX", Qt::CaseInsensitive) == 0) {
-                                cb(false, {}, QString("%1 is an index: indices have no bid / ask").arg(symbol));
+                                cb(false, {},
+                                   QCoreApplication::translate("WorkflowNodes",
+                                                               "%1 is an index: indices have no bid / ask")
+                                       .arg(symbol));
                                 return;
                             }
                             const QJsonObject out = mkt_top_of_book(symbol, depth, quote, "price", "Yahoo Finance");
                             if (out.isEmpty()) {
                                 cb(false, {},
-                                   QString("No bid / ask is quoted for %1 by Yahoo Finance%2. Level 2 depth is "
-                                           "not available from these sources.")
+                                   QCoreApplication::translate(
+                                       "WorkflowNodes",
+                                       "No bid / ask is quoted for %1 by Yahoo Finance%2. Level 2 depth is "
+                                       "not available from these sources.")
                                        .arg(symbol, cboe_note));
                                 return;
                             }
@@ -239,7 +269,9 @@ void register_market_data_nodes(NodeRegistry& registry) {
                                         const QJsonObject quote = val.toObject().value("data").toObject();
                                         if (quote.value("security_type").toString() == QLatin1String("index")) {
                                             cb(false, {},
-                                               QString("%1 is an index: indices have no bid / ask").arg(symbol));
+                                               QCoreApplication::translate("WorkflowNodes",
+                                                                           "%1 is an index: indices have no bid / ask")
+                                                   .arg(symbol));
                                             return;
                                         }
                                         const QJsonObject out =
@@ -248,26 +280,31 @@ void register_market_data_nodes(NodeRegistry& registry) {
                                             cb(true, out, {});
                                             return;
                                         }
-                                        err = QStringLiteral("no bid / ask in the Cboe quote");
+                                        err = QCoreApplication::translate("WorkflowNodes",
+                                                                          "no bid / ask in the Cboe quote");
                                     }
-                                    from_yahoo(QString(" (Cboe: %1)").arg(err.left(160)));
+                                    from_yahoo(
+                                        QCoreApplication::translate("WorkflowNodes", " (Cboe: %1)").arg(err.left(160)));
                                 });
             },
     });
 
     registry.register_type({
         .type_id = "market.get_stats",
-        .display_name = "Ticker Stats",
-        .category = "Market Data",
-        .description = "Fetch ticker statistics (52w high/low, volume, etc.)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Ticker Stats"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Fetch ticker statistics (52w high/low, volume, etc.)"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::MarketData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::MarketData}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "AAPL", {}, "Ticker symbol", true},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "AAPL", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol"), true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -280,23 +317,28 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_fundamentals",
-        .display_name = "Fundamentals",
-        .category = "Market Data",
-        .description = "Fetch company fundamentals (P/E, EPS, revenue, etc.)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Fundamentals"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Fetch company fundamentals (P/E, EPS, revenue, etc.)"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::FundamentalData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::FundamentalData}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "AAPL", {}, "Ticker symbol", true},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "AAPL", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol"), true},
                 {"type",
-                 "Type",
+                 QCoreApplication::translate("WorkflowNodes", "Type"),
                  "select",
                  "overview",
                  {"overview", "income", "balance", "cashflow", "earnings"},
-                 "income / balance / cashflow: annual statements; earnings: revenue, net income and EPS"},
+                 QCoreApplication::translate(
+                     "WorkflowNodes",
+                     "income / balance / cashflow: annual statements; earnings: revenue, net income and EPS")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -316,7 +358,7 @@ void register_market_data_nodes(NodeRegistry& registry) {
                                                                        {"earnings", "income_statement"}};
                 const QString key = statement_keys.value(type);
                 if (key.isEmpty()) {
-                    cb(false, {}, QString("Unknown fundamentals type '%1'").arg(type));
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Unknown fundamentals type '%1'").arg(type));
                     return;
                 }
                 run_python_json("yfinance_data.py", {"financials", symbol},
@@ -346,7 +388,10 @@ void register_market_data_nodes(NodeRegistry& registry) {
                                             periods[it.key()] = lines;
                                     }
                                     if (periods.isEmpty()) {
-                                        cb(false, {}, QString("Yahoo Finance has no %1 data for %2").arg(type, symbol));
+                                        cb(false, {},
+                                           QCoreApplication::translate("WorkflowNodes",
+                                                                       "Yahoo Finance has no %1 data for %2")
+                                               .arg(type, symbol));
                                         return;
                                     }
                                     QJsonObject out;
@@ -364,38 +409,47 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_economics",
-        .display_name = "FRED Economic Data",
-        .category = "Market Data",
-        .description = "Fetch a FRED macroeconomic series (GDP, CPI, Treasury yields, Fed Funds, etc.)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "FRED Economic Data"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Fetch a FRED macroeconomic series (GDP, CPI, Treasury yields, Fed Funds, etc.)"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 2,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::EconomicData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::EconomicData}},
         .parameters =
             {
-                {"preset", "Preset", "select", "GDPC1", fincept::screens::fred_preset_series_ids(),
-                 "Pick a common series, or use Series ID below for any FRED code"},
+                {"preset", QCoreApplication::translate("WorkflowNodes", "Preset"), "select", "GDPC1",
+                 fincept::screens::fred_preset_series_ids(),
+                 QCoreApplication::translate(
+                     "WorkflowNodes", "Pick a common series, or use Series ID below for any FRED code")},
                 {"series_id",
-                 "Series ID (override)",
+                 QCoreApplication::translate("WorkflowNodes", "Series ID (override)"),
                  "string",
                  "",
                  {},
-                 "Optional FRED series id (e.g. GS10). Overrides Preset when set."},
-                {"start_date", "Start Date", "string", "", {}, "YYYY-MM-DD (optional)"},
-                {"end_date", "End Date", "string", "", {}, "YYYY-MM-DD (optional)"},
+                 QCoreApplication::translate(
+                     "WorkflowNodes", "Optional FRED series id (e.g. GS10). Overrides Preset when set.")},
+                {"start_date", QCoreApplication::translate("WorkflowNodes", "Start Date"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "YYYY-MM-DD (optional)")},
+                {"end_date", QCoreApplication::translate("WorkflowNodes", "End Date"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "YYYY-MM-DD (optional)")},
                 {"frequency",
-                 "Frequency",
+                 QCoreApplication::translate("WorkflowNodes", "Frequency"),
                  "select",
                  "",
                  {"", "d", "w", "m", "q", "a"},
-                 "Output frequency: d=daily, w=weekly, m=monthly, q=quarterly, a=annual"},
+                 QCoreApplication::translate(
+                     "WorkflowNodes", "Output frequency: d=daily, w=weekly, m=monthly, q=quarterly, a=annual")},
                 {"transform",
-                 "Transform",
+                 QCoreApplication::translate("WorkflowNodes", "Transform"),
                  "select",
                  "",
                  {"", "chg", "pch", "log"},
-                 "chg=change, pch=percent change, log=natural log"},
+                 QCoreApplication::translate("WorkflowNodes", "chg=change, pch=percent change, log=natural log")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -427,18 +481,23 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_yield_curve",
-        .display_name = "US Treasury Yield Curve",
-        .category = "Market Data",
-        .description = "Fetch the full US Treasury yield curve (1m–30y) plus 10y-2y / 10y-3m spreads from FRED",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "US Treasury Yield Curve"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Fetch the full US Treasury yield curve (1m–30y) plus 10y-2y / 10y-3m spreads from FRED"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::EconomicData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::EconomicData}},
         .parameters =
             {
-                {"start_date", "Start Date", "string", "", {}, "YYYY-MM-DD (optional)"},
-                {"end_date", "End Date", "string", "", {}, "YYYY-MM-DD (optional)"},
+                {"start_date", QCoreApplication::translate("WorkflowNodes", "Start Date"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "YYYY-MM-DD (optional)")},
+                {"end_date", QCoreApplication::translate("WorkflowNodes", "End Date"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "YYYY-MM-DD (optional)")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -456,18 +515,23 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_news",
-        .display_name = "Market News",
-        .category = "Market Data",
-        .description = "Fetch latest financial news",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Market News"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Fetch latest financial news"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::NewsData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::NewsData}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "", {}, "Ticker; empty = broad US market news (the ^GSPC feed)"},
-                {"limit", "Limit", "number", 10, {}, "Number of articles"},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "", {},
+                 QCoreApplication::translate(
+                     "WorkflowNodes", "Ticker; empty = broad US market news (the ^GSPC feed)")},
+                {"limit", QCoreApplication::translate("WorkflowNodes", "Limit"), "number", 10, {},
+                 QCoreApplication::translate("WorkflowNodes", "Number of articles")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -485,7 +549,8 @@ void register_market_data_nodes(NodeRegistry& registry) {
                                     const QString script_error = obj.value("error").toString();
                                     if (!ok || !script_error.isEmpty()) {
                                         cb(false, {},
-                                           QString("News for %1 failed: %2").arg(query, ok ? script_error : err));
+                                           QCoreApplication::translate("WorkflowNodes", "News for %1 failed: %2")
+                                               .arg(query, ok ? script_error : err));
                                         return;
                                     }
                                     const QJsonArray articles = obj.value("articles").toArray();
@@ -506,26 +571,33 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_options_chain",
-        .display_name = "Options Chain",
-        .category = "Market Data",
-        .description = "Fetch an options chain with greeks (Cboe delayed quotes: US-listed stocks, ETFs, indices)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Options Chain"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Fetch an options chain with greeks (Cboe delayed quotes: US-listed stocks, ETFs, indices)"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::OptionsData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::OptionsData}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "AAPL", {}, "US-listed stock, ETF or index (^SPX, ^VIX)", true},
-                {"expiry", "Expiry", "string", "nearest", {}, "YYYY-MM-DD, 'nearest' (default) or 'all'"},
-                {"type", "Type", "select", "both", {"calls", "puts", "both"}, ""},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "AAPL", {},
+                 QCoreApplication::translate("WorkflowNodes", "US-listed stock, ETF or index (^SPX, ^VIX)"), true},
+                {"expiry", QCoreApplication::translate("WorkflowNodes", "Expiry"), "string", "nearest", {},
+                 QCoreApplication::translate("WorkflowNodes", "YYYY-MM-DD, 'nearest' (default) or 'all'")},
+                {"type", QCoreApplication::translate("WorkflowNodes", "Type"), "select", "both",
+                 {"calls", "puts", "both"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 const QString symbol = params.value("symbol").toString("AAPL").trimmed().toUpper();
                 if (symbol.isEmpty()) {
-                    cb(false, {}, "Symbol is required for an options chain");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Symbol is required for an options chain"));
                     return;
                 }
                 QString expiry = params.value("expiry").toString().trimmed().toLower();
@@ -537,7 +609,10 @@ void register_market_data_nodes(NodeRegistry& registry) {
                 run_python_json("cboe_data.py", {"options_chains", symbol, expiry, type},
                                 [cb, symbol](bool ok, QJsonValue val, QString err) {
                                     if (!ok) {
-                                        cb(false, {}, QString("Options chain for %1 failed: %2").arg(symbol, err));
+                                        cb(false, {},
+                                           QCoreApplication::translate("WorkflowNodes",
+                                                                       "Options chain for %1 failed: %2")
+                                               .arg(symbol, err));
                                         return;
                                     }
                                     const QJsonObject data = val.toObject().value("data").toObject();
@@ -566,37 +641,44 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.get_crypto_price",
-        .display_name = "Crypto Price",
-        .category = "Market Data",
-        .description = "Real-time cryptocurrency prices",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Crypto Price"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Real-time cryptocurrency prices"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::PriceData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::PriceData}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "BTC", {}, "BTC, ETH, SOL...", true},
-                {"quote", "Quote Currency", "select", "USD", {"USD", "USDT", "EUR", "BTC"}, ""},
-                {"exchange", "Exchange", "select", "kraken", {"kraken", "binance", "coinbase", "hyperliquid"}, ""},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "BTC", {}, "BTC, ETH, SOL...",
+                 true},
+                {"quote", QCoreApplication::translate("WorkflowNodes", "Quote Currency"), "select", "USD",
+                 {"USD", "USDT", "EUR", "BTC"}, ""},
+                {"exchange", QCoreApplication::translate("WorkflowNodes", "Exchange"), "select", "kraken",
+                 {"kraken", "binance", "coinbase", "hyperliquid"}, ""},
             },
         .execute = nullptr,
     });
 
     registry.register_type({
         .type_id = "market.get_forex_rate",
-        .display_name = "Forex Rate",
-        .category = "Market Data",
-        .description = "Foreign exchange rates",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Forex Rate"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Foreign exchange rates"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::PriceData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::PriceData}},
         .parameters =
             {
-                {"base", "Base Currency", "string", "USD", {}, "", true},
-                {"quote", "Quote Currency", "string", "EUR", {}, "", true},
+                {"base", QCoreApplication::translate("WorkflowNodes", "Base Currency"), "string", "USD", {}, "", true},
+                {"quote", QCoreApplication::translate("WorkflowNodes", "Quote Currency"), "string", "EUR", {}, "", true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -624,33 +706,40 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.screener",
-        .display_name = "Stock Screener",
-        .category = "Market Data",
-        .description = "Screen stocks by financial criteria",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Stock Screener"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Screen stocks by financial criteria"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 {"market_cap_min",
-                 "Min Market Cap (millions)",
+                 QCoreApplication::translate("WorkflowNodes", "Min Market Cap (millions)"),
                  "number",
                  1000,
                  {},
-                 "In the listing's quote currency (USD for US). 0 = no limit"},
-                {"pe_max", "Max P/E Ratio", "number", 30, {}, "Trailing P/E between 0 and this. 0 = no limit"},
-                {"volume_min", "Min Avg Volume", "number", 500000, {}, "3-month average daily volume. 0 = no limit"},
+                 QCoreApplication::translate("WorkflowNodes",
+                                             "In the listing's quote currency (USD for US). 0 = no limit")},
+                {"pe_max", QCoreApplication::translate("WorkflowNodes", "Max P/E Ratio"), "number", 30, {},
+                 QCoreApplication::translate("WorkflowNodes", "Trailing P/E between 0 and this. 0 = no limit")},
+                {"volume_min", QCoreApplication::translate("WorkflowNodes", "Min Avg Volume"), "number", 500000, {},
+                 QCoreApplication::translate("WorkflowNodes", "3-month average daily volume. 0 = no limit")},
                 {"sector",
-                 "Sector",
+                 QCoreApplication::translate("WorkflowNodes", "Sector"),
                  "select",
                  "any",
                  {"any", "technology", "healthcare", "finance", "energy", "consumer", "industrial", "utilities",
                   "materials", "real_estate"},
                  ""},
-                {"country", "Country", "select", "US", {"US", "UK", "IN", "JP", "DE", "FR", "CA", "AU"}, ""},
-                {"limit", "Max Results", "number", 50, {}, "Up to 250"},
+                {"country", QCoreApplication::translate("WorkflowNodes", "Country"), "select", "US",
+                 {"US", "UK", "IN", "JP", "DE", "FR", "CA", "AU"}, ""},
+                {"limit", QCoreApplication::translate("WorkflowNodes", "Max Results"), "number", 50, {},
+                 QCoreApplication::translate("WorkflowNodes", "Up to 250")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -673,7 +762,8 @@ void register_market_data_nodes(NodeRegistry& registry) {
                 const QString country = params.value("country").toString("US");
                 const QString region = regions.value(country);
                 if (region.isEmpty()) {
-                    cb(false, {}, QString("Unsupported country '%1'").arg(country));
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Unsupported country '%1'").arg(country));
                     return;
                 }
                 QJsonObject criteria;
@@ -681,7 +771,8 @@ void register_market_data_nodes(NodeRegistry& registry) {
                 const QString sector = params.value("sector").toString("any");
                 if (sector != QLatin1String("any")) {
                     if (!sectors.contains(sector)) {
-                        cb(false, {}, QString("Unsupported sector '%1'").arg(sector));
+                        cb(false, {},
+                           QCoreApplication::translate("WorkflowNodes", "Unsupported sector '%1'").arg(sector));
                         return;
                     }
                     criteria["sector"] = QJsonArray::fromStringList(sectors.value(sector));
@@ -704,7 +795,8 @@ void register_market_data_nodes(NodeRegistry& registry) {
                                 {"custom", criteria_json, QString::number(limit), "market_cap", "desc"},
                                 [cb](bool ok, QJsonValue val, QString err) {
                                     if (!ok) {
-                                        cb(false, {}, "Screener failed: " + err);
+                                        cb(false, {},
+                                           QCoreApplication::translate("WorkflowNodes", "Screener failed: %1").arg(err));
                                         return;
                                     }
                                     QJsonObject out = val.toObject();
@@ -717,27 +809,30 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.insider_trades",
-        .display_name = "Insider Trades",
-        .category = "Market Data",
-        .description = "Fetch insider trading activity (Form 4 filings)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Insider Trades"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Fetch insider trading activity (Form 4 filings)"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 // Form 4 transaction details are not parsed, so "Type" and "Min Transaction
                 // Value" filters could not apply and were removed.
-                {"symbol", "Symbol", "string", "", {}, "Ticker symbol"},
-                {"days_back", "Days Back", "number", 30, {}, ""},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol")},
+                {"days_back", QCoreApplication::translate("WorkflowNodes", "Days Back"), "number", 30, {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 QString symbol = params.value("symbol").toString();
                 if (symbol.isEmpty()) {
-                    cb(false, {}, "Symbol is required for insider trades");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Symbol is required for insider trades"));
                     return;
                 }
                 // This node returned yfinance company info (nothing to do with insiders).
@@ -765,8 +860,9 @@ void register_market_data_nodes(NodeRegistry& registry) {
                                      out["filings"] = recent;
                                      out["data"] = recent;
                                      out["source"] = "SEC EDGAR";
-                                     out["note"] = "Form 4 filing index. Transaction details (buy/sell, shares, value) "
-                                                   "are not parsed.";
+                                     out["note"] = QCoreApplication::translate(
+                                         "WorkflowNodes",
+                                         "Form 4 filing index. Transaction details (buy/sell, shares, value) are not parsed.");
                                      out["node_type"] = "market.insider_trades";
                                      cb(true, out, {});
                                  });
@@ -775,31 +871,34 @@ void register_market_data_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "market.sec_filings",
-        .display_name = "SEC Filings",
-        .category = "Market Data",
-        .description = "Fetch SEC filings (10-K, 10-Q, 8-K, etc.)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "SEC Filings"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Market Data"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Fetch SEC filings (10-K, 10-Q, 8-K, etc.)"),
         .icon_text = "$",
         .accent_color = "#2563eb",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "", {}, "Company ticker", true},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Company ticker"), true},
                 {"filing_type",
-                 "Filing Type",
+                 QCoreApplication::translate("WorkflowNodes", "Filing Type"),
                  "select",
                  "10-K",
                  {"10-K", "10-Q", "8-K", "13F", "S-1", "DEF 14A", "all"},
                  ""},
-                {"limit", "Limit", "number", 10, {}, ""},
+                {"limit", QCoreApplication::translate("WorkflowNodes", "Limit"), "number", 10, {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 QString symbol = params.value("symbol").toString();
                 if (symbol.isEmpty()) {
-                    cb(false, {}, "Symbol is required for SEC filings");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Symbol is required for SEC filings"));
                     return;
                 }
                 // Filing Type and Limit were ignored and the node returned yfinance company info.

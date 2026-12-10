@@ -48,7 +48,7 @@ PolymarketStatusBar::PolymarketStatusBar(QWidget* parent) : QWidget(parent), acc
     hl->addStretch(1);
 
     // View
-    view_label_ = new QLabel("MARKETS");
+    view_label_ = new QLabel(tr("MARKETS"));
     view_label_->setStyleSheet(
         QString("color: %1; font-size: " + fincept::ui::fonts::px(-6) + "px; font-weight: 600; background: transparent;").arg(colors::TEXT_TERTIARY()));
     hl->addWidget(view_label_);
@@ -85,7 +85,23 @@ PolymarketStatusBar::PolymarketStatusBar(QWidget* parent) : QWidget(parent), acc
 }
 
 void PolymarketStatusBar::set_view(const QString& view) {
-    view_label_->setText(view);
+    // `view` is the English routing id from ExchangePresentation::view_names.
+    if (view == QLatin1String("TRENDING"))
+        view_label_->setText(tr("TRENDING"));
+    else if (view == QLatin1String("MARKETS"))
+        view_label_->setText(tr("MARKETS"));
+    else if (view == QLatin1String("EVENTS"))
+        view_label_->setText(tr("EVENTS"));
+    else if (view == QLatin1String("SPORTS"))
+        view_label_->setText(tr("SPORTS"));
+    else if (view == QLatin1String("RESOLVED"))
+        view_label_->setText(tr("RESOLVED"));
+    else if (view == QLatin1String("SETTLED"))
+        view_label_->setText(tr("SETTLED"));
+    else if (view == QLatin1String("HISTORY"))
+        view_label_->setText(tr("HISTORY"));
+    else
+        view_label_->setText(view);
 }
 
 void PolymarketStatusBar::set_count(int count, const QString& label) {
@@ -132,10 +148,12 @@ void PolymarketStatusBar::set_brand(const QString& name, const QColor& accent) {
 
 void PolymarketStatusBar::set_exchange_status(const QString& status) {
     if (status.isEmpty()) {
+        exchange_status_->setProperty("status_code", QString());
         exchange_status_->setVisible(false);
         return;
     }
     const QString upper = status.toUpper();
+    exchange_status_->setProperty("status_code", upper);
     // Exchange state, not price direction: status green / caution / status red.
     QString color = colors::SUCCESS();
     if (upper == QStringLiteral("PAUSED") || upper == QStringLiteral("MAINT"))
@@ -143,7 +161,19 @@ void PolymarketStatusBar::set_exchange_status(const QString& status) {
     else if (upper == QStringLiteral("CLOSED") || upper == QStringLiteral("OFF"))
         color = colors::DANGER();
 
-    exchange_status_->setText(upper);
+    QString shown = upper;
+    if (upper == QLatin1String("PAUSED"))
+        shown = tr("PAUSED");
+    else if (upper == QLatin1String("OPEN"))
+        shown = tr("OPEN");
+    else if (upper == QLatin1String("MAINT"))
+        shown = tr("MAINT");
+    else if (upper == QLatin1String("CLOSED"))
+        shown = tr("CLOSED");
+    else if (upper == QLatin1String("OFF"))
+        shown = tr("OFF");
+
+    exchange_status_->setText(shown);
     exchange_status_->setStyleSheet(QString("color: %1; font-size: " + fincept::ui::fonts::px(-6) + "px; font-weight: 700; background: transparent;"
                                             "padding: 0 4px; border: 1px solid %1;")
                                         .arg(color));
@@ -169,6 +199,9 @@ void PolymarketStatusBar::retranslateUi() {
     // Only the WS badge carries fixed UI text; brand / view / count / selected
     // / exchange-status all reflect caller-supplied data and refresh on update.
     set_ws_status(ws_connected_);
+    const QString code = exchange_status_->property("status_code").toString();
+    if (!code.isEmpty())
+        set_exchange_status(code);
 }
 
 } // namespace fincept::screens::polymarket

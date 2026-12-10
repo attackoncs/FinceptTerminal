@@ -45,10 +45,6 @@ constexpr int kUvMaxMatchRows = 500;
 enum UvCol { kUvTime, kUvSymbol, kUvSignal, kUvPrice, kUvDetail, kUvDeploy, kUvCount };
 enum UvPage { kUvPageTable = 0, kUvPageState = 1 };
 
-QString uv_tr(const char* text, const char* disambiguation = nullptr, int n = -1) {
-    return QCoreApplication::translate("fincept::screens::UniverseView", text, disambiguation, n);
-}
-
 } // namespace
 
 struct UniverseView::Row {
@@ -114,11 +110,11 @@ void UniverseView::build_ui() {
     cooldown_->setRange(0, 240);
     cooldown_->setValue(5);
     kit::guard_wheel(cooldown_);
-    QWidget* g_strategy = kit::field_group(strip, uv_tr("STRATEGY"), {strategy_});
-    QWidget* g_universe = kit::field_group(strip, uv_tr("UNIVERSE"), {universe_});
-    QWidget* g_account = kit::field_group(strip, uv_tr("ACCOUNT"), {account_});
-    QWidget* g_sweep = kit::field_group(strip, uv_tr("SWEEP"), {sweep_});
-    QWidget* g_cooldown = kit::field_group(strip, uv_tr("COOLDOWN"), {cooldown_});
+    QWidget* g_strategy = kit::field_group(strip, tr("STRATEGY"), {strategy_});
+    QWidget* g_universe = kit::field_group(strip, tr("UNIVERSE"), {universe_});
+    QWidget* g_account = kit::field_group(strip, tr("ACCOUNT"), {account_});
+    QWidget* g_sweep = kit::field_group(strip, tr("SWEEP"), {sweep_});
+    QWidget* g_cooldown = kit::field_group(strip, tr("COOLDOWN"), {cooldown_});
     strategy_cap_ = g_strategy->findChild<QLabel*>();
     universe_cap_ = g_universe->findChild<QLabel*>();
     account_cap_ = g_account->findChild<QLabel*>();
@@ -163,7 +159,8 @@ void UniverseView::build_ui() {
                 case kUvSymbol:
                     return r.symbol;
                 case kUvSignal:
-                    return r.direction > 0 ? uv_tr("▲ BULLISH") : (r.direction < 0 ? uv_tr("▼ BEARISH") : uv_tr("MATCH"));
+                    return r.direction > 0 ? UniverseView::tr("▲ BULLISH")
+                                           : (r.direction < 0 ? UniverseView::tr("▼ BEARISH") : UniverseView::tr("MATCH"));
                 case kUvPrice:
                     return std::isfinite(r.price) && r.price > 0
                                ? fmt::price_with_symbol(r.price, fmt::instrument_for_symbol(r.symbol, r.currency))
@@ -171,7 +168,7 @@ void UniverseView::build_ui() {
                 case kUvDetail:
                     return r.detail;
                 case kUvDeploy:
-                    return uv_tr("DEPLOY…");
+                    return UniverseView::tr("DEPLOY…");
                 default:
                     break;
             }
@@ -207,7 +204,8 @@ void UniverseView::build_ui() {
         }
         if (role == Qt::ToolTipRole) {
             if (col == kUvDeploy)
-                return uv_tr("Open the deploy dialog for %1 (paper by default; nothing starts until you confirm)")
+                return UniverseView::tr(
+                           "Open the deploy dialog for %1 (paper by default; nothing starts until you confirm)")
                     .arg(r.symbol);
             if (col == kUvDetail)
                 return r.detail;
@@ -300,46 +298,46 @@ void UniverseView::build_ui() {
 }
 
 void UniverseView::retranslate() {
-    bar_->set_action_text(QStringLiteral("start"), running_ ? uv_tr("STOP SCAN") : uv_tr("START SCAN"));
+    kit::retranslate_tab_bar(bar_);
+    bar_->set_action_text(QStringLiteral("start"), running_ ? tr("STOP SCAN") : tr("START SCAN"));
     bar_->set_action_tooltip(QStringLiteral("start"),
-                             running_ ? uv_tr("Stop the live scan (its alerts so far are kept)")
-                                      : uv_tr("Start a background watch on the broker's live feed: matches are listed "
-                                              "and alerted — no order is placed"));
-    bar_->set_action_text(QStringLiteral("deploy"), uv_tr("DEPLOY…"));
+                             running_ ? tr("Stop the live scan (its alerts so far are kept)")
+                                      : tr("Start a background watch on the broker's live feed: matches are listed "
+                                           "and alerted — no order is placed"));
+    bar_->set_action_text(QStringLiteral("deploy"), tr("DEPLOY…"));
     bar_->set_action_tooltip(QStringLiteral("deploy"),
-                             uv_tr("Open the deploy dialog for the selected match (Enter) — nothing starts until you "
-                                   "confirm it"));
-    bar_->set_action_text(QStringLiteral("clear"), uv_tr("CLEAR"));
-    bar_->set_action_tooltip(QStringLiteral("clear"), uv_tr("Clear the match list (the scan keeps running)"));
+                             tr("Open the deploy dialog for the selected match (Enter) — nothing starts until you "
+                                "confirm it"));
+    bar_->set_action_text(QStringLiteral("clear"), tr("CLEAR"));
+    bar_->set_action_tooltip(QStringLiteral("clear"), tr("Clear the match list (the scan keeps running)"));
     if (strategy_cap_)
-        strategy_cap_->setText(uv_tr("STRATEGY"));
+        strategy_cap_->setText(tr("STRATEGY"));
     if (universe_cap_)
-        universe_cap_->setText(uv_tr("UNIVERSE"));
+        universe_cap_->setText(tr("UNIVERSE"));
     if (account_cap_)
-        account_cap_->setText(uv_tr("ACCOUNT"));
+        account_cap_->setText(tr("ACCOUNT"));
     if (sweep_cap_) {
-        sweep_cap_->setText(uv_tr("SWEEP"));
-        sweep_cap_->setToolTip(uv_tr("How often every symbol is evaluated"));
+        sweep_cap_->setText(tr("SWEEP"));
+        sweep_cap_->setToolTip(tr("How often every symbol is evaluated"));
     }
     if (cooldown_cap_) {
-        cooldown_cap_->setText(uv_tr("COOLDOWN"));
-        cooldown_cap_->setToolTip(uv_tr("Quiet time per symbol after a match"));
+        cooldown_cap_->setText(tr("COOLDOWN"));
+        cooldown_cap_->setToolTip(tr("Quiet time per symbol after a match"));
     }
-    symbols_cap_->setText(uv_tr("SYMBOLS"));
-    kit::mark_field(strategy_, uv_tr("Strategy"), uv_tr("A saved equity strategy: its entry rules are what is scanned"));
-    kit::mark_field(universe_, uv_tr("Universe"),
-                    uv_tr("Every equity of an exchange your broker lists, a saved list, or custom symbols"));
-    kit::mark_field(account_, uv_tr("Broker account"), uv_tr("The live feed the scan reads (required)"));
-    kit::mark_field(sweep_, uv_tr("Evaluation sweep (milliseconds)"), uv_tr("Evaluation sweep, in milliseconds"));
-    sweep_->setSuffix(uv_tr(" ms"));
-    kit::mark_field(cooldown_, uv_tr("Cooldown (minutes)"), uv_tr("Cooldown per symbol after a match, in minutes"));
-    cooldown_->setSuffix(uv_tr(" min"));
-    matches_header_->set_title(uv_tr("Live matches"));
-    strategy_header_->set_title(uv_tr("What runs"));
-    s_entry_cap_->setText(uv_tr("ENTRY RULES SCANNED"));
-    model_->set_headers({uv_tr("TIME"), uv_tr("SYMBOL"), uv_tr("SIGNAL"), uv_tr("PRICE"), uv_tr("MATCHED RULES"),
-                         QString()});
-    status_->set_text(QStringLiteral("data"), uv_tr("FEED · broker live"));
+    symbols_cap_->setText(tr("SYMBOLS"));
+    kit::mark_field(strategy_, tr("Strategy"), tr("A saved equity strategy: its entry rules are what is scanned"));
+    kit::mark_field(universe_, tr("Universe"),
+                    tr("Every equity of an exchange your broker lists, a saved list, or custom symbols"));
+    kit::mark_field(account_, tr("Broker account"), tr("The live feed the scan reads (required)"));
+    kit::mark_field(sweep_, tr("Evaluation sweep (milliseconds)"), tr("Evaluation sweep, in milliseconds"));
+    sweep_->setSuffix(tr(" ms"));
+    kit::mark_field(cooldown_, tr("Cooldown (minutes)"), tr("Cooldown per symbol after a match, in minutes"));
+    cooldown_->setSuffix(tr(" min"));
+    matches_header_->set_title(tr("Live matches"));
+    strategy_header_->set_title(tr("What runs"));
+    s_entry_cap_->setText(tr("ENTRY RULES SCANNED"));
+    model_->set_headers({tr("TIME"), tr("SYMBOL"), tr("SIGNAL"), tr("PRICE"), tr("MATCHED RULES"), QString()});
+    status_->set_text(QStringLiteral("data"), tr("FEED · broker live"));
 }
 
 void UniverseView::changeEvent(QEvent* event) {
@@ -368,7 +366,7 @@ void UniverseView::set_running(bool running) {
                           running ? ui::ScreenCommandBar::Role::Danger : ui::ScreenCommandBar::Role::Primary);
     retranslate();
     kit::set_state(status_, running ? kit::RunState::Running : kit::RunState::Idle,
-                   running ? uv_tr("SCANNING") : uv_tr("STOPPED"));
+                   running ? tr("SCANNING") : tr("STOPPED"));
     for (QWidget* w : std::initializer_list<QWidget*>{strategy_, universe_, account_, sweep_, cooldown_, symbols_})
         w->setEnabled(!running); // what runs is fixed while it runs
 }
@@ -402,13 +400,13 @@ void UniverseView::set_status(const QString& text, kit::Tone tone) {
 }
 
 void UniverseView::set_strategy_summary(const QString& name, const QString& entry_sentence, const QString& meta) {
-    s_name_->setText(name.isEmpty() ? uv_tr("No strategy selected") : name);
+    s_name_->setText(name.isEmpty() ? tr("No strategy selected") : name);
     s_meta_->setText(meta);
     s_entry_->setText(entry_sentence);
     s_entry_cap_->setVisible(!entry_sentence.isEmpty());
     s_entry_->setVisible(!entry_sentence.isEmpty());
-    s_note_->setText(uv_tr("A match is alerted (toast) and listed here; DEPLOY… on a match opens the deploy dialog "
-                           "for that symbol."));
+    s_note_->setText(tr("A match is alerted (toast) and listed here; DEPLOY… on a match opens the deploy dialog "
+                        "for that symbol."));
     strategy_header_->set_badge(name);
 }
 
@@ -444,7 +442,7 @@ void UniverseView::add_match(qint64 time_ms, const QString& symbol, int directio
     stack_->setCurrentIndex(kUvPageTable);
     update_counts();
     status_->set_text(QStringLiteral("asof"),
-                      uv_tr("last match %1").arg(QDateTime::fromMSecsSinceEpoch(time_ms).toString(QStringLiteral("HH:mm:ss"))));
+                      tr("last match %1").arg(QDateTime::fromMSecsSinceEpoch(time_ms).toString(QStringLiteral("HH:mm:ss"))));
 }
 
 void UniverseView::clear_matches() {
@@ -475,7 +473,7 @@ void UniverseView::update_counts() {
     matches_header_->set_badge(n > 0 ? QString::number(n) : QString());
     bar_->set_action_enabled(QStringLiteral("clear"), n > 0);
     bar_->set_action_enabled(QStringLiteral("deploy"), !selected_symbol().isEmpty());
-    status_->set_text(QStringLiteral("info"), n > 0 ? uv_tr("%n match(es)", nullptr, n) : QString());
+    status_->set_text(QStringLiteral("info"), n > 0 ? tr("%n match(es)", nullptr, n) : QString());
 }
 
 QString UniverseView::selected_symbol() const {

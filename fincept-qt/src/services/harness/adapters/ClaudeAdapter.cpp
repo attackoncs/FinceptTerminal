@@ -6,6 +6,7 @@
 #include "services/coding_agents/CodingAgentPrompts.h"
 #include "services/coding_agents/CodingAgentTypes.h"
 
+#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -80,7 +81,7 @@ using namespace claude_adapter_detail;
 
 ClaudeAdapter::ClaudeAdapter() {
     desc_.id = QStringLiteral("claude");
-    desc_.display_name = QStringLiteral("Claude Code");
+    desc_.display_name = QCoreApplication::translate("ClaudeAdapter", "Claude Code");
     desc_.vendor = QStringLiteral("Anthropic");
     desc_.install_url = QStringLiteral("https://code.claude.com/docs/en/setup");
 #ifdef Q_OS_WIN
@@ -90,7 +91,7 @@ ClaudeAdapter::ClaudeAdapter() {
 #endif
     desc_.docs_url = QStringLiteral("https://code.claude.com/docs/en/headless");
     desc_.auth_docs_url = QStringLiteral("https://code.claude.com/docs/en/authentication");
-    desc_.signin_hint = QStringLiteral("Run `claude` in a terminal and sign in, or `claude auth login`.");
+    desc_.signin_hint = QCoreApplication::translate("ClaudeAdapter", "Run `claude` in a terminal and sign in, or `claude auth login`.");
     desc_.signin_command = QStringLiteral("claude auth login");
     desc_.executable_names = {QStringLiteral("claude")};
     desc_.transport = Transport::PrintJsonl;
@@ -152,8 +153,9 @@ AuthStatus ClaudeAdapter::parse_auth(int exit_code, const QByteArray& out, const
     const QJsonObject o = json_object_in(out);
     if (o.isEmpty()) {
         a.state = exit_code == 0 ? AuthState::Unknown : AuthState::Error;
-        a.note = exit_code == 0 ? QStringLiteral("The sign-in status could not be read.")
-                                : QStringLiteral("`claude auth status` exited with code %1.").arg(exit_code);
+        a.note = exit_code == 0
+                     ? QCoreApplication::translate("ClaudeAdapter", "The sign-in status could not be read.")
+                     : QCoreApplication::translate("ClaudeAdapter", "`claude auth status` exited with code %1.").arg(exit_code);
         return a;
     }
     const QJsonValue logged_in = o.value(QStringLiteral("loggedIn"));
@@ -210,7 +212,7 @@ AuthStatus ClaudeAdapter::auth_hint(const DetectContext& ctx) const {
     if (dir.isEmpty() && !ctx.home.isEmpty())
         dir = ctx.home + QStringLiteral("/.claude");
     if (!dir.isEmpty() && ctx.is_file && ctx.is_file(dir + QStringLiteral("/.credentials.json")) && a.note.isEmpty())
-        a.note = QStringLiteral("A saved sign-in was found.");
+        a.note = QCoreApplication::translate("ClaudeAdapter", "A saved sign-in was found.");
     return a;
 }
 
@@ -232,21 +234,29 @@ QVector<ModelInfo> ClaudeAdapter::builtin_models(const QString& version) const {
         const char* description;
     };
     static const Alias kAliases[] = {
-        {"opus", "Opus", "Latest Opus model"},
-        {"sonnet", "Sonnet", "Latest Sonnet model"},
-        {"haiku", "Haiku", "Latest Haiku model"},
-        {"fable", "Fable", "Latest Fable model"},
-        {"opusplan", "Opus plan", "Opus while planning, Sonnet while executing"},
-        {"sonnet[1m]", "Sonnet 1M", "Sonnet with the 1M-token context window"},
-        {"opus[1m]", "Opus 1M", "Opus with the 1M-token context window"},
-        {"best", "Best", "The most capable model available to the account"},
+        {"opus", QT_TRANSLATE_NOOP("ClaudeAdapter", "Opus"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "Latest Opus model")},
+        {"sonnet", QT_TRANSLATE_NOOP("ClaudeAdapter", "Sonnet"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "Latest Sonnet model")},
+        {"haiku", QT_TRANSLATE_NOOP("ClaudeAdapter", "Haiku"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "Latest Haiku model")},
+        {"fable", QT_TRANSLATE_NOOP("ClaudeAdapter", "Fable"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "Latest Fable model")},
+        {"opusplan", QT_TRANSLATE_NOOP("ClaudeAdapter", "Opus plan"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "Opus while planning, Sonnet while executing")},
+        {"sonnet[1m]", QT_TRANSLATE_NOOP("ClaudeAdapter", "Sonnet 1M"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "Sonnet with the 1M-token context window")},
+        {"opus[1m]", QT_TRANSLATE_NOOP("ClaudeAdapter", "Opus 1M"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "Opus with the 1M-token context window")},
+        {"best", QT_TRANSLATE_NOOP("ClaudeAdapter", "Best"),
+         QT_TRANSLATE_NOOP("ClaudeAdapter", "The most capable model available to the account")},
     };
     QVector<ModelInfo> out;
     for (const Alias& a : kAliases) {
         ModelInfo m;
         m.id = QString::fromLatin1(a.id);
-        m.label = QString::fromLatin1(a.label);
-        m.description = QString::fromLatin1(a.description);
+        m.label = QCoreApplication::translate("ClaudeAdapter", a.label);
+        m.description = QCoreApplication::translate("ClaudeAdapter", a.description);
         m.efforts = claude_efforts();
         out.append(m);
     }
@@ -267,16 +277,17 @@ LaunchPlan ClaudeAdapter::build_command(const RunSpec& spec, const Installation&
     if (spec.chat)
         return build_chat_command(spec, inst);
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Claude Code has no turn limit option.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "Claude Code has no turn limit option.");
         return plan;
     }
     const bool full_access = spec.permission == PermissionMode::FullAccess;
     if (!spec.effort.isEmpty() && !effort_rx.match(spec.effort).hasMatch()) {
-        plan.error = QStringLiteral("The reasoning effort “%1” is not valid.").arg(spec.effort.left(40));
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "The reasoning effort “%1” is not valid.")
+                         .arg(spec.effort.left(40));
         return plan;
     }
     if (!resume.isEmpty() && (!session_rx.match(resume).hasMatch() || resume.startsWith(QLatin1Char('-')))) {
-        plan.error = QStringLiteral("The session id to resume is not valid.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "The session id to resume is not valid.");
         return plan;
     }
 
@@ -347,36 +358,40 @@ LaunchPlan ClaudeAdapter::build_chat_command(const RunSpec& spec, const Installa
     const QString& resume = spec.resume_session_id;
     if (inst.version.isEmpty() ||
         !cad::cli_version_at_least(inst.version, kChatMinMajor, kChatMinMinor, kChatMinPatch)) {
-        plan.error = QStringLiteral("Terminal AI needs Claude Code %1.%2.%3 or newer (installed: %4).")
+        plan.error = QCoreApplication::translate("ClaudeAdapter",
+                                               "Terminal AI needs Claude Code %1.%2.%3 or newer (installed: %4).")
                          .arg(kChatMinMajor)
                          .arg(kChatMinMinor)
                          .arg(kChatMinPatch)
-                         .arg(inst.version.isEmpty() ? QStringLiteral("unknown version") : inst.version);
+                         .arg(inst.version.isEmpty() ? QCoreApplication::translate("ClaudeAdapter", "unknown version")
+                                                     : inst.version);
         return plan;
     }
     if (spec.permission != PermissionMode::ReadOnly) {
-        plan.error = QStringLiteral("Terminal AI calls are read-only.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "Terminal AI calls are read-only.");
         return plan;
     }
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Claude Code has no turn limit option.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "Claude Code has no turn limit option.");
         return plan;
     }
     if (!spec.model.isEmpty() && (!model_rx.match(spec.model).hasMatch() || spec.model.startsWith(QLatin1Char('-')))) {
-        plan.error = QStringLiteral("The model name “%1” is not valid.").arg(spec.model.left(40));
+        plan.error =
+            QCoreApplication::translate("ClaudeAdapter", "The model name “%1” is not valid.").arg(spec.model.left(40));
         return plan;
     }
     if (!spec.effort.isEmpty() && !effort_rx.match(spec.effort).hasMatch()) {
-        plan.error = QStringLiteral("The reasoning effort “%1” is not valid.").arg(spec.effort.left(40));
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "The reasoning effort “%1” is not valid.")
+                         .arg(spec.effort.left(40));
         return plan;
     }
     if (!resume.isEmpty() && (!spec.chat_persist_session || !session_rx.match(resume).hasMatch() ||
                               resume.startsWith(QLatin1Char('-')))) {
-        plan.error = QStringLiteral("The session id to resume is not valid.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "The session id to resume is not valid.");
         return plan;
     }
     if (spec.prompt.trimmed().isEmpty()) {
-        plan.error = QStringLiteral("The message is empty.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "The message is empty.");
         return plan;
     }
 
@@ -431,15 +446,17 @@ LaunchPlan ClaudeAdapter::mcp_config_for_run(const McpEndpoint& endpoint, const 
     LaunchPlan plan;
     static const QRegularExpression env_rx(QStringLiteral("^[A-Za-z_][A-Za-z0-9_]{0,63}$"));
     if (endpoint.name.isEmpty() || endpoint.url.isEmpty()) {
-        plan.error = QStringLiteral("The terminal's MCP server returned no client configuration.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter",
+                                               "The terminal's MCP server returned no client configuration.");
         return plan;
     }
     if (!env_rx.match(endpoint.token_env_var).hasMatch()) {
-        plan.error = QStringLiteral("The MCP token variable name is not valid.");
+        plan.error = QCoreApplication::translate("ClaudeAdapter", "The MCP token variable name is not valid.");
         return plan;
     }
     if (spec.temp_dir.isEmpty()) {
-        plan.error = QStringLiteral("No folder was given for the run's MCP configuration.");
+        plan.error =
+            QCoreApplication::translate("ClaudeAdapter", "No folder was given for the run's MCP configuration.");
         return plan;
     }
     // The header names the variable; Claude Code expands ${VAR} from the
@@ -518,10 +535,12 @@ std::optional<McpRegistration> ClaudeAdapter::mcp_registration(const McpEndpoint
                      QStringLiteral("-H"),
                      QStringLiteral("Authorization: Bearer ") + QString::fromLatin1(kMcpTokenPlaceholder),
                      QStringLiteral("-s"),   QStringLiteral("user")};
-    r.note = QStringLiteral("Claude Code reads the token from the %1 environment variable when it connects, so that "
-                            "variable must be set in the environment you start Claude Code from (the terminal sets it "
-                            "only for the runs it launches itself). The copy-paste command instead stores the token in "
-                            "your Claude Code settings.")
+    r.note = QCoreApplication::translate(
+                 "ClaudeAdapter",
+                 "Claude Code reads the token from the %1 environment variable when it connects, so that "
+                 "variable must be set in the environment you start Claude Code from (the terminal sets it "
+                 "only for the runs it launches itself). The copy-paste command instead stores the token in "
+                 "your Claude Code settings.")
                  .arg(endpoint.token_env_var);
     return r;
 }

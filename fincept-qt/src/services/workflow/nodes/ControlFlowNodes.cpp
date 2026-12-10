@@ -3,6 +3,7 @@
 #include "services/workflow/ExpressionEngine.h"
 #include "services/workflow/NodeRegistry.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QTimer>
 
@@ -14,24 +15,30 @@ void register_control_flow_nodes(NodeRegistry& registry) {
     // ── Switch ─────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "control.switch",
-        .display_name = "Switch",
-        .category = "Control Flow",
-        .description = "Route data to one of multiple outputs based on a value",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Switch"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Route data to one of multiple outputs based on a value"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_0", "Case 1", PortDirection::Output, ConnectionType::Main},
-                {"output_1", "Case 2", PortDirection::Output, ConnectionType::Main},
-                {"output_2", "Default", PortDirection::Output, ConnectionType::Main},
+                {"output_0", QCoreApplication::translate("WorkflowNodes", "Case 1"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_1", QCoreApplication::translate("WorkflowNodes", "Case 2"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_2", QCoreApplication::translate("WorkflowNodes", "Default"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"field", "Field", "string", "", {}, "Field to switch on"},
-                {"case1", "Case 1 Value", "string", "", {}, ""},
-                {"case2", "Case 2 Value", "string", "", {}, ""},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to switch on")},
+                {"case1", QCoreApplication::translate("WorkflowNodes", "Case 1 Value"), "string", "", {}, ""},
+                {"case2", QCoreApplication::translate("WorkflowNodes", "Case 2 Value"), "string", "", {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -69,21 +76,26 @@ void register_control_flow_nodes(NodeRegistry& registry) {
     // ── Loop ───────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "control.loop",
-        .display_name = "Loop",
-        .category = "Control Flow",
-        .description = "Emit array items on the Item port (capped by Max Iterations); Done signals completion",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Loop"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Emit array items on the Item port (capped by Max Iterations); Done signals completion"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Array In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Array In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_item", "Item", PortDirection::Output, ConnectionType::Main},
-                {"output_done", "Done", PortDirection::Output, ConnectionType::Main},
+                {"output_item", QCoreApplication::translate("WorkflowNodes", "Item"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_done", QCoreApplication::translate("WorkflowNodes", "Done"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"max_iterations", "Max Iterations", "number", 100, {}, ""},
+                {"max_iterations", QCoreApplication::translate("WorkflowNodes", "Max Iterations"), "number", 100, {},
+                 ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -121,17 +133,20 @@ void register_control_flow_nodes(NodeRegistry& registry) {
     // ── Split (parallel) ───────────────────────────────────────────
     registry.register_type({
         .type_id = "control.split",
-        .display_name = "Split",
-        .category = "Control Flow",
-        .description = "Split data flow into parallel branches",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Split"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Split data flow into parallel branches"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_0", "Branch 1", PortDirection::Output, ConnectionType::Main},
-                {"output_1", "Branch 2", PortDirection::Output, ConnectionType::Main},
+                {"output_0", QCoreApplication::translate("WorkflowNodes", "Branch 1"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_1", QCoreApplication::translate("WorkflowNodes", "Branch 2"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters = {},
         .execute =
@@ -145,23 +160,29 @@ void register_control_flow_nodes(NodeRegistry& registry) {
     // ── Merge ──────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "control.merge",
-        .display_name = "Merge",
-        .category = "Control Flow",
-        .description = "Merge multiple branches into one",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Merge"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Merge multiple branches into one"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
         .inputs =
             {
-                {"input_0", "Branch 1", PortDirection::Input, ConnectionType::Main},
-                {"input_1", "Branch 2", PortDirection::Input, ConnectionType::Main},
-                {"input_2", "Branch 3", PortDirection::Input, ConnectionType::Main},
-                {"input_3", "Branch 4", PortDirection::Input, ConnectionType::Main},
+                {"input_0", QCoreApplication::translate("WorkflowNodes", "Branch 1"), PortDirection::Input,
+                 ConnectionType::Main},
+                {"input_1", QCoreApplication::translate("WorkflowNodes", "Branch 2"), PortDirection::Input,
+                 ConnectionType::Main},
+                {"input_2", QCoreApplication::translate("WorkflowNodes", "Branch 3"), PortDirection::Input,
+                 ConnectionType::Main},
+                {"input_3", QCoreApplication::translate("WorkflowNodes", "Branch 4"), PortDirection::Input,
+                 ConnectionType::Main},
             },
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"mode", "Mode", "select", "append", {"append", "merge_by_key", "keep_first"}, ""},
+                {"mode", QCoreApplication::translate("WorkflowNodes", "Mode"), "select", "append",
+                 {"append", "merge_by_key", "keep_first"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -211,17 +232,20 @@ void register_control_flow_nodes(NodeRegistry& registry) {
     // ── Wait ───────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "control.wait",
-        .display_name = "Wait",
-        .category = "Control Flow",
-        .description = "Wait for a specified duration",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Wait"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Wait for a specified duration"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"seconds", "Seconds", "number", 1.0, {}, "Delay in seconds"},
+                {"seconds", QCoreApplication::translate("WorkflowNodes", "Seconds"), "number", 1.0, {},
+                 QCoreApplication::translate("WorkflowNodes", "Delay in seconds")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -237,17 +261,20 @@ void register_control_flow_nodes(NodeRegistry& registry) {
     // ── Error Handler ──────────────────────────────────────────────
     registry.register_type({
         .type_id = "control.error_handler",
-        .display_name = "Error Handler",
-        .category = "Control Flow",
-        .description = "Catch errors from upstream nodes",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Error Handler"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Catch errors from upstream nodes"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_success", "Success", PortDirection::Output, ConnectionType::Main},
-                {"output_error", "Error", PortDirection::Output, ConnectionType::Main},
+                {"output_success", QCoreApplication::translate("WorkflowNodes", "Success"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_error", QCoreApplication::translate("WorkflowNodes", "Error"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters = {},
         .execute =

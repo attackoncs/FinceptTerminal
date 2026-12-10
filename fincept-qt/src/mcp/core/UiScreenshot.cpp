@@ -9,6 +9,7 @@
 
 #include <QBuffer>
 #include <QColor>
+#include <QCoreApplication>
 #include <QFontMetrics>
 #include <QJsonArray>
 #include <QPainter>
@@ -57,7 +58,7 @@ void ui_screenshot(const QJsonObject& args, Reply reply) {
                 continue;
             p.fillRect(rect, QColor(::fincept::ui::colors::BG_RAISED()));
             p.setPen(QColor(::fincept::ui::colors::TEXT_SECONDARY()));
-            p.drawText(rect, Qt::AlignCenter, QStringLiteral("[secret]"));
+            p.drawText(rect, Qt::AlignCenter, QCoreApplication::translate("UiScreenshot", "[secret]"));
             ++masked;
         }
     }

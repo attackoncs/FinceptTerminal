@@ -479,25 +479,25 @@ QWidget* NewsDetailPanel::build_content_view() {
                     return;
                 self->translate_btn_->setEnabled(true);
                 if (self->current_article_.id != for_article) {
-                    self->translate_btn_->setText(self->tr("TRANSLATE"));
+                    self->translate_btn_->setText(NewsDetailPanel::tr("TRANSLATE"));
                     return; // user moved on to another article
                 }
                 // Say what happened instead of silently resetting the button.
-                QString result_label = self->tr("TRANSLATE");
+                QString result_label = NewsDetailPanel::tr("TRANSLATE");
                 if (!ok || translated.isEmpty()) {
-                    result_label = self->tr("FAILED");
+                    result_label = NewsDetailPanel::tr("FAILED");
                 } else if (translated.trimmed() == source_text.trimmed()) {
-                    result_label = self->tr("ALREADY %1").arg(target.toUpper()); // nothing to translate
+                    result_label = NewsDetailPanel::tr("ALREADY %1").arg(target.toUpper()); // nothing to translate
                 } else {
                     self->summary_label_->setText(
-                        self->tr("[%1 -> %2] %3").arg(detected_lang.toUpper(), target.toUpper(), translated));
+                        NewsDetailPanel::tr("[%1 -> %2] %3").arg(detected_lang.toUpper(), target.toUpper(), translated));
                 }
                 self->translate_btn_->setText(result_label);
-                if (result_label != self->tr("TRANSLATE")) {
+                if (result_label != NewsDetailPanel::tr("TRANSLATE")) {
                     QPointer<NewsDetailPanel> guard = self;
                     QTimer::singleShot(1500, self->translate_btn_, [guard]() {
                         if (guard)
-                            guard->translate_btn_->setText(guard->tr("TRANSLATE"));
+                            guard->translate_btn_->setText(NewsDetailPanel::tr("TRANSLATE"));
                     });
                 }
             });
@@ -888,7 +888,8 @@ void NewsDetailPanel::refresh_bookmark_state() {
                 if (!self || self->current_article_.id != article_id)
                     return;
                 self->bookmark_btn_->setChecked(is_saved);
-                self->bookmark_btn_->setText(is_saved ? self->tr("BOOKMARKED") : self->tr("BOOKMARK"));
+                self->bookmark_btn_->setText(is_saved ? NewsDetailPanel::tr("BOOKMARKED")
+                                                      : NewsDetailPanel::tr("BOOKMARK"));
             },
             Qt::QueuedConnection);
     });

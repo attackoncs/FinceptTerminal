@@ -10,6 +10,7 @@
 // together to surface it.
 #pragma once
 #include <QColor>
+#include <QCoreApplication>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -178,24 +179,28 @@ struct CommandDef {
     QColor color; // identity colour for the dark theme — draw through legible() / tint()
 };
 
+inline QString backtest_tr(const char* source) {
+    return QCoreApplication::translate("BacktestingTypes", source);
+}
+
 inline QVector<CommandDef> all_commands() {
     // New commands MUST be appended at the end. BacktestingScreen persists
     // the active command as an integer index in save_state(), and the
     // cmd_config_stack_ pages are looked up by the same index — reordering
     // would break saved-state restore for existing users.
     return {
-        {"backtest", "Run Backtest", QColor("#FF6B35")},
-        {"optimize", "Optimize", QColor("#00D66F")},
-        {"walk_forward", "Walk-Forward", QColor("#0088FF")},
-        {"indicator", "Indicators", QColor("#9D4EDD")},
-        {"indicator_signals", "Indicator Signals", QColor("#FFC400")},
-        {"labels", "ML Labels", QColor("#00E5FF")},
-        {"splits", "CV Splits", QColor("#0088FF")},
-        {"returns", "Returns Analysis", QColor("#00D66F")},
-        {"signals", "Signal Generators", QColor("#FFC400")},
-        {"labels_to_signals", "Labels -> Signals", QColor("#9D4EDD")},
-        {"indicator_sweep", "Indicator Sweep", QColor("#00E5FF")},
-        {"monte_carlo", "Monte Carlo", QColor("#FF3B8E")},
+        {"backtest", backtest_tr("Run Backtest"), QColor("#FF6B35")},
+        {"optimize", backtest_tr("Optimize"), QColor("#00D66F")},
+        {"walk_forward", backtest_tr("Walk-Forward"), QColor("#0088FF")},
+        {"indicator", backtest_tr("Indicators"), QColor("#9D4EDD")},
+        {"indicator_signals", backtest_tr("Indicator Signals"), QColor("#FFC400")},
+        {"labels", backtest_tr("ML Labels"), QColor("#00E5FF")},
+        {"splits", backtest_tr("CV Splits"), QColor("#0088FF")},
+        {"returns", backtest_tr("Returns Analysis"), QColor("#00D66F")},
+        {"signals", backtest_tr("Signal Generators"), QColor("#FFC400")},
+        {"labels_to_signals", backtest_tr("Labels -> Signals"), QColor("#9D4EDD")},
+        {"indicator_sweep", backtest_tr("Indicator Sweep"), QColor("#00E5FF")},
+        {"monte_carlo", backtest_tr("Monte Carlo"), QColor("#FF3B8E")},
     };
 }
 

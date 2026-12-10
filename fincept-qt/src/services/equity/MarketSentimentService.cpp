@@ -92,7 +92,7 @@ void MarketSentimentService::fetch_snapshot(const QString& symbol, int days, boo
         MarketSentimentSnapshot snapshot;
         snapshot.symbol = normalized_symbol;
         snapshot.status = "not_configured";
-        snapshot.message = "Configure Adanos Market Sentiment in Data Sources → Alternative Data to enable this view.";
+        snapshot.message = tr("Configure Adanos Market Sentiment in Data Sources → Alternative Data to enable this view.");
         emit snapshot_loaded(normalized_symbol, snapshot);
         return;
     }
@@ -156,7 +156,7 @@ void MarketSentimentService::fetch_snapshot(const QString& symbol, int days, boo
         } else {
             pending->snapshot.available = false;
             pending->snapshot.status = "unavailable";
-            pending->snapshot.message = "No Adanos market sentiment snapshot is available for this symbol yet.";
+            pending->snapshot.message = tr("No Adanos market sentiment snapshot is available for this symbol yet.");
         }
 
         CacheManager::instance().put(
@@ -193,7 +193,7 @@ void MarketSentimentService::fetch_snapshot(const QString& symbol, int days, boo
                 if (pending->request_id == active_request_id_) {
                     emit error_occurred(
                         "market_sentiment",
-                        QString("Adanos source %1 returned HTTP %2.").arg(source_id, QString::number(status_code)));
+                        tr("Adanos source %1 returned HTTP %2.").arg(source_id, QString::number(status_code)));
                 }
             }
 

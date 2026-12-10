@@ -50,10 +50,6 @@ QColor token(const fincept::ui::ColorToken& t) {
     return QColor(t.get());
 }
 
-QString tr_editor(const char* text) {
-    return QCoreApplication::translate("NotesEditor", text);
-}
-
 /// Horizontal margin of the title, fields and body text.
 constexpr int kSideMargin = 24;
 
@@ -66,19 +62,19 @@ QStringList category_codes() {
 QString category_label(const QString& code) {
     const QString c = category_key(code);
     if (c == QLatin1String("TRADE_IDEA"))
-        return tr_editor("Trade ideas");
+        return QCoreApplication::translate("NotesEditor", "Trade ideas");
     if (c == QLatin1String("RESEARCH"))
-        return tr_editor("Research");
+        return QCoreApplication::translate("NotesEditor", "Research");
     if (c == QLatin1String("MARKET_ANALYSIS"))
-        return tr_editor("Market analysis");
+        return QCoreApplication::translate("NotesEditor", "Market analysis");
     if (c == QLatin1String("EARNINGS"))
-        return tr_editor("Earnings");
+        return QCoreApplication::translate("NotesEditor", "Earnings");
     if (c == QLatin1String("ECONOMIC"))
-        return tr_editor("Economic");
+        return QCoreApplication::translate("NotesEditor", "Economic");
     if (c == QLatin1String("PORTFOLIO"))
-        return tr_editor("Portfolio");
+        return QCoreApplication::translate("NotesEditor", "Portfolio");
     if (c == QLatin1String("GENERAL"))
-        return tr_editor("General");
+        return QCoreApplication::translate("NotesEditor", "General");
     QString s = c.toLower();
     s.replace(QLatin1Char('_'), QLatin1Char(' '));
     if (!s.isEmpty())

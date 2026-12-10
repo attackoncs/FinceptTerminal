@@ -389,7 +389,7 @@ void McpServersScreen::populate_marketplace() {
             vl->addWidget(name_lbl);
 
             // Description (2 lines max via elide)
-            auto* desc_lbl = new QLabel(e.description);
+            auto* desc_lbl = new QLabel(tr(e.description.toUtf8().constData()));
             desc_lbl->setObjectName("mktCardDesc");
             desc_lbl->setWordWrap(true);
             desc_lbl->setMaximumHeight(2 * QFontMetrics(ui::fonts::font()).lineSpacing() + 8); // ~2 lines
@@ -413,7 +413,7 @@ void McpServersScreen::populate_marketplace() {
             // marketplace adds new categories).
             QString cat_text;
             if (e.category == "utilities")
-                cat_text = tr("UTILITIES");
+                cat_text = tr("TOOL");
             else if (e.category == "developer")
                 cat_text = tr("DEVELOPER");
             else if (e.category == "database")
@@ -645,7 +645,7 @@ QWidget* McpServersScreen::build_server_card(const McpServerConfig& s) {
         log_view->setVisible(showing);
         if (!showing)
             return;
-        const QString empty_msg = self->tr("No output yet. Start the server to see logs here.");
+        const QString empty_msg = McpServersScreen::tr("No output yet. Start the server to see logs here.");
         // Fetch logs off-thread so mutex never stalls UI
         QPointer<QTextEdit> lv = log_view;
         (void)QtConcurrent::run([sid, lv, empty_msg]() {
@@ -679,9 +679,9 @@ QWidget* McpServersScreen::build_server_card(const McpServerConfig& s) {
             return;
         if (!auto_on) {
             // Turning it ON means the process starts unattended next launch.
-            if (QMessageBox::question(self, self->tr("Auto-start Server"),
-                                      self->tr("Launch this server automatically every time the terminal starts?\n\n"
-                                               "It will run without asking for confirmation."),
+            if (QMessageBox::question(self, McpServersScreen::tr("Auto-start Server"),
+                                      McpServersScreen::tr("Launch this server automatically every time the terminal starts?\n\n"
+                                                           "It will run without asking for confirmation."),
                                       QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes)
                 return;
         }
@@ -756,8 +756,8 @@ QWidget* McpServersScreen::build_server_card(const McpServerConfig& s) {
                 name = srv.name;
                 break;
             }
-        QMessageBox mb(QMessageBox::Question, self->tr("Remove Server"),
-                       self->tr("Remove \"%1\"?\nThis cannot be undone.").arg(name),
+        QMessageBox mb(QMessageBox::Question, McpServersScreen::tr("Remove Server"),
+                       McpServersScreen::tr("Remove \"%1\"?\nThis cannot be undone.").arg(name),
                        QMessageBox::Yes | QMessageBox::Cancel, self);
         if (mb.exec() != QMessageBox::Yes)
             return;

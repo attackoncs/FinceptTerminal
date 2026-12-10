@@ -18,6 +18,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCompleter>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
 #include <QGridLayout>
@@ -478,8 +479,10 @@ QWidget* DataMappingScreen::build_source_box(QWidget* parent) {
     http_endpoint_ = new QLineEdit(p_http);
     http_endpoint_->setPlaceholderText(tr("/v1/prices?symbol=AAPL"));
     http_auth_type_ = new QComboBox(p_http);
-    http_auth_type_->addItems({QStringLiteral("None"), QStringLiteral("API Key"), QStringLiteral("Bearer Token"),
-                               QStringLiteral("Basic Auth")});
+    http_auth_type_->addItem(tr("None"), QStringLiteral("None"));
+    http_auth_type_->addItem(tr("API Key"), QStringLiteral("API Key"));
+    http_auth_type_->addItem(tr("Bearer Token"), QStringLiteral("Bearer Token"));
+    http_auth_type_->addItem(tr("Basic Auth"), QStringLiteral("Basic Auth"));
     http_auth_value_ = new QLineEdit(p_http);
     http_auth_value_->setEchoMode(QLineEdit::Password);
     http_auth_value_->setPlaceholderText(tr("auth value — kept encrypted on this computer"));
@@ -785,8 +788,12 @@ void DataMappingScreen::load_choices() {
                                                                              ds.provider)});
         auto& catalog = conn::ConnectorCatalog::instance();
         if (catalog.ensure_loaded())
-            for (const auto& info : catalog.connectors())
-                c.connectors.append({info.name, QStringLiteral("%1 (%2)").arg(info.title, info.name)});
+            for (const auto& info : catalog.connectors()) {
+                const QString title = info.title.isEmpty()
+                                          ? info.title
+                                          : QCoreApplication::translate("ConnectorCatalog", info.title.toUtf8().constData());
+                c.connectors.append({info.name, QStringLiteral("%1 (%2)").arg(title, info.name)});
+            }
         QMetaObject::invokeMethod(
             qApp,
             [self, c]() {
@@ -1067,7 +1074,8 @@ void DataMappingScreen::apply_spec_to_ui() {
         http_base_->setText(h.value(QStringLiteral("base_url")).toString());
         http_endpoint_->setText(h.value(QStringLiteral("endpoint")).toString());
         http_method_->setCurrentText(h.value(QStringLiteral("method")).toString(QStringLiteral("GET")));
-        const int ai = http_auth_type_->findText(h.value(QStringLiteral("auth_type")).toString(), Qt::MatchFixedString);
+        const int ai = http_auth_type_->findData(h.value(QStringLiteral("auth_type")).toString(), Qt::UserRole,
+                                                 Qt::MatchFixedString);
         http_auth_type_->setCurrentIndex(std::max(0, ai));
         http_headers_->setText(h.value(QStringLiteral("headers")).toString());
         http_rows_path_->setText(h.value(QStringLiteral("rows_path")).toString());
@@ -1118,7 +1126,7 @@ void DataMappingScreen::read_source_from_ui() {
             h.insert(QStringLiteral("base_url"), http_base_->text().trimmed());
             h.insert(QStringLiteral("endpoint"), http_endpoint_->text().trimmed());
             h.insert(QStringLiteral("method"), http_method_->currentText());
-            h.insert(QStringLiteral("auth_type"), http_auth_type_->currentText());
+            h.insert(QStringLiteral("auth_type"), http_auth_type_->currentData().toString());
             h.insert(QStringLiteral("headers"), http_headers_->text().trimmed());
             h.insert(QStringLiteral("rows_path"), http_rows_path_->text().trimmed());
             if (!http_rows_path_->text().trimmed().isEmpty())
@@ -1253,7 +1261,7 @@ void DataMappingScreen::on_load_source() {
         return;
     }
     if (spec_.source.kind == QLatin1String("http") && auth_unreadable_ && http_auth_value_->text().isEmpty() &&
-        http_auth_type_->currentText() != QLatin1String("None")) {
+        http_auth_type_->currentData().toString() != QLatin1String("None")) {
         show_banner(tr("Could not read secure storage: %1. Type the auth value again to load this source.").arg(auth_error_),
                     "banner_error");
         return;

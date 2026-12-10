@@ -57,10 +57,6 @@ constexpr int kRvContentPage = 1;
 constexpr int kRvRawPage = 2;
 constexpr int kRvRawCharCap = 2'000'000;
 
-QString rv_tr(const char* text) {
-    return ResultView::tr(text);
-}
-
 QString rv_title_style() {
     return QStringLiteral("color:%1; background:transparent; font-size:%2px; font-weight:700; letter-spacing:0.5px;")
         .arg(colors::TEXT_SECONDARY())
@@ -138,7 +134,7 @@ QTableWidgetItem* rv_cell(const QJsonValue& v, Unit unit, const result::Options&
         auto* item = new NumericTableWidgetItem(result::format_value(v, unit, o), std::numeric_limits<double>::lowest());
         item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
         item->setForeground(QColor(colors::TEXT_TERTIARY()));
-        item->setToolTip(rv_tr("Not a finite number (±∞ or NaN) for these inputs."));
+        item->setToolTip(ResultView::tr("Not a finite number (±∞ or NaN) for these inputs."));
         return item;
     }
     const QString text = v.isUndefined() ? QString() : result::format_value(v, Unit::Text, o);

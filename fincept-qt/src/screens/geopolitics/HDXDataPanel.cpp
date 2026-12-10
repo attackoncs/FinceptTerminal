@@ -9,6 +9,7 @@
 #include "ui/widgets/EmptyState.h"
 #include "ui/widgets/LoadingSkeleton.h"
 
+#include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
 #include <QDesktopServices>
@@ -359,9 +360,18 @@ void HDXDataPanel::build_ui() {
     ehl->addWidget(topic_lbl_);
     topic_combo_ = new QComboBox(explorer_bar_);
     topic_combo_->setStyleSheet(combo_style);
-    // Topic values are search query keys passed to the HDX service — not UI labels.
-    topic_combo_->addItems(
-        {"conflict", "humanitarian", "displacement", "food security", "health", "education", "refugees"});
+    // Topic values are search query keys passed to the HDX service (stored in itemData).
+    static constexpr std::pair<const char*, const char*> kHdxTopics[] = {
+        {QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "conflict"), "conflict"},
+        {QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "humanitarian"), "humanitarian"},
+        {QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "displacement"), "displacement"},
+        {QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "food security"), "food security"},
+        {QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "health"), "health"},
+        {QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "education"), "education"},
+        {QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "refugees"), "refugees"},
+    };
+    for (const auto& [label, key] : kHdxTopics)
+        topic_combo_->addItem(tr(label), QString::fromLatin1(key));
     ehl->addWidget(topic_combo_);
 
     explore_btn_ = new QPushButton(tr("SEARCH"), explorer_bar_);
@@ -382,7 +392,7 @@ void HDXDataPanel::build_ui() {
         } else {
             // The topic combo always holds a topic (it is not editable).
             explorer_ctx_ = QStringLiteral("topic");
-            explorer_query_ = topic_combo_->currentText().trimmed();
+            explorer_query_ = topic_combo_->currentData().toString();
         }
         limits_[explorer_ctx_] = kHdxLoadStep;
         search_now();
@@ -504,7 +514,7 @@ void HDXDataPanel::explore_topic(const QString& topic) {
         return;
     set_active_view(2);
     country_combo_->setCurrentText(QString()); // topic search runs only with no country
-    const int idx = topic_combo_->findText(topic.trimmed(), Qt::MatchFixedString);
+    const int idx = topic_combo_->findData(topic.trimmed(), Qt::UserRole, Qt::MatchFixedString);
     if (idx >= 0)
         topic_combo_->setCurrentIndex(idx);
     explorer_ctx_ = QStringLiteral("topic");
@@ -700,6 +710,19 @@ void HDXDataPanel::retranslateUi() {
         country_lbl_->setText(tr("COUNTRY:"));
     if (topic_lbl_)
         topic_lbl_->setText(tr("TOPIC:"));
+    if (topic_combo_) {
+        static constexpr const char* kTopicLabels[] = {
+            QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "conflict"),
+            QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "humanitarian"),
+            QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "displacement"),
+            QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "food security"),
+            QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "health"),
+            QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "education"),
+            QT_TRANSLATE_NOOP("fincept::screens::HDXDataPanel", "refugees"),
+        };
+        for (int i = 0; i < topic_combo_->count() && i < int(sizeof(kTopicLabels) / sizeof(kTopicLabels[0])); ++i)
+            topic_combo_->setItemText(i, tr(kTopicLabels[i]));
+    }
     if (country_combo_ && country_combo_->lineEdit())
         country_combo_->lineEdit()->setPlaceholderText(tr("Select country"));
     if (explore_btn_)

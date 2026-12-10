@@ -9,6 +9,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -23,16 +24,20 @@ static constexpr const char* kAkShareChinaColor = "#DC2626"; // China red
 } // namespace
 
 struct AkCnSeries {
-    QString label;
+    const char* label;
     QString command;
     QString description;
 };
 
 static const QList<AkCnSeries> kAkShareSeries = {
-    {"CPI (Consumer Price Index)", "cpi", "Monthly CPI year-on-year & month-on-month"},
-    {"PPI (Producer Price Index)", "ppi", "Monthly PPI change rates"},
-    {"GDP (Gross Domestic Product)", "gdp", "Quarterly GDP by expenditure approach"},
-    {"PMI (Manufacturing & Services)", "pmi", "Monthly PMI — official NBS data"},
+    {QT_TRANSLATE_NOOP("fincept::screens::AkShareChinaPanel", "CPI (Consumer Price Index)"), "cpi",
+     "Monthly CPI year-on-year & month-on-month"},
+    {QT_TRANSLATE_NOOP("fincept::screens::AkShareChinaPanel", "PPI (Producer Price Index)"), "ppi",
+     "Monthly PPI change rates"},
+    {QT_TRANSLATE_NOOP("fincept::screens::AkShareChinaPanel", "GDP (Gross Domestic Product)"), "gdp",
+     "Quarterly GDP by expenditure approach"},
+    {QT_TRANSLATE_NOOP("fincept::screens::AkShareChinaPanel", "PMI (Manufacturing & Services)"), "pmi",
+     "Monthly PMI — official NBS data"},
 };
 
 AkShareChinaPanel::AkShareChinaPanel(QWidget* parent)
@@ -52,7 +57,7 @@ void AkShareChinaPanel::build_controls(QHBoxLayout* thl) {
 
     series_combo_ = new QComboBox;
     for (const auto& s : kAkShareSeries)
-        series_combo_->addItem(s.label, s.command);
+        series_combo_->addItem(tr(s.label), s.command);
     series_combo_->setMinimumHeight(26);
     series_combo_->setMinimumWidth(260);
     series_combo_->setToolTip(tr("Data from China National Bureau of Statistics via AkShare"));
@@ -65,7 +70,7 @@ void AkShareChinaPanel::on_fetch() {
     const int idx = series_combo_->currentIndex();
     const auto& series = kAkShareSeries[idx];
 
-    show_loading(tr("Fetching AkShare China: %1…").arg(series.label));
+    show_loading(tr("Fetching AkShare China: %1…").arg(tr(series.label)));
     execute_query(kAkShareChinaSourceId, kAkShareChinaScript, series.command, {},
                   "akcn_" + series.command);
 }
@@ -90,8 +95,9 @@ void AkShareChinaPanel::on_result(const QString& request_id, const services::Eco
     }
 
     const int idx = series_combo_->currentIndex();
-    const QString title =
-        "AkShare China: " + (idx >= 0 && idx < kAkShareSeries.size() ? kAkShareSeries[idx].label : request_id.mid(6));
+    const QString title = tr("AkShare China: %1")
+                              .arg(idx >= 0 && idx < kAkShareSeries.size() ? tr(kAkShareSeries[idx].label)
+                                                                           : request_id.mid(6));
 
     display(rows, title);
     LOG_DEBUG("AkShareChinaPanel", QString("Displayed %1 rows: %2").arg(rows.size()).arg(title));
@@ -108,8 +114,11 @@ void AkShareChinaPanel::changeEvent(QEvent* event) {
 void AkShareChinaPanel::retranslateUi() {
     if (series_lbl_)
         series_lbl_->setText(tr("SERIES"));
-    if (series_combo_)
+    if (series_combo_) {
         series_combo_->setToolTip(tr("Data from China National Bureau of Statistics via AkShare"));
+        for (int i = 0; i < kAkShareSeries.size() && i < series_combo_->count(); ++i)
+            series_combo_->setItemText(i, tr(kAkShareSeries[i].label));
+    }
     EconPanelBase::retranslateUi();
 }
 

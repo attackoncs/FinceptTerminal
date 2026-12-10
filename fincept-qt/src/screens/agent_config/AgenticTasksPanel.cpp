@@ -723,7 +723,7 @@ void AgenticTasksPanel::render_budget(const QJsonObject& budget) {
     budget_wall_bar_->setValue(wall_pct);
     budget_steps_bar_->setValue(steps_pct);
 
-    budget_label_->setText(QString("BUDGET  ·  tokens %1/%2  ·  $%3/$%4  ·  %5s/%6s  ·  steps %7/%8")
+    budget_label_->setText(tr("BUDGET  ·  tokens %1/%2  ·  $%3/$%4  ·  %5s/%6s  ·  steps %7/%8")
                                .arg(QString::number(budget.value("tokens_used").toInt()),
                                     QString::number(budget.value("max_tokens").toInt()),
                                     QString::number(budget.value("cost_used").toDouble(), 'f', 2),

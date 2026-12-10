@@ -10,6 +10,7 @@
 
 #include "mcp/server/CallApproval.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -40,11 +41,11 @@ QString rt_quote(const QString& text) {
 }
 
 QString rt_report_name(const QString& title, qint64 id, bool is_open) {
-    QString n = rt_quote(title.isEmpty() ? QStringLiteral("Untitled Report") : title);
+    QString n = rt_quote(title.isEmpty() ? QCoreApplication::translate("ReportTool", "Untitled Report") : title);
     if (is_open)
-        n += QStringLiteral(" (open in the Report Builder)");
+        n += QCoreApplication::translate("ReportTool", " (open in the Report Builder)");
     else if (id > 0)
-        n += QStringLiteral(" (report %1)").arg(id);
+        n += QCoreApplication::translate("ReportTool", " (report %1)").arg(id);
     return n;
 }
 
@@ -172,7 +173,7 @@ QString ReportToolHandler::describe_blocks(const QVector<rep::ReportComponent>& 
     QStringList parts;
     for (const rep::ReportComponent& c : blocks) {
         if (c.type == QLatin1String("heading") && parts.size() < 3) {
-            parts << QStringLiteral("heading %1").arg(rt_quote(rt_clip(c.content, 60)));
+            parts << QCoreApplication::translate("ReportTool", "heading %1").arg(rt_quote(rt_clip(c.content, 60)));
             continue;
         }
         if (c.type == QLatin1String("table")) {
@@ -180,13 +181,18 @@ QString ReportToolHandler::describe_blocks(const QVector<rep::ReportComponent>& 
             int cols = 0;
             for (const QStringList& r : grid)
                 cols = std::max(cols, static_cast<int>(r.size()));
-            parts << QStringLiteral("a table (%1 rows × %2 columns)").arg(grid.size()).arg(cols);
+            parts << QCoreApplication::translate("ReportTool", "a table (%1 rows × %2 columns)")
+                         .arg(grid.size())
+                         .arg(cols);
             continue;
         }
         ++counts[c.type];
     }
     for (auto it = counts.cbegin(); it != counts.cend(); ++it)
-        parts << QStringLiteral("%1 %2 block%3").arg(it.value()).arg(it.key()).arg(it.value() == 1 ? QString() : QStringLiteral("s"));
+        parts << (it.value() == 1 ? QCoreApplication::translate("ReportTool", "%1 %2 block")
+                                  : QCoreApplication::translate("ReportTool", "%1 %2 blocks"))
+                     .arg(it.value())
+                     .arg(it.key());
     return parts.join(QStringLiteral(", "));
 }
 
@@ -309,7 +315,8 @@ void ReportToolHandler::call(const QJsonObject& args, const QString& origin, std
             ToolApprovalRequest req;
             req.client = origin;
             req.tool = QStringLiteral("report: append blocks");
-            req.description = QStringLiteral("Add %1 block(s) at the end of %2: %3. One undo step in the Report Builder.")
+            req.description = QCoreApplication::translate(
+                                  "ReportTool", "Add %1 block(s) at the end of %2: %3. One undo step in the Report Builder.")
                                   .arg(blocks.size())
                                   .arg(rt_report_name(doc.metadata.title, rid, is_open), describe_blocks(blocks));
             req.args = QJsonObject{{QStringLiteral("report"), doc.metadata.title}, {QStringLiteral("blocks"), static_cast<int>(blocks.size())}};
@@ -319,7 +326,7 @@ void ReportToolHandler::call(const QJsonObject& args, const QString& origin, std
                     reply(rt_refused(v, what));
                     return;
                 }
-                backend->append(id, blocks, QStringLiteral("AI agent"),
+                backend->append(id, blocks, QCoreApplication::translate("ReportTool", "AI agent"),
                                 [reply](bool ok2, const QVector<int>& ids, const QString& title, const QString& err) {
                                     if (!ok2) {
                                         reply(ToolResult::fail(QStringLiteral("The blocks were not added: ") + err));
@@ -379,8 +386,10 @@ void ReportToolHandler::call(const QJsonObject& args, const QString& origin, std
             req.tool = QStringLiteral("report: update block text");
             // One .arg() call: chained calls re-scan the text, so a "%6" / "%7" inside the report title or
             // the old block text would receive the new text and garble what the user is approving.
-            req.description = QStringLiteral("Replace the text of %1 block %2 in %3 (%4 characters now: %5) with %6 "
-                                             "characters: %7. Undo restores it.")
+            req.description = QCoreApplication::translate(
+                                  "ReportTool",
+                                  "Replace the text of %1 block %2 in %3 (%4 characters now: %5) with %6 "
+                                  "characters: %7. Undo restores it.")
                                   .arg(c.type, QString::number(block_id),
                                        rt_report_name(doc.metadata.title, rid, is_open),
                                        QString::number(c.content.size()), rt_quote(rt_clip(c.content, 80)),
@@ -427,9 +436,11 @@ void ReportToolHandler::call(const QJsonObject& args, const QString& origin, std
             ToolApprovalRequest req;
             req.client = origin;
             req.tool = QStringLiteral("report: refresh data");
-            req.description = QStringLiteral("Refresh %1 live-data block(s) of %2 (%3) from the terminal's free data "
-                                             "sources. The numbers in those blocks are replaced; a block whose source "
-                                             "fails keeps its last numbers.")
+            req.description = QCoreApplication::translate(
+                                  "ReportTool",
+                                  "Refresh %1 live-data block(s) of %2 (%3) from the terminal's free data "
+                                  "sources. The numbers in those blocks are replaced; a block whose source "
+                                  "fails keeps its last numbers.")
                                   .arg(bound)
                                   .arg(rt_report_name(doc.metadata.title, rid, is_open), kinds.join(QStringLiteral(", ")));
             req.args = QJsonObject{{QStringLiteral("report"), doc.metadata.title}, {QStringLiteral("blocks"), bound}};
@@ -486,10 +497,12 @@ void ReportToolHandler::call(const QJsonObject& args, const QString& origin, std
             ToolApprovalRequest req;
             req.client = origin;
             req.tool = QStringLiteral("report: export");
-            req.description = QStringLiteral("Write %1 as %2 to %3%4.")
-                                  .arg(rt_report_name(doc.metadata.title, rid, is_open), format.toUpper(),
-                                       QDir::toNativeSeparators(path),
-                                       exists ? QStringLiteral(" — this REPLACES the existing file") : QString());
+            req.description =
+                QCoreApplication::translate("ReportTool", "Write %1 as %2 to %3%4.")
+                    .arg(rt_report_name(doc.metadata.title, rid, is_open), format.toUpper(),
+                         QDir::toNativeSeparators(path),
+                         exists ? QCoreApplication::translate("ReportTool", " — this REPLACES the existing file")
+                                : QString());
             req.args = QJsonObject{{QStringLiteral("format"), format}, {QStringLiteral("path"), QDir::toNativeSeparators(path)}};
             req.destructive = exists;
             stamp(req, caller, "file"); // writes a file wherever the path points

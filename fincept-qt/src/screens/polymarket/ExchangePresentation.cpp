@@ -15,12 +15,6 @@ namespace fincept::screens::polymarket {
 
 namespace pred = fincept::services::prediction;
 
-// ExchangePresentation is a plain struct (not a QObject), so user-facing text
-// is translated via QCoreApplication::translate under a stable context name.
-static QString pm_tr(const char* text) {
-    return QCoreApplication::translate("ExchangePresentation", text);
-}
-
 // ── Formatters ──────────────────────────────────────────────────────────────
 
 QString ExchangePresentation::format_price(double prob) const {
@@ -107,45 +101,56 @@ ExchangePresentation::StatusBadge ExchangePresentation::status_badge(const pred:
     // ACTIVE / INACTIVE badges.
     if (exchange_id == QStringLiteral("kalshi") && !kalshi_status.isEmpty()) {
         if (kalshi_status == QStringLiteral("determined")) {
-            return {pm_tr("SETTLED"), done_fg, done_bg,
-                    pm_tr("Outcome determined. Payouts are being processed.")};
+            return {QCoreApplication::translate("ExchangePresentation", "SETTLED"), done_fg, done_bg,
+                    QCoreApplication::translate("ExchangePresentation",
+                                                "Outcome determined. Payouts are being processed.")};
         }
         if (kalshi_status == QStringLiteral("settled") || kalshi_status == QStringLiteral("finalized")) {
-            return {pm_tr("SETTLED"), done_fg, done_bg,
-                    pm_tr("Market has been settled. Final outcome "
-                          "determined and payouts processed.")};
+            return {QCoreApplication::translate("ExchangePresentation", "SETTLED"), done_fg, done_bg,
+                    QCoreApplication::translate("ExchangePresentation",
+                                                "Market has been settled. Final outcome "
+                                                "determined and payouts processed.")};
         }
         if (kalshi_status == QStringLiteral("closed")) {
-            return {pm_tr("CLOSED"), accent, accent_bg,
-                    pm_tr("Trading halted. Awaiting settlement from "
-                          "Kalshi's source-of-truth resolution.")};
+            return {QCoreApplication::translate("ExchangePresentation", "CLOSED"), accent, accent_bg,
+                    QCoreApplication::translate("ExchangePresentation",
+                                                "Trading halted. Awaiting settlement from "
+                                                "Kalshi's source-of-truth resolution.")};
         }
         if (kalshi_status == QStringLiteral("paused")) {
-            return {pm_tr("PAUSED"), QColor(colors::TEXT_SECONDARY()), no_bg,
-                    pm_tr("Trading temporarily halted by the exchange. "
-                          "Orders cannot be placed until reopened.")};
+            return {QCoreApplication::translate("ExchangePresentation", "PAUSED"), QColor(colors::TEXT_SECONDARY()),
+                    no_bg,
+                    QCoreApplication::translate("ExchangePresentation",
+                                                "Trading temporarily halted by the exchange. "
+                                                "Orders cannot be placed until reopened.")};
         }
         if (kalshi_status == QStringLiteral("open") || kalshi_status == QStringLiteral("active")) {
-            QString tip = pm_tr("Market is open for trading.");
+            QString tip = QCoreApplication::translate("ExchangePresentation", "Market is open for trading.");
             if (!market.end_date_iso.isEmpty())
-                tip += pm_tr(" Closes ") + market.end_date_iso + QStringLiteral(".");
-            return {pm_tr("OPEN"), accent, accent_bg, tip};
+                tip += QCoreApplication::translate("ExchangePresentation", " Closes ") + market.end_date_iso +
+                       QStringLiteral(".");
+            return {QCoreApplication::translate("ExchangePresentation", "OPEN"), accent, accent_bg, tip};
         }
         if (kalshi_status == QStringLiteral("unopened") || kalshi_status == QStringLiteral("initialized")) {
-            QString tip = pm_tr("Market has not yet opened for trading.");
+            QString tip = QCoreApplication::translate("ExchangePresentation", "Market has not yet opened for trading.");
             if (!market.end_date_iso.isEmpty())
-                tip += pm_tr(" Close time: ") + market.end_date_iso + QStringLiteral(".");
-            return {pm_tr("PENDING"), QColor(colors::TEXT_DIM()), no_bg, tip};
+                tip += QCoreApplication::translate("ExchangePresentation", " Close time: ") + market.end_date_iso +
+                       QStringLiteral(".");
+            return {QCoreApplication::translate("ExchangePresentation", "PENDING"), QColor(colors::TEXT_DIM()), no_bg,
+                    tip};
         }
     }
 
     if (market.closed) {
-        return {pm_tr("RESOLVED"), done_fg, done_bg, pm_tr("Market has resolved. No further trading.")};
+        return {QCoreApplication::translate("ExchangePresentation", "RESOLVED"), done_fg, done_bg,
+                QCoreApplication::translate("ExchangePresentation", "Market has resolved. No further trading.")};
     }
     if (market.active) {
-        return {pm_tr("ACTIVE"), accent, accent_bg, pm_tr("Market is accepting orders.")};
+        return {QCoreApplication::translate("ExchangePresentation", "ACTIVE"), accent, accent_bg,
+                QCoreApplication::translate("ExchangePresentation", "Market is accepting orders.")};
     }
-    return {pm_tr("INACTIVE"), QColor(colors::TEXT_DIM()), no_bg, pm_tr("Market not currently trading.")};
+    return {QCoreApplication::translate("ExchangePresentation", "INACTIVE"), QColor(colors::TEXT_DIM()), no_bg,
+            QCoreApplication::translate("ExchangePresentation", "Market not currently trading.")};
 }
 
 // ── Factories ───────────────────────────────────────────────────────────────
@@ -166,7 +171,7 @@ ExchangePresentation ExchangePresentation::for_polymarket() {
     p.default_view = QStringLiteral("MARKETS");
     p.category_mode = CategoryMode::Chips;
     p.category_visible_cap = 12;
-    p.chart_y_label = QStringLiteral("PROBABILITY");
+    p.chart_y_label = QCoreApplication::translate("ExchangePresentation", "PROBABILITY");
     p.has_open_interest = true;
     p.has_polymarket_extras = true;
     p.has_leaderboard = true;
@@ -193,7 +198,7 @@ ExchangePresentation ExchangePresentation::for_kalshi() {
     // scale. Drop into a dropdown so users can scan + filter.
     p.category_mode = CategoryMode::ComboBox;
     p.category_visible_cap = 0; // unused in combobox mode
-    p.chart_y_label = QStringLiteral("PRICE");
+    p.chart_y_label = QCoreApplication::translate("ExchangePresentation", "PRICE");
     // Kalshi exposes open_interest_fp per market — surface it. Polymarket
     // also has it via a separate data endpoint; the detail panel renders
     // both through the same OI box.
@@ -220,7 +225,7 @@ ExchangePresentation ExchangePresentation::for_id(const QString& exchange_id) {
         ExchangePresentation p = for_polymarket();
         p.exchange_id = QStringLiteral("fincept");
         // Sample markets only, no trading — the brand in the status bar / dialogs says so.
-        p.display_name = QStringLiteral("Fincept (Demo)");
+        p.display_name = QCoreApplication::translate("ExchangePresentation", "Fincept (Demo)");
         p.currency = QStringLiteral("FNCPT"); // demo markets settle in $FNCPT (printed as the code)
         p.view_names = {QStringLiteral("MARKETS"), QStringLiteral("EVENTS")};
         p.default_view = QStringLiteral("MARKETS");

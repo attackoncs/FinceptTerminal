@@ -89,7 +89,7 @@ AiModelInfo ReportAiLlmBackend::model_info() const {
     AiModelInfo info;
     info.label = c.label;
     if (info.label.isEmpty())
-        info.label = c.is_fincept() ? QStringLiteral("Fincept LLM") : c.provider_id();
+        info.label = c.is_fincept() ? QCoreApplication::translate("ReportAiLlmBackend", "Fincept LLM") : c.provider_id();
     if (c.is_fincept()) {
         info.cost_note = ralb_tr("Fincept LLM — uses your Fincept credits");
         if (!auth::AuthManager::instance().is_authenticated()) {

@@ -11,6 +11,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -25,33 +26,33 @@ static constexpr const char* kTradingEconomicsColor = "#F59E0B"; // amber
 } // namespace
 
 struct TeDataset {
-    QString label;
+    const char* label;
     QString command;
     QString country_arg; // "required", "optional", or ""
 };
 
 static const QList<TeDataset> kTEDatasets = {
-    {"Credit Ratings (All)", "ratings", ""},
-    {"US Treasuries", "us_treasuries", ""},
-    {"European Bonds", "european_bonds", ""},
-    {"Bond Yield Curve", "yield_curve", "required"},
-    {"Country Economic Data", "country_data", "required"},
-    {"Economic Calendar", "calendar", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Credit Ratings (All)"), "ratings", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "US Treasuries"), "us_treasuries", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "European Bonds"), "european_bonds", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Bond Yield Curve"), "yield_curve", "required"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Country Economic Data"), "country_data", "required"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Economic Calendar"), "calendar", ""},
 };
 
-static const QList<QPair<QString, QString>> kTECountries = {
-    {"United States", "united states"},
-    {"Germany", "germany"},
-    {"Japan", "japan"},
-    {"United Kingdom", "united kingdom"},
-    {"France", "france"},
-    {"Italy", "italy"},
-    {"China", "china"},
-    {"Brazil", "brazil"},
-    {"India", "india"},
-    {"Australia", "australia"},
-    {"Canada", "canada"},
-    {"Spain", "spain"},
+static const QList<QPair<const char*, QString>> kTECountries = {
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "United States"), "united states"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Germany"), "germany"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Japan"), "japan"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "United Kingdom"), "united kingdom"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "France"), "france"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Italy"), "italy"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "China"), "china"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Brazil"), "brazil"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "India"), "india"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Australia"), "australia"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Canada"), "canada"},
+    {QT_TRANSLATE_NOOP("fincept::screens::TradingEconomicsPanel", "Spain"), "spain"},
 };
 
 TradingEconomicsPanel::TradingEconomicsPanel(QWidget* parent)
@@ -90,13 +91,13 @@ void TradingEconomicsPanel::build_controls(QHBoxLayout* thl) {
 
     dataset_combo_ = new QComboBox;
     for (const auto& d : kTEDatasets)
-        dataset_combo_->addItem(d.label, d.command);
+        dataset_combo_->addItem(tr(d.label), d.command);
     dataset_combo_->setMinimumHeight(26);
     dataset_combo_->setMinimumWidth(200);
 
     country_combo_ = new QComboBox;
     for (const auto& c : kTECountries)
-        country_combo_->addItem(c.first, c.second);
+        country_combo_->addItem(tr(c.first), c.second);
     country_combo_->setMinimumHeight(26);
     country_combo_->setMinimumWidth(130);
     country_combo_->setToolTip(tr("Required for yield_curve and country_data"));
@@ -112,7 +113,7 @@ void TradingEconomicsPanel::on_fetch() {
     const auto& dataset = kTEDatasets[idx];
     const QString country = country_combo_->currentData().toString();
 
-    show_loading(tr("Fetching Trading Economics: %1…").arg(dataset.label));
+    show_loading(tr("Fetching Trading Economics: %1…").arg(tr(dataset.label)));
 
     // EconomicsService::execute() prepends `command` to the argv. Repeating it
     // here made the script read the command name as the country
@@ -214,12 +215,13 @@ void TradingEconomicsPanel::on_result(const QString& request_id, const services:
     }
 
     // Label from the request id ("te_<command>[_<country>]"), not the combo the user may have changed.
-    QString title = "Trading Economics: " + request_id.mid(3);
+    QString title = tr("Trading Economics: %1").arg(request_id.mid(3));
     for (const auto& d : kTEDatasets) {
         if (request_id == "te_" + d.command || request_id.startsWith("te_" + d.command + "_")) {
-            title = "Trading Economics: " + d.label;
-            if (request_id.size() > QString("te_" + d.command + "_").size())
-                title += " — " + request_id.mid(QString("te_" + d.command + "_").size());
+            const int prefix_len = QString("te_" + d.command + "_").size();
+            title = request_id.size() > prefix_len
+                        ? tr("Trading Economics: %1 — %2").arg(tr(d.label), request_id.mid(prefix_len))
+                        : tr("Trading Economics: %1").arg(tr(d.label));
         }
     }
     display(rows, title);
@@ -239,8 +241,15 @@ void TradingEconomicsPanel::retranslateUi() {
         dataset_lbl_->setText(tr("DATASET"));
     if (country_lbl_)
         country_lbl_->setText(tr("COUNTRY"));
-    if (country_combo_)
+    if (dataset_combo_) {
+        for (int i = 0; i < kTEDatasets.size() && i < dataset_combo_->count(); ++i)
+            dataset_combo_->setItemText(i, tr(kTEDatasets[i].label));
+    }
+    if (country_combo_) {
         country_combo_->setToolTip(tr("Required for yield_curve and country_data"));
+        for (int i = 0; i < kTECountries.size() && i < country_combo_->count(); ++i)
+            country_combo_->setItemText(i, tr(kTECountries[i].first));
+    }
     EconPanelBase::retranslateUi();
 }
 

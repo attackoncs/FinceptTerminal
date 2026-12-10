@@ -1129,7 +1129,7 @@ void EquityBottomPanel::build_holdings_tab() {
             if (!(h.quantity > 0.0))
                 continue;
             if (sellable < kMaxListed)
-                lines << QString::fromUtf8("• SELL %1 × %2 (%3)")
+                lines << tr("• SELL %1 × %2 (%3)")
                              .arg(format_quantity(h.quantity), h.symbol,
                                   h.exchange.isEmpty() ? tr("broker default exchange") : h.exchange);
             ++sellable;
@@ -1636,7 +1636,7 @@ void EquityBottomPanel::request_square_off_group(int sign) {
     QStringList lines;
     for (int i = 0; i < targets.size() && i < kMaxListed; ++i) {
         const auto& t = targets[i];
-        lines << QString::fromUtf8("• %1 · %2 · %3 · %4 %5 · P&L %6")
+        lines << tr("• %1 · %2 · %3 · %4 %5 · P&L %6")
                      .arg(t.symbol, t.exchange.isEmpty() ? QStringLiteral("--") : t.exchange,
                           t.product_type.isEmpty() ? QStringLiteral("--") : t.product_type.toUpper(), t.side.toUpper(),
                           format_quantity(t.quantity), eqbp_money(t.pnl, currency_, true));

@@ -17,8 +17,8 @@ namespace fincept::ui {
 
 inline QLabel* make_version_label(QWidget* parent) {
     const QString version = QCoreApplication::applicationVersion();
-    auto* label = new QLabel(version.isEmpty() ? QStringLiteral("Fincept Terminal")
-                                               : QStringLiteral("Fincept Terminal v%1").arg(version),
+    auto* label = new QLabel(version.isEmpty() ? QCoreApplication::translate("VersionLabel", "Fincept Terminal")
+                                               : QCoreApplication::translate("VersionLabel", "Fincept Terminal v%1").arg(version),
                              parent);
     label->setObjectName(QStringLiteral("dimLabel"));
     label->setTextInteractionFlags(Qt::TextSelectableByMouse); // copyable into a support request

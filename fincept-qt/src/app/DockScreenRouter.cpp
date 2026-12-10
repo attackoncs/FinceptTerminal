@@ -32,6 +32,7 @@
 #include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QKeyEvent>
@@ -50,70 +51,66 @@
 namespace fincept {
 
 QString DockScreenRouter::title_for_id(const QString& id) {
-    // Map stays in English source so it remains the canonical lookup key.
-    // The returned value is wrapped in tr() at call time so the live
-    // QTranslator picks up the user's language without us having to
-    // rebuild the static map on every language switch.
-    static const QHash<QString, const char*> titles = {
-        {"dashboard", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Dashboard")},
-        {"markets", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Markets")},
-        {"crypto_trading", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Crypto Trading")},
-        {"equity_trading", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Equity Trading")},
-        {"algo_trading", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Algo Trading")},
-        {"backtesting", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Backtesting")},
-        {"portfolio", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Portfolio")},
-        {"watchlist", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Watchlist")},
-        {"news", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "News")},
-        {"ai_chat", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "AI Chat")},
-        {"equity_research", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Equity Research")},
-        {"economics", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Economics")},
-        {"dbnomics", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "DBnomics")},
-        {"akshare", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "AkShare Data")},
-        {"asia_markets", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Asia Markets")},
-        {"geopolitics", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Geopolitics")},
-        {"gov_data", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Gov Data")},
-        {"maritime", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Maritime")},
-        {"polymarket", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Prediction Markets")},
-        {"relationship_map", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Relationship Map")},
-        {"derivatives", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Derivatives")},
-        {"fno", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "F&O")},
-        {"screener", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Screener")},
-        {"calendars", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Calendars")},
-        {"crypto_center", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Crypto Center")},
-        {"alt_investments", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Alt Investments")},
-        {"ma_analytics", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "M&A Analytics")},
-        {"surface_analytics", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Surface Analytics")},
-        {"quantlib", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "QuantLib")},
-        {"ai_quant_lab", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "AI Quant Lab")},
-        {"alpha_arena", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Alpha Arena")},
-        {"agent_config", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Agent Config")},
-        // An alias of agent_config now (ScreenAliases.h); the title keeps the old name findable.
-        {"agent_workbench", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Agent Workbench")},
-        {"mcp_servers", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "MCP Servers")},
-        {"node_editor", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Node Editor")},
-        {"code_editor", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Code Editor")},
-        {"excel", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Excel")},
-        {"report_builder", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Report Builder")},
-        {"trade_viz", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Trade Viz")},
-        {"data_sources", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Data Sources")},
-        {"data_mapping", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Data Mapping")},
-        {"file_manager", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "File Manager")},
-        {"notes", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Notes")},
-        {"docs", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Docs")},
-        {"support", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Support")},
-        {"about", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "About")},
-        {"profile", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Profile")},
-        {"settings", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Settings")},
-        {"contact", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Contact")},
-        {"terms", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Terms")},
-        {"privacy", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Privacy")},
-        {"trademarks", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Trademarks")},
-        {"help", QT_TRANSLATE_NOOP("fincept::DockScreenRouter", "Help")},
+    // English msgid → fincept::DockScreenRouter in fincept_*.ts.
+    static const QHash<QString, QString> kTitles = {
+        {QStringLiteral("dashboard"), QStringLiteral("Dashboard")},
+        {QStringLiteral("markets"), QStringLiteral("Markets")},
+        {QStringLiteral("crypto_trading"), QStringLiteral("Crypto Trading")},
+        {QStringLiteral("equity_trading"), QStringLiteral("Equity Trading")},
+        {QStringLiteral("algo_trading"), QStringLiteral("Algo Trading")},
+        {QStringLiteral("backtesting"), QStringLiteral("Backtesting")},
+        {QStringLiteral("portfolio"), QStringLiteral("Portfolio")},
+        {QStringLiteral("watchlist"), QStringLiteral("Watchlist")},
+        {QStringLiteral("news"), QStringLiteral("News")},
+        {QStringLiteral("ai_chat"), QStringLiteral("AI Chat")},
+        {QStringLiteral("equity_research"), QStringLiteral("Equity Research")},
+        {QStringLiteral("economics"), QStringLiteral("Economics")},
+        {QStringLiteral("dbnomics"), QStringLiteral("DBnomics")},
+        {QStringLiteral("akshare"), QStringLiteral("AkShare Data")},
+        {QStringLiteral("asia_markets"), QStringLiteral("Asia Markets")},
+        {QStringLiteral("geopolitics"), QStringLiteral("Geopolitics")},
+        {QStringLiteral("gov_data"), QStringLiteral("Gov Data")},
+        {QStringLiteral("maritime"), QStringLiteral("Maritime")},
+        {QStringLiteral("polymarket"), QStringLiteral("Prediction Markets")},
+        {QStringLiteral("relationship_map"), QStringLiteral("Relationship Map")},
+        {QStringLiteral("derivatives"), QStringLiteral("Derivatives")},
+        {QStringLiteral("fno"), QStringLiteral("F&O")},
+        {QStringLiteral("screener"), QStringLiteral("Screener")},
+        {QStringLiteral("calendars"), QStringLiteral("Calendars")},
+        {QStringLiteral("crypto_center"), QStringLiteral("Crypto Center")},
+        {QStringLiteral("alt_investments"), QStringLiteral("Alt Investments")},
+        {QStringLiteral("ma_analytics"), QStringLiteral("M&A Analytics")},
+        {QStringLiteral("surface_analytics"), QStringLiteral("Surface Analytics")},
+        {QStringLiteral("quantlib"), QStringLiteral("QuantLib")},
+        {QStringLiteral("ai_quant_lab"), QStringLiteral("AI Quant Lab")},
+        {QStringLiteral("alpha_arena"), QStringLiteral("Alpha Arena")},
+        {QStringLiteral("agent_config"), QStringLiteral("Agent Config")},
+        {QStringLiteral("agent_workbench"), QStringLiteral("Agent Workbench")},
+        {QStringLiteral("mcp_servers"), QStringLiteral("MCP Servers")},
+        {QStringLiteral("node_editor"), QStringLiteral("Node Editor")},
+        {QStringLiteral("code_editor"), QStringLiteral("Code Editor")},
+        {QStringLiteral("excel"), QStringLiteral("Excel")},
+        {QStringLiteral("report_builder"), QStringLiteral("Report Builder")},
+        {QStringLiteral("trade_viz"), QStringLiteral("Trade Viz")},
+        {QStringLiteral("data_sources"), QStringLiteral("Data Sources")},
+        {QStringLiteral("data_mapping"), QStringLiteral("Data Mapping")},
+        {QStringLiteral("file_manager"), QStringLiteral("File Manager")},
+        {QStringLiteral("notes"), QStringLiteral("Notes")},
+        {QStringLiteral("docs"), QStringLiteral("Docs")},
+        {QStringLiteral("support"), QStringLiteral("Support")},
+        {QStringLiteral("about"), QStringLiteral("About")},
+        {QStringLiteral("profile"), QStringLiteral("Profile")},
+        {QStringLiteral("settings"), QStringLiteral("Settings")},
+        {QStringLiteral("contact"), QStringLiteral("Contact")},
+        {QStringLiteral("terms"), QStringLiteral("Terms")},
+        {QStringLiteral("privacy"), QStringLiteral("Privacy")},
+        {QStringLiteral("trademarks"), QStringLiteral("Trademarks")},
+        {QStringLiteral("help"), QStringLiteral("Help")},
     };
-    auto it = titles.find(id);
-    if (it == titles.end())
+    const QString msgid = kTitles.value(id);
+    if (msgid.isEmpty())
         return id;
-    return QCoreApplication::translate("fincept::DockScreenRouter", it.value());
+    return tr(msgid.toUtf8().constData());
 }
 
 DockScreenRouter::DockScreenRouter(ads::CDockManager* manager, QObject* parent) : QObject(parent), manager_(manager) {
@@ -244,7 +241,7 @@ void DockScreenRouter::attach_group_badge_to_tab(const QString& id, QWidget* scr
         // Non-linked panel: still show the badge so the control is uniform,
         // but disable interaction — there is no IGroupLinked target.
         badge->setEnabled(false);
-        badge->setToolTip(QStringLiteral("This panel doesn't support symbol groups"));
+        badge->setToolTip(tr("This panel doesn't support symbol groups"));
     }
     // Insert at index 0 — before the icon/title label.
     layout->insertWidget(0, badge);

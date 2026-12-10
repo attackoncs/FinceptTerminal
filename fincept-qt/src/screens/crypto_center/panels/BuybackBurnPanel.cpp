@@ -365,7 +365,7 @@ void BuybackBurnPanel::on_epoch_update(const QVariant& v) {
     // easy to miss while reading dollar figures on the left. State it inline
     // too — every number below is fabricated in this mode.
     const QString window_text =
-        QStringLiteral("epoch %1 · %2").arg(e.epoch_no).arg(format_window(e.start_ts_ms, e.end_ts_ms));
+        tr("epoch %1 · %2").arg(e.epoch_no).arg(format_window(e.start_ts_ms, e.end_ts_ms));
     epoch_window_->setText(e.is_mock ? tr("SAMPLE DATA · %1").arg(window_text) : window_text);
     // Badge the section the dollar figures sit in, not only the head caption.
     if (epoch_section_title_)
@@ -387,7 +387,7 @@ void BuybackBurnPanel::on_epoch_update(const QVariant& v) {
     staker_yield_usd_->setText(fmt_pct(e.staker_yield_usd));
     treasury_topup_usd_->setText(fmt_pct(e.treasury_topup_usd));
 
-    fncpt_bought_->setText(QStringLiteral("%1 $FNCPT  (avg %2)")
+    fncpt_bought_->setText(tr("%1 $FNCPT  (avg %2)")
                                .arg(format_token_compact(e.fncpt_bought_raw, e.fncpt_decimals))
                                .arg(format_usd_micro(e.avg_buy_price_usd)));
     fncpt_burned_->setText(QStringLiteral("%1 $FNCPT").arg(format_token_compact(e.fncpt_burned_raw, e.fncpt_decimals)));

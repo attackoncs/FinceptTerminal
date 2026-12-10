@@ -5,6 +5,7 @@
 #include "services/equity/TechnicalIndicators.h"
 #include "services/workflow/NodeRegistry.h"
 
+#include <QCoreApplication>
 #include <QDate>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -37,21 +38,24 @@ void analytics_run_python_json(const QString& script, const QStringList& args,
         QString json_str = extract_json(res.output).trimmed();
         auto doc = QJsonDocument::fromJson(json_str.toUtf8());
         if (doc.isNull()) {
-            cb(false, {}, "Invalid JSON: " + res.output.left(200));
+            cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Invalid JSON: %1").arg(res.output.left(200)));
             return;
         }
         // Check for Python-level error: {"success": false, "error": "..."}
         if (doc.isObject()) {
             auto obj = doc.object();
             if (obj.contains("success") && !obj.value("success").toBool(true)) {
-                cb(false, {}, obj.value("error").toString("Python script returned failure"));
+                cb(false, {},
+                   obj.value("error").toString(
+                       QCoreApplication::translate("WorkflowNodes", "Python script returned failure")));
                 return;
             }
             // Scripts such as optimize_portfolio_weights.py report failure as a bare
             // {"error": "..."} with no "success" key — that used to reach the next node as a
             // SUCCESSFUL result whose payload was just the error text.
             if (obj.contains("error") && !obj.contains("success") && obj.size() <= 2) {
-                cb(false, {}, obj.value("error").toString("Script returned an error"));
+                cb(false, {},
+                   obj.value("error").toString(QCoreApplication::translate("WorkflowNodes", "Script returned an error")));
                 return;
             }
         }
@@ -70,7 +74,7 @@ void an_fetch_closes(const QString& symbol, const QString& period,
             }
             const auto doc = QJsonDocument::fromJson(extract_json(res.output).trimmed().toUtf8());
             if (!doc.isArray()) {
-                done(false, {}, QString("No price history for %1").arg(symbol));
+                done(false, {}, QCoreApplication::translate("WorkflowNodes", "No price history for %1").arg(symbol));
                 return;
             }
             QVector<double> closes;
@@ -80,7 +84,8 @@ void an_fetch_closes(const QString& symbol, const QString& period,
                     closes.append(c);
             }
             if (closes.size() < 10) {
-                done(false, {}, QString("Not enough price history for %1").arg(symbol));
+                done(false, {},
+                     QCoreApplication::translate("WorkflowNodes", "Not enough price history for %1").arg(symbol));
                 return;
             }
             done(true, closes, {});
@@ -386,7 +391,9 @@ void an_run_backtest(const QJsonObject& params, const QVector<QJsonValue>& input
             strategy_params = in.value("strategy_params").toObject();
     }
     if (symbols.isEmpty()) {
-        cb(false, {}, "Backtest Engine needs at least one symbol (parameter 'Symbols' or an upstream 'symbol')");
+        cb(false, {},
+           QCoreApplication::translate(
+               "WorkflowNodes", "Backtest Engine needs at least one symbol (parameter 'Symbols' or an upstream 'symbol')"));
         return;
     }
     if (strategy.isEmpty())
@@ -401,12 +408,13 @@ void an_run_backtest(const QJsonObject& params, const QVector<QJsonValue>& input
         start = end.addYears(-1);
     if (start >= end) {
         cb(false, {},
-           QString("Start date %1 must be before end date %2").arg(start.toString(Qt::ISODate), end.toString(Qt::ISODate)));
+           QCoreApplication::translate("WorkflowNodes", "Start date %1 must be before end date %2")
+               .arg(start.toString(Qt::ISODate), end.toString(Qt::ISODate)));
         return;
     }
     const double capital = params.value("initial_capital").toDouble(100000);
     if (capital <= 0) {
-        cb(false, {}, "Initial capital must be greater than zero");
+        cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Initial capital must be greater than zero"));
         return;
     }
     const double commission_pct = std::max(0.0, params.value("commission").toDouble(0.1));
@@ -450,8 +458,10 @@ void an_run_backtest(const QJsonObject& params, const QVector<QJsonValue>& input
 
             if (data.value("usingSyntheticData").toBool(false)) {
                 finish(false, {},
-                       "The backtest ran on synthetic data because market data for the symbols could not be "
-                       "loaded - the result has no financial meaning, so it is not passed on");
+                       QCoreApplication::translate(
+                           "WorkflowNodes",
+                           "The backtest ran on synthetic data because market data for the symbols could not be "
+                           "loaded - the result has no financial meaning, so it is not passed on"));
                 return;
             }
 
@@ -500,18 +510,20 @@ void an_run_backtest(const QJsonObject& params, const QVector<QJsonValue>& input
                      [finish, is_mine](quint64 id, const QString&, const QString& message) {
                          if (!is_mine(id))
                              return;
-                         finish(false, {}, message.isEmpty() ? QStringLiteral("Backtest failed") : message);
+                         finish(false, {},
+                                message.isEmpty() ? QCoreApplication::translate("WorkflowNodes", "Backtest failed")
+                                                  : message);
                      });
     QObject::connect(&svc, &BacktestingService::run_cancelled, ctx,
                      [finish, is_mine](quint64 id, const QString&, const QString&) {
                          if (is_mine(id))
-                             finish(false, {}, QStringLiteral("Backtest was cancelled"));
+                             finish(false, {}, QCoreApplication::translate("WorkflowNodes", "Backtest was cancelled"));
                      });
 
     QTimer::singleShot(kAnBacktestTimeoutMs, ctx, [finish, run_id]() {
         // Report the timeout first (cancel() emits run_cancelled synchronously), then free
         // the PythonRunner slot instead of leaving an orphaned run behind.
-        finish(false, {}, "Backtest did not finish within 6 minutes");
+        finish(false, {}, QCoreApplication::translate("WorkflowNodes", "Backtest did not finish within 6 minutes"));
         if (*run_id != 0)
             BacktestingService::instance().cancel(*run_id);
     });
@@ -528,25 +540,29 @@ void an_run_backtest(const QJsonObject& params, const QVector<QJsonValue>& input
 void register_analytics_nodes(NodeRegistry& registry) {
     registry.register_type({
         .type_id = "analytics.technical_indicators",
-        .display_name = "Technical Indicators",
-        .category = "Analytics",
-        .description = "Calculate SMA, RSI, MACD, Bollinger Bands, etc.",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Technical Indicators"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Calculate SMA, RSI, MACD, Bollinger Bands, etc."),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Price Data", PortDirection::Input, ConnectionType::PriceData}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::TechnicalData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Price Data"), PortDirection::Input,
+                    ConnectionType::PriceData}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::TechnicalData}},
         .parameters =
             {
                 {"indicator",
-                 "Indicator",
+                 QCoreApplication::translate("WorkflowNodes", "Indicator"),
                  "select",
                  "SMA",
                  {"SMA", "EMA", "RSI", "MACD", "BBANDS", "ATR", "STOCH", "ADX", "CCI", "WILLR", "OBV", "VWAP"},
                  "",
                  true},
-                {"period", "Period", "number", 14, {}, "Lookback bars (MACD is fixed at 12/26/9; OBV has none)"},
-                {"symbol", "Symbol", "string", "", {}, "Ticker symbol (copied to the output)"},
+                {"period", QCoreApplication::translate("WorkflowNodes", "Period"), "number", 14, {},
+                 QCoreApplication::translate("WorkflowNodes", "Lookback bars (MACD is fixed at 12/26/9; OBV has none)")},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol (copied to the output)")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -578,19 +594,23 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.backtest",
-        .display_name = "Backtest Engine",
-        .category = "Analytics",
-        .description = "Backtest a strategy on daily data (VectorBT via the Backtesting service)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Backtest Engine"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Backtest a strategy on daily data (VectorBT via the Backtesting service)"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Strategy", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Results", PortDirection::Output, ConnectionType::BacktestData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Strategy"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Results"), PortDirection::Output,
+                     ConnectionType::BacktestData}},
         .parameters =
             {
-                {"symbols", "Symbols", "string", "SPY", {}, "SPY or AAPL,MSFT (upstream 'symbol' overrides)"},
+                {"symbols", QCoreApplication::translate("WorkflowNodes", "Symbols"), "string", "SPY", {},
+                 QCoreApplication::translate("WorkflowNodes", "SPY or AAPL,MSFT (upstream 'symbol' overrides)")},
                 {"strategy",
-                 "Strategy",
+                 QCoreApplication::translate("WorkflowNodes", "Strategy"),
                  "select",
                  "sma_crossover",
                  {"sma_crossover", "ema_crossover", "macd", "rsi", "bollinger_bands", "mean_reversion", "momentum",
@@ -598,11 +618,16 @@ void register_analytics_nodes(NodeRegistry& registry) {
                   "dual_momentum", "rsi_macd", "macd_adx", "bollinger_rsi", "williams_r", "cci", "obv_trend",
                   "buy_and_hold"},
                  ""},
-                {"strategy_params", "Strategy Params", "json", QJsonObject{}, {}, "{\"fastPeriod\":10,\"slowPeriod\":30}"},
-                {"start_date", "Start Date", "string", "2023-01-01", {}, "YYYY-MM-DD"},
-                {"end_date", "End Date", "string", "2024-01-01", {}, "YYYY-MM-DD"},
-                {"initial_capital", "Initial Capital", "number", 100000, {}, ""},
-                {"commission", "Commission % per trade", "number", 0.1, {}, "0.1 = 0.1%"},
+                {"strategy_params", QCoreApplication::translate("WorkflowNodes", "Strategy Params"), "json",
+                 QJsonObject{}, {}, "{\"fastPeriod\":10,\"slowPeriod\":30}"},
+                {"start_date", QCoreApplication::translate("WorkflowNodes", "Start Date"), "string", "2023-01-01", {},
+                 "YYYY-MM-DD"},
+                {"end_date", QCoreApplication::translate("WorkflowNodes", "End Date"), "string", "2024-01-01", {},
+                 "YYYY-MM-DD"},
+                {"initial_capital", QCoreApplication::translate("WorkflowNodes", "Initial Capital"), "number", 100000,
+                 {}, ""},
+                {"commission", QCoreApplication::translate("WorkflowNodes", "Commission % per trade"), "number", 0.1,
+                 {}, "0.1 = 0.1%"},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -611,23 +636,27 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.portfolio_optimization",
-        .display_name = "Portfolio Optimization",
-        .category = "Analytics",
-        .description = "Optimize portfolio allocation (mean-variance, Black-Litterman)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Portfolio Optimization"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Optimize portfolio allocation (mean-variance, Black-Litterman)"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Holdings", PortDirection::Input, ConnectionType::PortfolioData}},
-        .outputs = {{"output_main", "Optimized", PortDirection::Output, ConnectionType::PortfolioData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Holdings"), PortDirection::Input,
+                    ConnectionType::PortfolioData}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Optimized"), PortDirection::Output,
+                     ConnectionType::PortfolioData}},
         .parameters =
             {
                 {"method",
-                 "Method",
+                 QCoreApplication::translate("WorkflowNodes", "Method"),
                  "select",
                  "mean_variance",
                  {"mean_variance", "black_litterman", "risk_parity", "min_variance", "max_sharpe"},
                  ""},
-                {"risk_free_rate", "Risk-Free Rate", "number", 0.05, {}, ""},
+                {"risk_free_rate", QCoreApplication::translate("WorkflowNodes", "Risk-Free Rate"), "number", 0.05, {},
+                 ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -671,8 +700,10 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 }
                 if (symbols.size() < 2) {
                     cb(false, {},
-                       "Portfolio Optimization needs at least 2 symbols — connect Get Holdings / Get Positions "
-                       "(or any array of records with a \"symbol\" field)");
+                       QCoreApplication::translate(
+                           "WorkflowNodes",
+                           "Portfolio Optimization needs at least 2 symbols — connect Get Holdings / Get Positions "
+                           "(or any array of records with a \"symbol\" field)"));
                     return;
                 }
 
@@ -705,18 +736,21 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.performance_metrics",
-        .display_name = "Performance Metrics",
-        .category = "Analytics",
-        .description = "Calculate returns, Sharpe, Sortino, max drawdown",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Performance Metrics"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Calculate returns, Sharpe, Sortino, max drawdown"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 // (A "Benchmark" field was offered but never read — removed; no beta / alpha here.)
-                {"risk_free_rate", "Risk-Free Rate", "number", 0.05, {}, ""},
+                {"risk_free_rate", QCoreApplication::translate("WorkflowNodes", "Risk-Free Rate"), "number", 0.05, {},
+                 ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -739,7 +773,8 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 }
 
                 if (prices.size() < 2) {
-                    cb(false, {}, "Need at least 2 price points for performance metrics");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Need at least 2 price points for performance metrics"));
                     return;
                 }
 
@@ -792,19 +827,22 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.correlation_matrix",
-        .display_name = "Correlation Matrix",
-        .category = "Analytics",
-        .description = "Calculate asset correlation matrix",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Correlation Matrix"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Calculate asset correlation matrix"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::PriceData}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::PriceData}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 // No "Period" field: the matrix covers whatever range the upstream history
                 // nodes delivered (set the period there); the field here was never read.
-                {"method", "Method", "select", "pearson", {"pearson", "spearman", "kendall"}, ""},
+                {"method", QCoreApplication::translate("WorkflowNodes", "Method"), "select", "pearson",
+                 {"pearson", "spearman", "kendall"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -814,7 +852,10 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 if (method != "pearson" && method != "spearman" && method != "kendall")
                     method = "pearson";
                 if (inputs.isEmpty()) {
-                    cb(false, {}, "Correlation Matrix needs input data (connect Historical Data nodes via Merge)");
+                    cb(false, {},
+                       QCoreApplication::translate(
+                           "WorkflowNodes",
+                           "Correlation Matrix needs input data (connect Historical Data nodes via Merge)"));
                     return;
                 }
 
@@ -875,14 +916,16 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 }
 
                 if (series.size() < 2) {
-                    cb(false, {}, "Correlation Matrix needs at least two series with 3+ observations each");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes",
+                                                   "Correlation Matrix needs at least two series with 3+ observations each"));
                     return;
                 }
                 int n = std::numeric_limits<int>::max();
                 for (const auto& s : series)
                     n = std::min(n, static_cast<int>(s.size()));
                 if (n < 3) {
-                    cb(false, {}, "The series are too short to correlate");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "The series are too short to correlate"));
                     return;
                 }
                 if (method == "kendall" && n > 1500)
@@ -910,21 +953,26 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.risk_analysis",
-        .display_name = "Risk Analysis",
-        .category = "Analytics",
-        .description = "Historical or parametric VaR / CVaR and volatility of a price or return series",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Risk Analysis"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Historical or parametric VaR / CVaR and volatility of a price or return series"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Portfolio", PortDirection::Input, ConnectionType::PortfolioData}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::RiskData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Portfolio"), PortDirection::Input,
+                    ConnectionType::PortfolioData}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::RiskData}},
         .parameters =
             {
                 // monte_carlo / stress_test were offered but never implemented (analytics.monte_carlo
                 // is its own node); a saved workflow holding one still runs historical VaR with a note.
-                {"method", "Method", "select", "historical_var", {"historical_var", "parametric_var"}, ""},
-                {"confidence", "Confidence Level", "number", 0.95, {}, ""},
-                {"horizon", "Horizon (days)", "number", 1, {}, ""},
+                {"method", QCoreApplication::translate("WorkflowNodes", "Method"), "select", "historical_var",
+                 {"historical_var", "parametric_var"}, ""},
+                {"confidence", QCoreApplication::translate("WorkflowNodes", "Confidence Level"), "number", 0.95, {},
+                 ""},
+                {"horizon", QCoreApplication::translate("WorkflowNodes", "Horizon (days)"), "number", 1, {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -957,16 +1005,22 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
                 if (returns.isEmpty()) {
                     cb(false, {},
-                       "Risk Analysis found no return or close values in the input (connect a price history, e.g. "
-                       "Historical Data, or rows with a 'return' field)");
+                       QCoreApplication::translate(
+                           "WorkflowNodes",
+                           "Risk Analysis found no return or close values in the input (connect a price history, e.g. "
+                           "Historical Data, or rows with a 'return' field)"));
                     return;
                 }
                 if (std::all_of(returns.cbegin(), returns.cend(), [](double r) { return r == 0.0; })) {
-                    cb(false, {}, "Risk Analysis found no usable returns in the input — every value is 0");
+                    cb(false, {},
+                       QCoreApplication::translate(
+                           "WorkflowNodes", "Risk Analysis found no usable returns in the input — every value is 0"));
                     return;
                 }
                 if (returns.size() < 10) {
-                    cb(false, {}, "Need at least 10 return observations for risk analysis");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes",
+                                                   "Need at least 10 return observations for risk analysis"));
                     return;
                 }
 
@@ -1019,7 +1073,8 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 out["method"] = used;
                 if (requested != used) {
                     out["requested_method"] = requested;
-                    out["note"] = QString("'%1' is not implemented in this node; %2 was used instead")
+                    out["note"] = QCoreApplication::translate("WorkflowNodes",
+                                                              "'%1' is not implemented in this node; %2 was used instead")
                                       .arg(requested, used);
                 }
                 out["confidence"] = confidence;
@@ -1036,19 +1091,23 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.sharpe_ratio",
-        .display_name = "Sharpe / Sortino",
-        .category = "Analytics",
-        .description = "Calculate Sharpe, Sortino, Calmar ratios",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Sharpe / Sortino"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Calculate Sharpe, Sortino, Calmar ratios"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Returns", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Returns"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"ratio", "Ratio", "select", "sharpe", {"sharpe", "sortino", "calmar", "information"}, ""},
-                {"risk_free_rate", "Risk-Free Rate", "number", 0.05, {}, ""},
-                {"benchmark", "Benchmark", "string", "SPY", {}, ""},
+                {"ratio", QCoreApplication::translate("WorkflowNodes", "Ratio"), "select", "sharpe",
+                 {"sharpe", "sortino", "calmar", "information"}, ""},
+                {"risk_free_rate", QCoreApplication::translate("WorkflowNodes", "Risk-Free Rate"), "number", 0.05, {},
+                 ""},
+                {"benchmark", QCoreApplication::translate("WorkflowNodes", "Benchmark"), "string", "SPY", {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -1069,7 +1128,8 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 }
 
                 if (prices.size() < 2) {
-                    cb(false, {}, "Need at least 2 data points for ratio calculation");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Need at least 2 data points for ratio calculation"));
                     return;
                 }
 
@@ -1127,23 +1187,28 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.ma_crossover",
-        .display_name = "MA Crossover",
-        .category = "Analytics",
-        .description = "Detect moving average crossover signals (golden/death cross)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "MA Crossover"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Detect moving average crossover signals (golden/death cross)"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Price Data", PortDirection::Input, ConnectionType::PriceData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Price Data"), PortDirection::Input,
+                    ConnectionType::PriceData}},
         .outputs =
             {
-                {"output_signal", "Signal", PortDirection::Output, ConnectionType::SignalData},
-                {"output_data", "Data", PortDirection::Output, ConnectionType::Main},
+                {"output_signal", QCoreApplication::translate("WorkflowNodes", "Signal"), PortDirection::Output,
+                 ConnectionType::SignalData},
+                {"output_data", QCoreApplication::translate("WorkflowNodes", "Data"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"fast_period", "Fast MA Period", "number", 50, {}, ""},
-                {"slow_period", "Slow MA Period", "number", 200, {}, ""},
-                {"ma_type", "MA Type", "select", "SMA", {"SMA", "EMA", "WMA"}, ""},
+                {"fast_period", QCoreApplication::translate("WorkflowNodes", "Fast MA Period"), "number", 50, {}, ""},
+                {"slow_period", QCoreApplication::translate("WorkflowNodes", "Slow MA Period"), "number", 200, {}, ""},
+                {"ma_type", QCoreApplication::translate("WorkflowNodes", "MA Type"), "select", "SMA",
+                 {"SMA", "EMA", "WMA"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -1167,14 +1232,14 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 // A period of 0 divided by zero (NaN signal) and a negative one read before the
                 // start of the series.
                 if (fast < 1 || slow < 1) {
-                    cb(false, {}, "MA periods must be at least 1");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "MA periods must be at least 1"));
                     return;
                 }
                 const QString ma_type = params.value("ma_type").toString("SMA"); // was ignored (always SMA)
 
                 if (prices.size() < slow + 1 || prices.size() < fast + 1) {
                     cb(false, {},
-                       QString("Need at least %1 data points for %2/%3 crossover")
+                       QCoreApplication::translate("WorkflowNodes", "Need at least %1 data points for %2/%3 crossover")
                            .arg(std::max(slow, fast) + 1)
                            .arg(fast)
                            .arg(slow));
@@ -1213,17 +1278,21 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.drawdown",
-        .display_name = "Max Drawdown",
-        .category = "Analytics",
-        .description = "Calculate maximum drawdown, drawdown duration, recovery time",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Max Drawdown"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Calculate maximum drawdown, drawdown duration, recovery time"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Returns", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Returns"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"window", "Window", "string", "all", {}, "'all' or number of days"},
+                {"window", QCoreApplication::translate("WorkflowNodes", "Window"), "string", "all", {},
+                 QCoreApplication::translate("WorkflowNodes", "'all' or number of days")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -1249,7 +1318,8 @@ void register_analytics_nodes(NodeRegistry& registry) {
                     prices = prices.mid(prices.size() - window);
 
                 if (prices.size() < 2) {
-                    cb(false, {}, "Need at least 2 data points for drawdown analysis");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Need at least 2 data points for drawdown analysis"));
                     return;
                 }
 
@@ -1297,19 +1367,22 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.monte_carlo",
-        .display_name = "Monte Carlo Sim",
-        .category = "Analytics",
-        .description = "Monte Carlo simulation for portfolio returns",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Monte Carlo Sim"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Monte Carlo simulation for portfolio returns"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"simulations", "Simulations", "number", 10000, {}, ""},
-                {"horizon_days", "Horizon (days)", "number", 252, {}, ""},
-                {"confidence", "Confidence Levels", "string", "0.95,0.99", {}, "Comma-separated"},
+                {"simulations", QCoreApplication::translate("WorkflowNodes", "Simulations"), "number", 10000, {}, ""},
+                {"horizon_days", QCoreApplication::translate("WorkflowNodes", "Horizon (days)"), "number", 252, {}, ""},
+                {"confidence", QCoreApplication::translate("WorkflowNodes", "Confidence Levels"), "string", "0.95,0.99",
+                 {}, QCoreApplication::translate("WorkflowNodes", "Comma-separated")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -1329,7 +1402,9 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 }
 
                 if (prices.size() < 10) {
-                    cb(false, {}, "Need at least 10 data points for Monte Carlo simulation");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes",
+                                                   "Need at least 10 data points for Monte Carlo simulation"));
                     return;
                 }
 
@@ -1437,24 +1512,27 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.pairs_trading",
-        .display_name = "Pairs Trading",
-        .category = "Analytics",
-        .description = "Cointegration test + pairs trading signal generation",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Pairs Trading"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Cointegration test + pairs trading signal generation"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::PriceData}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::PriceData}},
         .outputs =
             {
-                {"output_signal", "Signal", PortDirection::Output, ConnectionType::SignalData},
-                {"output_data", "Spread Data", PortDirection::Output, ConnectionType::Main},
+                {"output_signal", QCoreApplication::translate("WorkflowNodes", "Signal"), PortDirection::Output,
+                 ConnectionType::SignalData},
+                {"output_data", QCoreApplication::translate("WorkflowNodes", "Spread Data"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"symbol_a", "Symbol A", "string", "KO", {}, "", true},
-                {"symbol_b", "Symbol B", "string", "PEP", {}, "", true},
-                {"lookback", "Lookback Days", "number", 60, {}, ""},
-                {"z_threshold", "Z-Score Threshold", "number", 2.0, {}, ""},
+                {"symbol_a", QCoreApplication::translate("WorkflowNodes", "Symbol A"), "string", "KO", {}, "", true},
+                {"symbol_b", QCoreApplication::translate("WorkflowNodes", "Symbol B"), "string", "PEP", {}, "", true},
+                {"lookback", QCoreApplication::translate("WorkflowNodes", "Lookback Days"), "number", 60, {}, ""},
+                {"z_threshold", QCoreApplication::translate("WorkflowNodes", "Z-Score Threshold"), "number", 2.0, {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -1465,7 +1543,7 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 const double z_thresh = std::abs(params.value("z_threshold").toDouble(2.0));
 
                 if (symbol_a.isEmpty() || symbol_b.isEmpty() || symbol_a.compare(symbol_b, Qt::CaseInsensitive) == 0) {
-                    cb(false, {}, "Pairs Trading needs two different symbols");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Pairs Trading needs two different symbols"));
                     return;
                 }
 
@@ -1484,7 +1562,9 @@ void register_analytics_nodes(NodeRegistry& registry) {
                         }
                         AnPairStats st;
                         if (!an_pair_stats(closes_a, closes_b, lookback, &st)) {
-                            cb(false, {}, "Not enough overlapping price history to compute the spread");
+                            cb(false, {},
+                               QCoreApplication::translate(
+                                   "WorkflowNodes", "Not enough overlapping price history to compute the spread"));
                             return;
                         }
                         QString signal = "hold";
@@ -1514,18 +1594,21 @@ void register_analytics_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "analytics.regime_detection",
-        .display_name = "Regime Detection",
-        .category = "Analytics",
-        .description = "Detect market regime (bull/bear/sideways) using HMM",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Regime Detection"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Analytics"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Detect market regime (bull/bear/sideways) using HMM"),
         .icon_text = "A",
         .accent_color = "#7c3aed",
         .version = 1,
-        .inputs = {{"input_0", "Price Data", PortDirection::Input, ConnectionType::PriceData}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Price Data"), PortDirection::Input,
+                    ConnectionType::PriceData}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"n_regimes", "Number of Regimes", "number", 3, {}, ""},
-                {"method", "Method", "select", "hmm", {"hmm", "rolling_vol", "trend_following"}, ""},
+                {"n_regimes", QCoreApplication::translate("WorkflowNodes", "Number of Regimes"), "number", 3, {}, ""},
+                {"method", QCoreApplication::translate("WorkflowNodes", "Method"), "select", "hmm",
+                 {"hmm", "rolling_vol", "trend_following"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -1545,7 +1628,8 @@ void register_analytics_nodes(NodeRegistry& registry) {
                 }
 
                 if (prices.size() < 30) {
-                    cb(false, {}, "Need at least 30 data points for regime detection");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Need at least 30 data points for regime detection"));
                     return;
                 }
 

@@ -798,7 +798,7 @@ void DBnomicsSelectionPanel::populate_search_results(const QVector<services::Dbn
         auto* item = new QListWidgetItem(display);
         item->setData(Qt::UserRole, r.provider_code);
         item->setData(Qt::UserRole + 1, r.dataset_code);
-        item->setToolTip(r.provider_code + "/" + r.dataset_code + " (" + QString::number(r.nb_series) + " series)");
+        item->setToolTip(tr("%1/%2 (%3 series)").arg(r.provider_code, r.dataset_code).arg(r.nb_series));
         search_results_list_->addItem(item);
     }
 

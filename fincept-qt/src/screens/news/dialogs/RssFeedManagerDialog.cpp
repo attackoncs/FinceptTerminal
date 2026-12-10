@@ -50,9 +50,20 @@ void RssFeedManagerDialog::retranslateUi() {
     if (header_label_)
         header_label_->setText(tr("Manage the RSS feeds the News screen pulls from. Built-in feeds (DEF) "
                                   "can be disabled or edited; user-added feeds (USR) can be removed."));
-    if (table_)
+    if (table_) {
         table_->setHorizontalHeaderLabels(
             {tr("On"), tr("Type"), tr("Source"), tr("Name"), tr("URL"), tr("Category"), tr("Region"), tr("Tier")});
+        for (int i = 0; i < rows_.size() && i < table_->rowCount(); ++i) {
+            if (auto* type_item = table_->item(i, kColType)) {
+                const auto& r = rows_[i];
+                type_item->setText(r.is_builtin ? (r.is_customized ? tr("DEF*") : tr("DEF")) : tr("USR"));
+                type_item->setToolTip(
+                    r.is_builtin
+                        ? (r.is_customized ? tr("Built-in feed with user edits") : tr("Built-in default feed"))
+                        : tr("User-added feed"));
+            }
+        }
+    }
     if (add_btn_)
         add_btn_->setText(tr("Add Feed"));
     if (edit_btn_)
@@ -147,7 +158,8 @@ void RssFeedManagerDialog::reload_table() {
         on_item->setTextAlignment(Qt::AlignCenter);
         table_->setItem(i, kColEnabled, on_item);
 
-        auto* type_item = new QTableWidgetItem(r.is_builtin ? (r.is_customized ? "DEF*" : "DEF") : "USR");
+        auto* type_item =
+            new QTableWidgetItem(r.is_builtin ? (r.is_customized ? tr("DEF*") : tr("DEF")) : tr("USR"));
         type_item->setTextAlignment(Qt::AlignCenter);
         type_item->setToolTip(
             r.is_builtin ? (r.is_customized ? tr("Built-in feed with user edits") : tr("Built-in default feed"))

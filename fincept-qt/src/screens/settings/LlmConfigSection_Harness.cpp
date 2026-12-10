@@ -404,7 +404,7 @@ class LtaTerminalAiTab : public QWidget {
         if (st.installation && !st.installation->version.isEmpty())
             name += QStringLiteral("  ") + st.installation->version;
         if (adapter && adapter->descriptor().beta)
-            name += QStringLiteral("  · BETA");
+            name += QStringLiteral("  · ") + lta_tr("BETA");
         top->addWidget(lta_label(name, "ltaName", row));
         QString state_text = lta_is_workbench_only(el.state) ? lta_tr("Workbench only") : el.label;
         if (el.state == lta_h::TerminalState::SignedOut)

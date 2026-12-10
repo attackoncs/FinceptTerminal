@@ -8,6 +8,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -21,18 +22,24 @@ static constexpr const char* kStatCanSourceId = "statcan";
 static constexpr const char* kStatCanColor = "#EF4444"; // Canada red
 
 struct StatCanSeries {
-    QString label;
+    const char* label;
     QString command;
     QString description;
 };
 
 static const QList<StatCanSeries> kStatCanSeries = {
-    {"Real GDP (Chained 2017 $, SA)", "gdp", "Table 36-10-0434-01, v65201210, monthly"},
-    {"CPI All-Items, Canada", "cpi", "Table 18-10-0004-01, v41690973, monthly"},
-    {"Unemployment Rate", "unemployment", "Table 14-10-0287-01, v2062815, monthly"},
-    {"Employment Rate", "employment", "Table 14-10-0287-01, v2062817, monthly"},
-    {"Population Estimate (Canada)", "population", "Table 17-10-0005-01, v466668, annual (July 1)"},
-    {"Housing Starts (SA, SAAR)", "housing", "Table 34-10-0158-01, v52300157, monthly"},
+    {QT_TRANSLATE_NOOP("fincept::screens::StatCanPanel", "Real GDP (Chained 2017 $, SA)"), "gdp",
+     "Table 36-10-0434-01, v65201210, monthly"},
+    {QT_TRANSLATE_NOOP("fincept::screens::StatCanPanel", "CPI All-Items, Canada"), "cpi",
+     "Table 18-10-0004-01, v41690973, monthly"},
+    {QT_TRANSLATE_NOOP("fincept::screens::StatCanPanel", "Unemployment Rate"), "unemployment",
+     "Table 14-10-0287-01, v2062815, monthly"},
+    {QT_TRANSLATE_NOOP("fincept::screens::StatCanPanel", "Employment Rate"), "employment",
+     "Table 14-10-0287-01, v2062817, monthly"},
+    {QT_TRANSLATE_NOOP("fincept::screens::StatCanPanel", "Population Estimate (Canada)"), "population",
+     "Table 17-10-0005-01, v466668, annual (July 1)"},
+    {QT_TRANSLATE_NOOP("fincept::screens::StatCanPanel", "Housing Starts (SA, SAAR)"), "housing",
+     "Table 34-10-0158-01, v52300157, monthly"},
 };
 
 } // namespace
@@ -53,7 +60,7 @@ void StatCanPanel::build_controls(QHBoxLayout* thl) {
 
     series_combo_ = new QComboBox;
     for (const auto& s : kStatCanSeries)
-        series_combo_->addItem(s.label, s.command);
+        series_combo_->addItem(tr(s.label), s.command);
     series_combo_->setMinimumHeight(26);
     series_combo_->setMinimumWidth(240);
 
@@ -69,7 +76,7 @@ void StatCanPanel::on_fetch() {
     const int idx = series_combo_->currentIndex();
     const auto& series = kStatCanSeries[idx];
 
-    show_loading(tr("Fetching StatCan: %1…").arg(series.label));
+    show_loading(tr("Fetching StatCan: %1…").arg(tr(series.label)));
     execute_query(kStatCanSourceId, kStatCanScript, series.command, {},
                   "statcan_" + series.command);
 }
@@ -105,12 +112,12 @@ void StatCanPanel::on_result(const QString& request_id, const services::Economic
         // Find display label from kStatCanSeries
         for (const auto& s : kStatCanSeries) {
             if (s.command == series_key) {
-                label = s.label;
+                label = tr(s.label);
                 break;
             }
         }
     }
-    const QString title = "StatCan: " + (label.isEmpty() ? request_id.mid(8) : label);
+    const QString title = tr("StatCan: %1").arg(label.isEmpty() ? request_id.mid(8) : label);
 
     display(rows, title);
     LOG_DEBUG("StatCanPanel", QString("Displayed %1 rows: %2").arg(rows.size()).arg(title));
@@ -127,6 +134,10 @@ void StatCanPanel::changeEvent(QEvent* event) {
 void StatCanPanel::retranslateUi() {
     if (series_lbl_)
         series_lbl_->setText(tr("SERIES"));
+    if (series_combo_) {
+        for (int i = 0; i < kStatCanSeries.size() && i < series_combo_->count(); ++i)
+            series_combo_->setItemText(i, tr(kStatCanSeries[i].label));
+    }
     EconPanelBase::retranslateUi();
 }
 

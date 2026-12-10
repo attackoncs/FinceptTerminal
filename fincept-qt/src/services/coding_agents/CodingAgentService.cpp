@@ -60,10 +60,10 @@ QString fmt_local(qint64 ms) {
 QString fmt_duration(qint64 ms) {
     const qint64 s = qMax<qint64>(0, ms) / 1000;
     if (s < 60)
-        return QStringLiteral("%1s").arg(s);
+        return CodingAgentService::tr("%1s").arg(s);
     if (s < 3600)
-        return QStringLiteral("%1m %2s").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
-    return QStringLiteral("%1h %2m").arg(s / 3600).arg((s % 3600) / 60, 2, 10, QLatin1Char('0'));
+        return CodingAgentService::tr("%1m %2s").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
+    return CodingAgentService::tr("%1h %2m").arg(s / 3600).arg((s % 3600) / 60, 2, 10, QLatin1Char('0'));
 }
 
 /// --smoke-test walks every screen (constructing this service) and --selftest-*
@@ -90,31 +90,31 @@ bool is_valid_effort(const QString& effort) {
 QString status_label(RunStatus status) {
     switch (status) {
         case RunStatus::Queued:
-            return QStringLiteral("Queued");
+            return CodingAgentService::tr("Queued");
         case RunStatus::Running:
-            return QStringLiteral("Running");
+            return CodingAgentService::tr("Running");
         case RunStatus::Succeeded:
-            return QStringLiteral("Succeeded");
+            return CodingAgentService::tr("Succeeded");
         case RunStatus::Failed:
-            return QStringLiteral("Failed");
+            return CodingAgentService::tr("Failed");
         case RunStatus::Cancelled:
-            return QStringLiteral("Cancelled");
+            return CodingAgentService::tr("Cancelled");
         case RunStatus::Interrupted:
-            return QStringLiteral("Interrupted");
+            return CodingAgentService::tr("Interrupted");
     }
-    return QStringLiteral("Failed");
+    return CodingAgentService::tr("Failed");
 }
 
 QString permission_label(PermissionMode p) {
     switch (p) {
         case PermissionMode::WorkspaceWrite:
-            return QStringLiteral("Workspace edits");
+            return CodingAgentService::tr("Workspace edits");
         case PermissionMode::FullAccess:
-            return QStringLiteral("Full access");
+            return CodingAgentService::tr("Full access");
         case PermissionMode::ReadOnly:
             break;
     }
-    return QStringLiteral("Read-only analysis");
+    return CodingAgentService::tr("Read-only analysis");
 }
 
 /// Write `text` to <folder>/<base>.md. A same-named file the workbench did not
@@ -240,7 +240,7 @@ void CodingAgentService::initialize_deferred() {
         auto& repo = CodingAgentRepository::instance();
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         auto marked = repo.mark_unfinished_interrupted(
-            session_start, now, QStringLiteral("The terminal closed while this run was in progress."));
+            session_start, now, CodingAgentService::tr("The terminal closed while this run was in progress."));
         auto pruned = repo.prune_runs(kRetainRuns);
         auto runs = repo.load_runs(kRetainRuns);
         auto schedules = repo.load_schedules();
@@ -333,7 +333,7 @@ void CodingAgentService::on_about_to_quit() {
         if (it != runs_.end()) {
             it->status = RunStatus::Interrupted;
             it->finished_at_ms = now;
-            it->error = QStringLiteral("The terminal was closed while this run was in progress.");
+            it->error = tr("The terminal was closed while this run was in progress.");
             persist_run(id);
         }
         cleanup_live(id, /*immediate=*/true); // kills the process tree
@@ -344,7 +344,7 @@ void CodingAgentService::on_about_to_quit() {
             continue;
         it->status = RunStatus::Interrupted;
         it->finished_at_ms = now;
-        it->error = QStringLiteral("The terminal was closed before this run started.");
+        it->error = tr("The terminal was closed before this run started.");
         persist_run(id);
     }
     queue_.clear();
@@ -391,7 +391,7 @@ QString CodingAgentService::start_run(const RunRequest& request, QString* error)
     };
     initialize_deferred();
     if (shutting_down_)
-        return fail(QStringLiteral("The terminal is shutting down."));
+        return fail(tr("The terminal is shutting down."));
 
     auto& registry = harness::HarnessRegistry::instance();
     QString harness_id = normalize_harness_id(request.harness);
@@ -399,38 +399,38 @@ QString CodingAgentService::start_run(const RunRequest& request, QString* error)
         harness_id = registry.preferred_harness();
     const harness::IHarnessAdapter* adapter = registry.adapter(harness_id);
     if (!adapter)
-        return fail(QStringLiteral("%1 is not available in this build.").arg(registry.display_name(harness_id)));
+        return fail(tr("%1 is not available in this build.").arg(registry.display_name(harness_id)));
     const harness::HarnessDescriptor& desc = adapter->descriptor();
     const harness::Capabilities& caps = desc.caps;
 
     const QString prompt = request.prompt.trimmed();
     if (prompt.isEmpty())
-        return fail(QStringLiteral("The prompt is empty."));
+        return fail(tr("The prompt is empty."));
     if (prompt.size() > kAgentPromptMaxChars)
-        return fail(QStringLiteral("The prompt is too long (max %1 characters).").arg(kAgentPromptMaxChars));
+        return fail(tr("The prompt is too long (max %1 characters).").arg(kAgentPromptMaxChars));
     const QString model = request.model.trimmed();
     if (!model.isEmpty() && !is_valid_model_name(model))
-        return fail(QStringLiteral("Model names may only contain letters, digits and . _ - : / @ [ ]"));
+        return fail(tr("Model names may only contain letters, digits and . _ - : / @ [ ]"));
     QString effort = request.effort.trimmed().toLower();
     if (!effort.isEmpty() && !is_valid_effort(effort))
-        return fail(QStringLiteral("The reasoning effort “%1” is not valid.").arg(effort.left(40)));
+        return fail(tr("The reasoning effort “%1” is not valid.").arg(effort.left(40)));
     if (!caps.effort)
         effort.clear(); // e.g. a schedule written for another harness — dropped, not refused
     if (request.permission == PermissionMode::FullAccess) {
         if (!registry.allow_full_access())
-            return fail(QStringLiteral("Full-access runs are switched off. Turn them on in Settings › AI Agents › "
-                                       "Agent harnesses first."));
+            return fail(tr("Full-access runs are switched off. Turn them on in Settings › AI Agents › "
+                           "Agent harnesses first."));
         if (!caps.full_access)
-            return fail(QStringLiteral("%1 runs cannot use full access in this build.").arg(desc.display_name));
+            return fail(tr("%1 runs cannot use full access in this build.").arg(desc.display_name));
     }
     if (request.max_budget_usd < 0.0 || request.max_budget_usd > 1000.0)
-        return fail(QStringLiteral("The budget must be between 0 and 1000 USD."));
+        return fail(tr("The budget must be between 0 and 1000 USD."));
     if (request.time_limit_s < 0 || request.time_limit_s > kRunTimeLimitMaxSeconds)
-        return fail(QStringLiteral("The time limit must be between 0 and %1 hours.").arg(kRunTimeLimitMaxSeconds / 3600));
+        return fail(tr("The time limit must be between 0 and %1 hours.").arg(kRunTimeLimitMaxSeconds / 3600));
     if (request.max_turns < 0 || request.max_turns > kRunMaxTurnsLimit)
-        return fail(QStringLiteral("Max turns must be between 0 and %1.").arg(kRunMaxTurnsLimit));
+        return fail(tr("Max turns must be between 0 and %1.").arg(kRunMaxTurnsLimit));
     if (queue_.size() >= kMaxQueuedRuns)
-        return fail(QStringLiteral("%1 runs are already queued — wait for some to finish or stop them.")
+        return fail(tr("%1 runs are already queued — wait for some to finish or stop them.")
                         .arg(queue_.size()));
 
     CodingAgentRun run;
@@ -464,15 +464,15 @@ QString CodingAgentService::start_run(const RunRequest& request, QString* error)
         // before the process starts (a dead network share must not freeze the UI).
         run.workdir = QDir::cleanPath(QDir::fromNativeSeparators(chosen));
         if (QDir::isRelativePath(run.workdir))
-            return fail(QStringLiteral("Choose an absolute working folder."));
+            return fail(tr("Choose an absolute working folder."));
         run.workdir_auto = false;
     }
 
     const QString id = enqueue_run(std::move(run));
     if (request.use_fincept_tools && !caps.per_run_mcp)
-        record_status(id, QStringLiteral("Terminal tools not attached"),
-                      QStringLiteral("%1 cannot be given the terminal's MCP server for a single run. Add the terminal "
-                                     "to %1 on the CONNECT tab to use the tools in every session.")
+        record_status(id, tr("Terminal tools not attached"),
+                      tr("%1 cannot be given the terminal's MCP server for a single run. Add the terminal "
+                         "to %1 on the CONNECT tab to use the tools in every session.")
                           .arg(desc.display_name));
     return id;
 }
@@ -485,23 +485,23 @@ bool CodingAgentService::can_follow_up(const QString& run_id, QString* why) cons
     };
     const CodingAgentRun* parent = find_run(run_id);
     if (!parent)
-        return deny(QStringLiteral("Run not found."));
+        return deny(tr("Run not found."));
     const auto& registry = harness::HarnessRegistry::instance();
     const harness::IHarnessAdapter* adapter = registry.adapter(parent->harness);
     if (!adapter)
-        return deny(QStringLiteral("This run used %1, which this build cannot run.").arg(registry.display_name(parent->harness)));
+        return deny(tr("This run used %1, which this build cannot run.").arg(registry.display_name(parent->harness)));
     if (!adapter->descriptor().caps.resume)
-        return deny(QStringLiteral("%1 sessions cannot be resumed from the terminal.").arg(adapter->descriptor().display_name));
+        return deny(tr("%1 sessions cannot be resumed from the terminal.").arg(adapter->descriptor().display_name));
     if (!is_terminal_status(parent->status))
-        return deny(QStringLiteral("Wait for the run to finish before following up."));
+        return deny(tr("Wait for the run to finish before following up."));
     if (parent->session_id.isEmpty())
-        return deny(QStringLiteral("This run has no session to resume (it never started a session)."));
+        return deny(tr("This run has no session to resume (it never started a session)."));
     // The working folder is NOT checked here (a file-system call on the GUI
     // thread, once a second): the follow-up's launch re-creates it if needed —
     // the session itself lives in the harness's own store.
     for (auto it = runs_.cbegin(); it != runs_.cend(); ++it) {
         if (!is_terminal_status(it->status) && it->session_id == parent->session_id)
-            return deny(QStringLiteral("A follow-up on this session is already in progress."));
+            return deny(tr("A follow-up on this session is already in progress."));
     }
     return true;
 }
@@ -517,14 +517,14 @@ QString CodingAgentService::follow_up(const QString& run_id, const QString& prom
         return fail(why);
     const QString text = prompt.trimmed();
     if (text.isEmpty())
-        return fail(QStringLiteral("The follow-up prompt is empty."));
+        return fail(tr("The follow-up prompt is empty."));
     if (text.size() > kAgentPromptMaxChars)
-        return fail(QStringLiteral("The prompt is too long."));
+        return fail(tr("The prompt is too long."));
     if (queue_.size() >= kMaxQueuedRuns)
-        return fail(QStringLiteral("Too many queued runs."));
+        return fail(tr("Too many queued runs."));
     const CodingAgentRun parent = *find_run(run_id);
     if (parent.permission == PermissionMode::FullAccess && !harness::HarnessRegistry::instance().allow_full_access())
-        return fail(QStringLiteral("Full-access runs are switched off in Settings › AI Agents."));
+        return fail(tr("Full-access runs are switched off in Settings › AI Agents."));
 
     CodingAgentRun run;
     run.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -563,8 +563,8 @@ QString CodingAgentService::enqueue_run(CodingAgentRun run) {
     pump_queue();
     const auto it = runs_.constFind(id);
     if (it != runs_.cend() && it->status == RunStatus::Queued)
-        record_status(id, QStringLiteral("Queued — position %1").arg(queue_position(id)),
-                      QStringLiteral("Waiting for a free slot (%1 of %2 agents running).")
+        record_status(id, tr("Queued — position %1").arg(queue_position(id)),
+                      tr("Waiting for a free slot (%1 of %2 agents running).")
                           .arg(running_count())
                           .arg(max_concurrent_));
     return id;
@@ -576,7 +576,7 @@ bool CodingAgentService::stop_run(const QString& run_id) {
         return false;
     if (it->status == RunStatus::Queued) {
         queue_.removeAll(run_id);
-        finish_run(run_id, RunStatus::Cancelled, QStringLiteral("Cancelled before it started."));
+        finish_run(run_id, RunStatus::Cancelled, tr("Cancelled before it started."));
         return true;
     }
     if (it->status != RunStatus::Running)
@@ -585,18 +585,18 @@ bool CodingAgentService::stop_run(const QString& run_id) {
     LiveRun* live = live_.value(run_id);
     if (!live || !live->proc) {
         // Still preparing its folder (or the process never started): nothing to kill.
-        finish_run(run_id, RunStatus::Cancelled, QStringLiteral("Stopped by the user."));
+        finish_run(run_id, RunStatus::Cancelled, tr("Stopped by the user."));
         return true;
     }
     if (live->stop_requested) {
-        record_status(run_id, QStringLiteral("Force stop"), QStringLiteral("Killing the agent process tree now."));
+        record_status(run_id, tr("Force stop"), tr("Killing the agent process tree now."));
         kill_tree(live);
         return true;
     }
     live->stop_requested = true;
     const int grace = qBound(0, live->cancel.grace_ms, 30000);
-    record_status(run_id, QStringLiteral("Stop requested"),
-                  QStringLiteral("The agent is terminated in %1 s if it has not exited by then.")
+    record_status(run_id, tr("Stop requested"),
+                  tr("The agent is terminated in %1 s if it has not exited by then.")
                       .arg(qMax(1, grace / 1000)));
     if (live->cancel.close_stdin)
         live->proc->closeWriteChannel();
@@ -741,7 +741,7 @@ void CodingAgentService::finish_run(const QString& run_id, RunStatus status, con
     if (run.cost_usd.has_value())
         parts << QStringLiteral("$%1").arg(*run.cost_usd, 0, 'f', 4);
     if (run.input_tokens > 0 || run.output_tokens > 0)
-        parts << QStringLiteral("%1 in / %2 out tok").arg(run.input_tokens).arg(run.output_tokens);
+        parts << tr("%1 in / %2 out tok").arg(run.input_tokens).arg(run.output_tokens);
     const QString title =
         status_label(status) + (parts.isEmpty() ? QString() : QStringLiteral(" · ") + parts.join(QStringLiteral(" · ")));
     AgentEvent ev;
@@ -775,30 +775,28 @@ void CodingAgentService::notify_finished(const CodingAgentRun& run) {
     const bool app_active = QGuiApplication::applicationState() == Qt::ApplicationActive;
     if (view_visible_ > 0 && app_active)
         return; // the user is looking at the workbench
-    QString verb;
+    const QString harness_name = harness::HarnessRegistry::instance().display_name(run.harness);
+    QString msg;
     int severity = static_cast<int>(ui::ToastService::Severity::Info);
     switch (run.status) {
         case RunStatus::Succeeded:
-            verb = QStringLiteral("finished");
+            msg = tr("%1 finished: %2").arg(harness_name, run.title);
             severity = static_cast<int>(ui::ToastService::Severity::Success);
             break;
         case RunStatus::Cancelled:
-            verb = QStringLiteral("was cancelled");
+            msg = tr("%1 was cancelled: %2").arg(harness_name, run.title);
             severity = static_cast<int>(ui::ToastService::Severity::Warning);
             break;
         case RunStatus::Interrupted:
-            verb = QStringLiteral("was interrupted");
+            msg = tr("%1 was interrupted: %2").arg(harness_name, run.title);
             severity = static_cast<int>(ui::ToastService::Severity::Warning);
             break;
         default:
-            verb = QStringLiteral("failed");
+            msg = tr("%1 failed: %2").arg(harness_name, run.title);
             severity = static_cast<int>(ui::ToastService::Severity::Error);
             break;
     }
-    ui::DesktopNotifier::instance().notify(
-        QStringLiteral("Agent Workbench"),
-        QStringLiteral("%1 %2: %3").arg(harness::HarnessRegistry::instance().display_name(run.harness), verb, run.title),
-        severity);
+    ui::DesktopNotifier::instance().notify(tr("Agent Workbench"), msg, severity);
 }
 
 void CodingAgentService::write_prompt_file(const CodingAgentRun& run) {
@@ -905,9 +903,9 @@ void CodingAgentService::record_event(const QString& run_id, AgentEvent ev) {
             if (live && live->dropped_events++ == 0) {
                 AgentEvent note;
                 note.kind = EventKind::Status;
-                note.title = QStringLiteral("Transcript limit reached");
-                note.body = QStringLiteral("%1 events recorded — from now on only errors, usage and the final result "
-                                           "are kept. The run continues.")
+                note.title = tr("Transcript limit reached");
+                note.body = tr("%1 events recorded — from now on only errors, usage and the final result "
+                               "are kept. The run continues.")
                                 .arg(kCodingAgentMaxEventsPerRun);
                 push(note);
             }
@@ -1026,7 +1024,7 @@ void CodingAgentService::ensure_folder(const QString& path, QObject* context,
     submit_file_job([path, ctx, done]() {
         const bool ok = !path.isEmpty() && QDir().mkpath(path);
         const QString err = ok ? QString()
-                               : QStringLiteral("Cannot create the folder %1").arg(QDir::toNativeSeparators(path));
+                               : CodingAgentService::tr("Cannot create the folder %1").arg(QDir::toNativeSeparators(path));
         if (done)
             post_to_gui(ctx, [done, ok, err]() { done(ok, err); });
     });
@@ -1120,17 +1118,17 @@ QString CodingAgentService::save_schedule(const CodingAgentSchedule& schedule, Q
     const auto& registry = harness::HarnessRegistry::instance();
     const harness::IHarnessAdapter* adapter = registry.adapter(s.harness);
     if (!adapter)
-        return fail(QStringLiteral("%1 is not available in this build — pick another harness.")
+        return fail(tr("%1 is not available in this build — pick another harness.")
                         .arg(registry.display_name(s.harness)));
     const harness::Capabilities& caps = adapter->descriptor().caps;
     if (!s.model.isEmpty() && !is_valid_model_name(s.model))
-        return fail(QStringLiteral("Model names may only contain letters, digits and . _ - : / @ [ ]"));
+        return fail(tr("Model names may only contain letters, digits and . _ - : / @ [ ]"));
     if (!s.effort.isEmpty() && !is_valid_effort(s.effort))
-        return fail(QStringLiteral("The reasoning effort “%1” is not valid.").arg(s.effort.left(40)));
+        return fail(tr("The reasoning effort “%1” is not valid.").arg(s.effort.left(40)));
     if (!s.workdir.isEmpty() && QDir::isRelativePath(s.workdir))
-        return fail(QStringLiteral("Choose an absolute working folder."));
+        return fail(tr("Choose an absolute working folder."));
     if (s.permission == PermissionMode::FullAccess && (!registry.allow_full_access() || !caps.full_access))
-        return fail(QStringLiteral("Full access is not available for this schedule."));
+        return fail(tr("Full access is not available for this schedule."));
     if (!caps.effort)
         s.effort.clear();
     if (!caps.budget_usd)
@@ -1195,7 +1193,7 @@ QString CodingAgentService::run_schedule_now(const QString& id, QString* error) 
     auto it = schedules_.find(id);
     if (it == schedules_.end()) {
         if (error)
-            *error = QStringLiteral("Schedule not found.");
+            *error = tr("Schedule not found.");
         return {};
     }
     RunRequest req = request_from_schedule(*it);

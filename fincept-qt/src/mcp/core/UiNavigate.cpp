@@ -22,6 +22,7 @@
 #include "mcp/server/CallApproval.h"
 
 #include <QApplication>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -663,7 +664,8 @@ void ui_workspace(const QJsonObject& args, const QString& origin, Reply reply) {
             req.client = origin;
             req.tool = QStringLiteral("ui_workspace: delete layout");
             req.description =
-                QStringLiteral("Delete the saved layout %1 — this cannot be undone.").arg(common::quoted(name));
+                QCoreApplication::translate("UiNavigate", "Delete the saved layout %1 — this cannot be undone.")
+                    .arg(common::quoted(name));
             req.args = QJsonObject{{QStringLiteral("layout"), name}};
             req.destructive = true;
             req.kind = QStringLiteral("delete");
@@ -959,7 +961,8 @@ void ui_invoke(const QJsonObject& args, const QString& origin, Reply reply) {
         ToolApprovalRequest req;
         req.client = origin;
         req.tool = QStringLiteral("ui_invoke: ") + id;
-        req.description = QStringLiteral("Run the terminal command \"%1\" (%2).").arg(display, id);
+        req.description =
+            QCoreApplication::translate("UiNavigate", "Run the terminal command \"%1\" (%2).").arg(display, id);
         req.args = args.value(QStringLiteral("args")).toObject();
         req.destructive = true;
         // The kind (ApprovalPolicy.h): the words' judgement, else what the command name says.

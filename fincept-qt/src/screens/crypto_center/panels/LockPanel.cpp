@@ -686,7 +686,7 @@ void LockPanel::recompute_preview() {
     if (tier_after == current_tier_) {
         tier_text = fincept::billing::TierConfig::label_for(current_tier_);
     } else {
-        tier_text = QStringLiteral("%1 → %2  (after lock)")
+        tier_text = tr("%1 → %2  (after lock)")
                         .arg(fincept::billing::TierConfig::label_for(current_tier_))
                         .arg(fincept::billing::TierConfig::label_for(tier_after));
     }
@@ -861,7 +861,7 @@ void LockPanel::on_lock_clicked() {
             if (r.is_err()) {
                 self->set_busy(false);
                 self->show_error_strip(QString::fromStdString(r.error()));
-                self->status_label_->setText(self->tr("Aborted."));
+                self->status_label_->setText(LockPanel::tr("Aborted."));
                 return;
             }
             const QString tx_b64 = r.value();
@@ -869,28 +869,28 @@ void LockPanel::on_lock_clicked() {
             // Build the user-facing decoded summary. The wallet shows its own
             // decoded preview independently; this is the pre-sign sanity check.
             WalletActionSummary summary;
-            summary.title = self->tr("LOCK $FNCPT");
-            summary.lede = self->tr("Approve in your wallet to escrow $FNCPT under the fincept_lock "
-                                    "program. The terminal does not hold your funds — the on-chain "
-                                    "program does, and only releases them after the unlock date.");
+            summary.title = LockPanel::tr("LOCK $FNCPT");
+            summary.lede = LockPanel::tr("Approve in your wallet to escrow $FNCPT under the fincept_lock "
+                                         "program. The terminal does not hold your funds — the on-chain "
+                                         "program does, and only releases them after the unlock date.");
             summary.rows.append(
-                {self->tr("AMOUNT"), QStringLiteral("%1 $FNCPT").arg(lkp_format_token(amount_ui, 0)), true});
-            summary.rows.append({self->tr("DURATION"), fincept::wallet::StakingService::label_for(d), true});
+                {LockPanel::tr("AMOUNT"), QStringLiteral("%1 $FNCPT").arg(lkp_format_token(amount_ui, 0)), true});
+            summary.rows.append({LockPanel::tr("DURATION"), fincept::wallet::StakingService::label_for(d), true});
             // The exact unlock instant, not just "4 YR". This is the single
             // most consequential fact about an irreversible lock and it was
             // not shown anywhere before signing.
             const qint64 unlock_ms =
                 QDateTime::currentMSecsSinceEpoch() + fincept::wallet::StakingService::seconds_for(d) * 1000LL;
-            summary.rows.append({self->tr("UNLOCKS ON"),
+            summary.rows.append({LockPanel::tr("UNLOCKS ON"),
                                  QDateTime::fromMSecsSinceEpoch(unlock_ms).toString(QStringLiteral("yyyy-MM-dd HH:mm")),
                                  true});
-            summary.rows.append({self->tr("WALLET"), self->current_pubkey_, true});
+            summary.rows.append({LockPanel::tr("WALLET"), self->current_pubkey_, true});
             const double mult = fincept::wallet::StakingService::multiplier_for(d);
             summary.rows.append(
-                {self->tr("WEIGHT"), QStringLiteral("%1 veFNCPT").arg(lkp_format_token(amount_ui * mult, 1)), true});
-            summary.warnings.append(self->tr("Locked $FNCPT cannot be withdrawn before the unlock date. "
-                                             "If you need liquidity sooner, do not lock."));
-            summary.primary_button_text = self->tr("LOCK");
+                {LockPanel::tr("WEIGHT"), QStringLiteral("%1 veFNCPT").arg(lkp_format_token(amount_ui * mult, 1)), true});
+            summary.warnings.append(LockPanel::tr("Locked $FNCPT cannot be withdrawn before the unlock date. "
+                                                  "If you need liquidity sooner, do not lock."));
+            summary.primary_button_text = LockPanel::tr("LOCK");
             summary.primary_is_safe = false; // irreversible action — extra emphasis
             summary.arm_delay_ms = 2500;
 
@@ -898,7 +898,7 @@ void LockPanel::on_lock_clicked() {
             QObject::connect(dlg, &WalletActionConfirmDialog::confirmed, self, [self, tx_b64]() {
                 if (!self)
                     return;
-                self->status_label_->setText(self->tr("Awaiting wallet signature…"));
+                self->status_label_->setText(LockPanel::tr("Awaiting wallet signature…"));
                 fincept::wallet::WalletService::instance().sign_and_send(
                     tx_b64, QObject::tr("Sign lock"), QObject::tr("Approve the lock in your wallet."), self,
                     [self](Result<QString> sr) {
@@ -932,7 +932,7 @@ void LockPanel::on_lock_clicked() {
                 if (!self)
                     return;
                 self->set_busy(false);
-                self->status_label_->setText(self->tr("Cancelled."));
+                self->status_label_->setText(LockPanel::tr("Cancelled."));
             });
             dlg->setAttribute(Qt::WA_DeleteOnClose);
             dlg->open();

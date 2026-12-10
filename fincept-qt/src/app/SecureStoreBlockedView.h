@@ -16,6 +16,7 @@
 
 #include "storage/secure/SecretRead.h"
 
+#include <QCoreApplication>
 #include <QWidget>
 
 #include <functional>
@@ -26,6 +27,8 @@ class QPushButton;
 namespace fincept {
 
 class SecureStoreBlockedView : public QWidget {
+    Q_DECLARE_TR_FUNCTIONS(fincept::SecureStoreBlockedView)
+
   public:
     struct Actions {
         std::function<void()> retry;

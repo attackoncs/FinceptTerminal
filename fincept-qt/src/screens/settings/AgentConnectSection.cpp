@@ -88,10 +88,10 @@ QPlainTextEdit* make_snippet(QWidget* parent) {
 
 QString duration_text(qint64 secs) {
     if (secs < 60)
-        return QStringLiteral("%1 s").arg(secs);
+        return AgentConnectSection::tr("%1 s").arg(secs);
     if (secs < 3600)
-        return QStringLiteral("%1 min").arg(secs / 60);
-    return QStringLiteral("%1 h %2 min").arg(secs / 3600).arg((secs % 3600) / 60);
+        return AgentConnectSection::tr("%1 min").arg(secs / 60);
+    return AgentConnectSection::tr("%1 h %2 min").arg(secs / 3600).arg((secs % 3600) / 60);
 }
 
 /// One argument as a user would type it in a shell (display / copy only — the
@@ -433,7 +433,7 @@ QWidget* AgentConnectSection::build_permissions_card(QWidget* parent) {
     budget_combo_ = new QComboBox(card);
     budget_combo_->setObjectName(QStringLiteral("acCombo"));
     for (int kb : {16, 32, 64, 128})
-        budget_combo_->addItem(QStringLiteral("%1 KB").arg(kb), kb);
+        budget_combo_->addItem(tr("%1 KB").arg(kb), kb);
     connect(budget_combo_, &QComboBox::activated, this, [this](int index) {
         McpHttpServer::instance().set_result_budget_kb(budget_combo_->itemData(index).toInt());
     });
@@ -873,6 +873,8 @@ void AgentConnectSection::retranslate() {
                                "scripts without asking you. Applies to AI Chat and agent runs too."));
     update_auto_note();
     budget_lbl_->setText(tr("LARGEST RESULT SENT INLINE"));
+    for (int i = 0; i < budget_combo_->count(); ++i)
+        budget_combo_->setItemText(i, tr("%1 KB").arg(budget_combo_->itemData(i).toInt()));
     budget_combo_->setToolTip(tr("Bigger results are stored and the agent pages them with ui_read"));
 
     connect_title_->setText(tr("CONNECT YOUR AGENT"));

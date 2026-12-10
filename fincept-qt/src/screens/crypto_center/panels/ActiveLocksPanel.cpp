@@ -59,17 +59,17 @@ QString format_duration(qint64 secs) {
     constexpr qint64 kMonth = 30LL * 24 * 60 * 60;
     constexpr qint64 kYear = 365LL * 24 * 60 * 60;
     if (secs >= kYear * 4)
-        return QStringLiteral("4 yr");
+        return ActiveLocksPanel::tr("4 yr");
     if (secs >= kYear * 2)
-        return QStringLiteral("2 yr");
+        return ActiveLocksPanel::tr("2 yr");
     if (secs >= kYear)
-        return QStringLiteral("1 yr");
+        return ActiveLocksPanel::tr("1 yr");
     if (secs >= kMonth * 6)
-        return QStringLiteral("6 mo");
+        return ActiveLocksPanel::tr("6 mo");
     if (secs >= kMonth * 3)
-        return QStringLiteral("3 mo");
+        return ActiveLocksPanel::tr("3 mo");
     // Off-grid (custom duration via on-chain extend) — show approx months.
-    return QStringLiteral("%1 mo").arg(secs / kMonth);
+    return ActiveLocksPanel::tr("%1 mo").arg(secs / kMonth);
 }
 
 bool position_is_expired(const fincept::wallet::LockPosition& p) {

@@ -47,10 +47,6 @@ namespace rv = fincept::chat_mode::run_view;
 
 namespace transcript_blocks_detail {
 
-QString ctb_tr(const char* text, const char* disambiguation = nullptr, int n = -1) {
-    return QCoreApplication::translate("fincept::chat_mode::TranscriptView", text, disambiguation, n);
-}
-
 constexpr int kCtbTableRows = 25;        ///< table rows shown before SHOW ALL
 constexpr int kCtbTableRowsAll = 5000;   ///< rows SHOW ALL draws in the transcript (COPY AS CSV has every row)
 constexpr int kCtbCodeLines = 24;        ///< code lines shown before SHOW ALL
@@ -130,7 +126,9 @@ QLabel* ctb_rich(QWidget* parent, const char* name, const BlockHost* host) {
     });
     QObject::connect(l, &QLabel::linkHovered, l, [l](const QString& url) {
         l->setToolTip(url.startsWith(QLatin1String(md::kSymbolScheme))
-                          ? ctb_tr("Open %1 — click for the symbol actions").arg(url.section(QLatin1Char(':'), 1))
+                          ? QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                        "Open %1 — click for the symbol actions")
+                                .arg(url.section(QLatin1Char(':'), 1))
                           : url);
     });
     return l;
@@ -192,9 +190,10 @@ void ctb_copy(QAbstractButton* button, const QString& text) {
     if (!button)
         return;
     const QString old = button->text();
-    if (old == ctb_tr("COPIED"))
+    const QString copied = QCoreApplication::translate("fincept::chat_mode::TranscriptView", "COPIED");
+    if (old == copied)
         return;
-    button->setText(ctb_tr("COPIED"));
+    button->setText(copied);
     QPointer<QAbstractButton> b(button);
     QTimer::singleShot(1200, button, [b, old]() {
         if (b)
@@ -235,12 +234,25 @@ class CtbHeader : public Block {
         auto* hl = new QHBoxLayout(acts_);
         hl->setContentsMargins(0, 0, 0, 0);
         hl->setSpacing(2);
-        copy_ = ctb_mini(acts_, ctb_tr("COPY"), ctb_tr("Copy this message"), "ctbAct");
-        quote_ = ctb_mini(acts_, ctb_tr("QUOTE"), ctb_tr("Quote it in the message box"), "ctbAct");
-        again_ = ctb_mini(acts_, ctb_tr("USE AGAIN"), ctb_tr("Put this message back in the message box (nothing is sent)"),
+        copy_ = ctb_mini(acts_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "COPY"),
+                         QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Copy this message"),
+                         "ctbAct");
+        quote_ = ctb_mini(acts_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "QUOTE"),
+                          QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                      "Quote it in the message box"),
                           "ctbAct");
-        notes_ = ctb_mini(acts_, ctb_tr("NOTES"), ctb_tr("Send this reply to Notes (kept with a link to its run)"), "ctbAct");
-        retry_ = ctb_mini(acts_, ctb_tr("RETRY STEP"), ctb_tr("Run this step again (a new run from this step)"), "ctbAct");
+        again_ = ctb_mini(acts_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "USE AGAIN"),
+                          QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                      "Put this message back in the message box (nothing is sent)"),
+                          "ctbAct");
+        notes_ = ctb_mini(acts_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "NOTES"),
+                          QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                      "Send this reply to Notes (kept with a link to its run)"),
+                          "ctbAct");
+        retry_ = ctb_mini(acts_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "RETRY STEP"),
+                          QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                      "Run this step again (a new run from this step)"),
+                          "ctbAct");
         retry_->setProperty("fincept_agent_risk", "spend"); // agents: re-runs an agent step (model quota)
         for (QToolButton* b : {copy_, quote_, again_, notes_, retry_})
             hl->addWidget(b);
@@ -260,7 +272,8 @@ class CtbHeader : public Block {
         if (!t)
             return;
         const bool agent = t->role != QLatin1String("user");
-        QString who = agent ? ctb_tr("AGENT") : ctb_tr("YOU");
+        QString who = agent ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "AGENT")
+                            : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "YOU");
         if (!t->label.isEmpty())
             who += QStringLiteral("  ·  ") + t->label.toUpper();
         who_->setText(who);
@@ -274,15 +287,17 @@ class CtbHeader : public Block {
         if (!when.isEmpty())
             meta << when;
         if (t->tokens > 0)
-            meta << ctb_tr("%1 TOK").arg(QLocale().toString(t->tokens));
+            meta << QCoreApplication::translate("fincept::chat_mode::TranscriptView", "%1 TOK")
+                        .arg(QLocale().toString(t->tokens));
         if (t->duration_ms >= 0)
             meta << rv::ActivityLog::format_duration_precise(t->duration_ms).toUpper();
         if (t->credits > 0)
-            meta << ctb_tr("%1 CR").arg(rv::format_credits(t->credits));
+            meta << QCoreApplication::translate("fincept::chat_mode::TranscriptView", "%1 CR")
+                        .arg(rv::format_credits(t->credits));
         if (t->streaming)
-            meta << ctb_tr("WRITING…");
+            meta << QCoreApplication::translate("fincept::chat_mode::TranscriptView", "WRITING…");
         if (t->failed)
-            meta << ctb_tr("FAILED");
+            meta << QCoreApplication::translate("fincept::chat_mode::TranscriptView", "FAILED");
         meta_->setText(meta.join(QStringLiteral("  ·  ")));
         meta_->setAccessibleName(meta.join(QStringLiteral(", ")));
         setAccessibleName(who + QStringLiteral(" ") + meta.join(QStringLiteral(" ")));
@@ -295,7 +310,8 @@ class CtbHeader : public Block {
         retry_->setVisible(agent && !t->streaming && t->step >= 0 && !t->run_id.isEmpty());
         const bool want_report = agent && has_text && !t->streaming;
         if (want_report && !report_) {
-            report_ = new ui::AddToReportButton(QStringLiteral("Chat Mode"), acts_);
+            report_ = new ui::AddToReportButton(
+                QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Chat Mode"), acts_);
             report_->set_show_result(false);
             const QPointer<CtbHeader> self(this);
             report_->set_payload_provider([self]() {
@@ -309,7 +325,7 @@ class CtbHeader : public Block {
                 while (title.startsWith(QLatin1Char('#')))
                     title = title.mid(1).trimmed();
                 p.title = title.left(80);
-                p.source = QStringLiteral("Chat Mode");
+                p.source = QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Chat Mode");
                 p.as_of = tt->when.isValid() ? tt->when : QDateTime::currentDateTime();
                 p.markdown = tt->text;
                 return p;
@@ -415,7 +431,10 @@ class CtbUser : public Block {
     }
     void sync() override {
         text_->setText(item_->text);
-        sent_->setText(item_->text2.isEmpty() ? QString() : ctb_tr("Sent with: %1").arg(item_->text2));
+        sent_->setText(item_->text2.isEmpty()
+                           ? QString()
+                           : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Sent with: %1")
+                                 .arg(item_->text2));
         sent_->setVisible(!item_->text2.isEmpty());
     }
 
@@ -493,10 +512,12 @@ class CtbCode : public Block {
         lang_ = ctb_label(head, "ctbCap", false);
         lang_->setWordWrap(false);
         more_ = ctb_mini(head, QString(), QString());
-        copy_ = ctb_mini(head, ctb_tr("COPY"), ctb_tr("Copy the code"));
+        copy_ = ctb_mini(head, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "COPY"),
+                         QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Copy the code"));
         // Python only (as AI Chat): a one-cell notebook opened in the Code tab — nothing runs.
-        open_ = ctb_mini(head, ctb_tr("OPEN IN CODE TAB"),
-                         ctb_tr("Open this Python code in the Code tab (nothing runs by itself)"));
+        open_ = ctb_mini(head, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "OPEN IN CODE TAB"),
+                         QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                     "Open this Python code in the Code tab (nothing runs by itself)"));
         hl->addWidget(lang_);
         hl->addStretch(1);
         hl->addWidget(more_);
@@ -509,7 +530,7 @@ class CtbCode : public Block {
         body_->setLineWrapMode(QPlainTextEdit::NoWrap);
         body_->setFrameShape(QFrame::NoFrame);
         body_->setTabChangesFocus(true);
-        body_->setAccessibleName(ctb_tr("Code"));
+        body_->setAccessibleName(QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Code"));
         fl->addWidget(body_);
         vl->addWidget(frame_);
         QObject::connect(copy_, &QToolButton::clicked, this, [this]() { ctb_copy(copy_, item_->block.plain); });
@@ -527,7 +548,8 @@ class CtbCode : public Block {
 
     void sync() override {
         const md::Block& b = item_->block;
-        lang_->setText(b.lang.isEmpty() ? ctb_tr("CODE") : b.lang.toUpper());
+        lang_->setText(b.lang.isEmpty() ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "CODE")
+                                        : b.lang.toUpper());
         const QString l = b.lang.trimmed().toLower();
         open_->setVisible(l == QLatin1String("python") || l == QLatin1String("py") || l == QLatin1String("ipython") ||
                           l == QLatin1String("python3"));
@@ -535,7 +557,10 @@ class CtbCode : public Block {
             body_->setPlainText(b.plain);
         lines_ = static_cast<int>(b.plain.count(QLatin1Char('\n'))) + 1;
         more_->setVisible(lines_ > kCtbCodeLines);
-        more_->setText(item_->show_all ? ctb_tr("SHOW LESS") : ctb_tr("SHOW ALL %1 LINES").arg(lines_));
+        more_->setText(item_->show_all
+                           ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW LESS")
+                           : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW ALL %1 LINES")
+                                 .arg(lines_));
         body_->setVerticalScrollBarPolicy(item_->show_all || lines_ <= kCtbCodeLines ? Qt::ScrollBarAlwaysOff
                                                                                    : Qt::ScrollBarAsNeeded);
     }
@@ -688,7 +713,9 @@ class CtbTable : public Block {
         cap_ = ctb_label(head_, "ctbCap", false);
         cap_->setWordWrap(false);
         more_ = ctb_mini(head_, QString(), QString());
-        csv_ = ctb_mini(head_, ctb_tr("COPY AS CSV"), ctb_tr("Copy every row as CSV (spreadsheet-safe)"));
+        csv_ = ctb_mini(head_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "COPY AS CSV"),
+                        QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                    "Copy every row as CSV (spreadsheet-safe)"));
         hl->addWidget(cap_);
         hl->addStretch(1);
         hl->addWidget(more_);
@@ -723,14 +750,22 @@ class CtbTable : public Block {
         const md::Block& b = item_->block;
         const int rows = static_cast<int>(b.rows.size());
         const int shown = item_->show_all ? std::min(rows, kCtbTableRowsAll) : std::min(rows, kCtbTableRows);
-        cap_->setText(ctb_tr("TABLE  ·  %1 ROWS  ·  %2 COLUMNS").arg(QLocale().toString(rows)).arg(b.header.size()));
+        cap_->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                  "TABLE  ·  %1 ROWS  ·  %2 COLUMNS")
+                          .arg(QLocale().toString(rows))
+                          .arg(b.header.size()));
         more_->setVisible(rows > kCtbTableRows);
-        more_->setText(item_->show_all ? ctb_tr("SHOW LESS") : ctb_tr("SHOW ALL %1 ROWS").arg(QLocale().toString(rows)));
+        more_->setText(item_->show_all
+                           ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW LESS")
+                           : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW ALL %1 ROWS")
+                                 .arg(QLocale().toString(rows)));
         if (item_->show_all && rows > kCtbTableRowsAll)
-            more_->setToolTip(ctb_tr("The first %1 rows are drawn here; COPY AS CSV has every row.")
+            more_->setToolTip(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                          "The first %1 rows are drawn here; COPY AS CSV has every row.")
                                   .arg(QLocale().toString(kCtbTableRowsAll)));
         grid_->set_table(&item_->block, shown);
-        frame_->setAccessibleName(ctb_tr("Table, %1 rows, %2 columns: %3")
+        frame_->setAccessibleName(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                              "Table, %1 rows, %2 columns: %3")
                                       .arg(rows)
                                       .arg(b.header.size())
                                       .arg(b.header.join(QStringLiteral(", "))));
@@ -813,10 +848,17 @@ class CtbActivity : public Block {
         const qint64 ms = static_cast<qint64>(d.value(QStringLiteral("duration_ms")).toDouble(-1));
         meta_->setText(ms >= 0 ? rv::ActivityLog::format_duration_precise(ms) : QString());
         meta_->setVisible(ms >= 0);
-        state_->setText(running ? ctb_tr("RUNNING") : ok ? ctb_tr("DONE") : ctb_tr("FAILED"));
-        row_->setToolTip((item_->expanded ? ctb_tr("Hide the details") : ctb_tr("Show the arguments and the result")) +
+        state_->setText(running ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "RUNNING")
+                        : ok    ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "DONE")
+                                : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "FAILED"));
+        row_->setToolTip((item_->expanded
+                              ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Hide the details")
+                              : QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                            "Show the arguments and the result")) +
                          (target_full_.isEmpty() ? QString() : QStringLiteral("\n") + target_full_.left(400)));
-        row_->setAccessibleName(ctb_tr("%1 %2, %3").arg(item_->text, target_full_.left(120), state_->text()));
+        row_->setAccessibleName(
+            QCoreApplication::translate("fincept::chat_mode::TranscriptView", "%1 %2, %3")
+                .arg(item_->text, target_full_.left(120), state_->text()));
         rebuild_detail();
     }
 
@@ -878,8 +920,11 @@ class CtbActivity : public Block {
             auto* cap_row = new QHBoxLayout;
             cap_row->setSpacing(4);
             auto* cap = ctb_label(detail_, "ctbCap", false);
-            cap->setText(tool ? ctb_tr("ARGUMENTS") : ctb_tr("DETAILS"));
-            auto* copy = ctb_mini(detail_, ctb_tr("COPY"), ctb_tr("Copy the arguments"));
+            cap->setText(tool ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "ARGUMENTS")
+                              : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "DETAILS"));
+            auto* copy = ctb_mini(detail_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "COPY"),
+                                  QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                              "Copy the arguments"));
             QObject::connect(copy, &QToolButton::clicked, copy, [copy, args]() { ctb_copy(copy, args); });
             cap_row->addWidget(cap);
             cap_row->addStretch(1);
@@ -891,17 +936,18 @@ class CtbActivity : public Block {
             auto* cap_row = new QHBoxLayout;
             cap_row->setSpacing(4);
             auto* cap = ctb_label(detail_, "ctbCap", false);
-            cap->setText(ctb_tr("RESULT"));
+            cap->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView", "RESULT"));
             cap_row->addWidget(cap);
             cap_row->addStretch(1);
             vl->addLayout(cap_row);
             if (item_->state == 0) {
                 auto* l = ctb_label(detail_, "ctbNote");
-                l->setText(ctb_tr("The tool is still running…"));
+                l->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                       "The tool is still running…"));
                 vl->addWidget(l);
             } else if (!item_->result || !item_->result->ready) {
                 auto* l = ctb_label(detail_, "ctbNote");
-                l->setText(ctb_tr("Reading the result…"));
+                l->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Reading the result…"));
                 vl->addWidget(l);
                 if (host_ && host_->classify)
                     host_->classify(item_->id); // the worker re-syncs this item when done
@@ -915,14 +961,20 @@ class CtbActivity : public Block {
 
     void add_result(QVBoxLayout* vl, QHBoxLayout* cap_row) {
         const al::ToolResultView& view = item_->result->view;
-        auto* copy = ctb_mini(detail_, ctb_tr("COPY"), ctb_tr("Copy the result (tables as CSV)"));
+        auto* copy = ctb_mini(detail_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "COPY"),
+                              QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                          "Copy the result (tables as CSV)"));
         const ItemPtr it = item_;
         QObject::connect(copy, &QToolButton::clicked, copy, [copy, it]() { ctb_copy(copy, result_text(*it)); });
         const bool can_save = item_->state == 1 && !item_->data.value(QStringLiteral("run_id")).toString().isEmpty();
         if (can_save) {
             const bool saved = item_->status == QLatin1String("saved");
-            auto* save = ctb_mini(detail_, saved ? ctb_tr("SAVED") : ctb_tr("SAVE AS ARTEFACT"),
-                                  ctb_tr("Keep this result in the run's FILES (table, JSON or text)"));
+            auto* save =
+                ctb_mini(detail_,
+                         saved ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SAVED")
+                               : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SAVE AS ARTEFACT"),
+                         QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                     "Keep this result in the run's FILES (table, JSON or text)"));
             save->setEnabled(!saved && item_->status != QLatin1String("saving"));
             QObject::connect(save, &QToolButton::clicked, this, [this]() {
                 if (host_ && host_->act)
@@ -933,7 +985,12 @@ class CtbActivity : public Block {
         const auto add_more = [this, cap_row](bool needed) {
             if (!needed)
                 return;
-            auto* more = ctb_mini(detail_, item_->show_all ? ctb_tr("SHOW LESS") : ctb_tr("SHOW MORE"), QString());
+            auto* more =
+                ctb_mini(detail_,
+                         item_->show_all
+                             ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW LESS")
+                             : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW MORE"),
+                         QString());
             QObject::connect(more, &QToolButton::clicked, this, [this]() {
                 item_->show_all = !item_->show_all;
                 sync();
@@ -969,10 +1026,15 @@ class CtbActivity : public Block {
                 table->setFixedHeight(row_h * (rows + 1) + 6);
                 vl->addWidget(table);
                 auto* note = ctb_label(detail_, "ctbNote");
-                note->setText(model->is_cut() ? ctb_tr("Showing %1 of %2 rows — COPY or SAVE AS ARTEFACT keeps them all.")
-                                                    .arg(QLocale().toString(model->rowCount()),
-                                                         QLocale().toString(model->total_rows()))
-                                              : ctb_tr("%n row(s) — click a column to sort", nullptr, model->rowCount()));
+                note->setText(model->is_cut()
+                                  ? QCoreApplication::translate(
+                                        "fincept::chat_mode::TranscriptView",
+                                        "Showing %1 of %2 rows — COPY or SAVE AS ARTEFACT keeps them all.")
+                                        .arg(QLocale().toString(model->rowCount()),
+                                             QLocale().toString(model->total_rows()))
+                                  : QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                                "%n row(s) — click a column to sort", nullptr,
+                                                                model->rowCount()));
                 vl->addWidget(note);
                 add_more(model->total_rows() > kCtbResultRows);
                 break;
@@ -1013,14 +1075,16 @@ class CtbActivity : public Block {
                 add_more(view.text.count(QLatin1Char('\n')) > 10);
                 if (item_->data.value(QStringLiteral("preview_only")).toBool()) {
                     auto* n = ctb_label(detail_, "ctbNote");
-                    n->setText(ctb_tr("The server sends a shortened preview of the tool's output."));
+                    n->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                           "The server sends a shortened preview of the tool's output."));
                     vl->addWidget(n);
                 }
                 break;
             }
             case al::ResultShape::Empty: {
                 auto* n = ctb_label(detail_, "ctbNote");
-                n->setText(ctb_tr("The tool returned no output."));
+                n->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                       "The tool returned no output."));
                 vl->addWidget(n);
                 break;
             }
@@ -1071,13 +1135,23 @@ class CtbFold : public Block {
     void sync() override {
         const QString mark = item_->expanded ? QStringLiteral("▾  ") : QStringLiteral("▸  ");
         if (item_->kind == ItemKind::Reasoning) {
-            button_->setText(mark + ctb_tr("REASONING  ·  %1 CHARACTERS").arg(QLocale().toString(item_->text.size())));
-            button_->setToolTip(item_->expanded ? ctb_tr("Hide the model's reasoning") : ctb_tr("Show the model's reasoning"));
+            button_->setText(mark + QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                                "REASONING  ·  %1 CHARACTERS")
+                                        .arg(QLocale().toString(item_->text.size())));
+            button_->setToolTip(item_->expanded
+                                    ? QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                                  "Hide the model's reasoning")
+                                    : QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                                  "Show the model's reasoning"));
             text_->setText(item_->text);
             text_->setVisible(item_->expanded);
         } else {
             button_->setText(mark + item_->text);
-            button_->setToolTip(item_->expanded ? ctb_tr("Fold the activity rows") : ctb_tr("Show every activity row"));
+            button_->setToolTip(item_->expanded
+                                    ? QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                                  "Fold the activity rows")
+                                    : QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                                  "Show every activity row"));
         }
         button_->setAccessibleName(button_->text().mid(3));
     }
@@ -1173,9 +1247,16 @@ class CtbPlan : public Block {
         }
         const QString title = item_->data.value(QStringLiteral("title")).toString();
         const QString mark = item_->expanded ? QStringLiteral("▾  ") : QStringLiteral("▸  ");
-        button_->setText(mark + (title.isEmpty() ? ctb_tr("PLAN") : title.toUpper()) + QStringLiteral("  ·  ") +
-                         ctb_tr("%1 / %2 STEPS").arg(done).arg(steps.size()));
-        button_->setToolTip(item_->expanded ? ctb_tr("Hide the steps") : ctb_tr("Show the steps"));
+        button_->setText(mark +
+                         (title.isEmpty() ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "PLAN")
+                                          : title.toUpper()) +
+                         QStringLiteral("  ·  ") +
+                         QCoreApplication::translate("fincept::chat_mode::TranscriptView", "%1 / %2 STEPS")
+                             .arg(done)
+                             .arg(steps.size()));
+        button_->setToolTip(item_->expanded
+                                ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Hide the steps")
+                                : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Show the steps"));
         button_->setAccessibleName(button_->text().mid(3));
         bar_->set_states(states);
         bar_->setFixedHeight(std::max(4, ctb_metrics().lh3 / 3));
@@ -1228,8 +1309,12 @@ class CtbQuestion : public CtbCard {
         sync();
     }
     void sync() override {
-        title_->setText(ctb_tr("THE AGENT IS WAITING FOR YOUR INPUT"));
-        text_->setText(item_->text.isEmpty() ? ctb_tr("The agent needs more information to continue.") : item_->text);
+        title_->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                    "THE AGENT IS WAITING FOR YOUR INPUT"));
+        text_->setText(item_->text.isEmpty()
+                           ? QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                         "The agent needs more information to continue.")
+                           : item_->text);
         hint_->setText(item_->text2);
         hint_->setVisible(!item_->text2.isEmpty());
     }
@@ -1246,10 +1331,12 @@ class CtbApproval : public CtbCard {
         extra_ = ctb_label(card_, "ctbCardHint");
         auto* row = new QHBoxLayout;
         row->setSpacing(6);
-        approve_ = ctb_button(card_, ctb_tr("APPROVE"), "ctbPrimary");
+        approve_ = ctb_button(card_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "APPROVE"),
+                              "ctbPrimary");
         // agents: approving executes a trade on the portfolio ledger — never without the user's scrutiny
         approve_->setProperty("fincept_agent_risk", "order");
-        deny_ = ctb_button(card_, ctb_tr("DENY"), "ctbSecondary");
+        deny_ = ctb_button(card_, QCoreApplication::translate("fincept::chat_mode::TranscriptView", "DENY"),
+                           "ctbSecondary");
         row->addWidget(approve_);
         row->addWidget(deny_);
         row->addStretch(1);
@@ -1272,7 +1359,10 @@ class CtbApproval : public CtbCard {
     void sync() override {
         const auto state = static_cast<ApprovalState>(item_->state);
         const bool pending = state == ApprovalState::Pending || state == ApprovalState::Busy;
-        title_->setText(pending ? ctb_tr("TRADE APPROVAL REQUIRED") : ctb_tr("TRADE PROPOSAL"));
+        title_->setText(pending
+                            ? QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                          "TRADE APPROVAL REQUIRED")
+                            : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "TRADE PROPOSAL"));
         ctb_set_tone(card_, pending ? "warning" : "neutral");
         ctb_set_tone(title_, pending ? "warning" : "neutral");
         render_what();
@@ -1281,9 +1371,9 @@ class CtbApproval : public CtbCard {
         const QString portfolio = p.value(QStringLiteral("portfolio_name")).toString().trimmed();
         const QString notes = p.value(QStringLiteral("notes")).toString().trimmed();
         if (!portfolio.isEmpty())
-            extra << ctb_tr("Portfolio: %1").arg(portfolio);
+            extra << QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Portfolio: %1").arg(portfolio);
         if (!notes.isEmpty())
-            extra << ctb_tr("Notes: %1").arg(notes);
+            extra << QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Notes: %1").arg(notes);
         extra_->setText(extra.join(QLatin1Char('\n')));
         extra_->setVisible(!extra.isEmpty());
         const bool show_buttons = state == ApprovalState::Pending || state == ApprovalState::Busy;
@@ -1293,11 +1383,14 @@ class CtbApproval : public CtbCard {
         approve_->setEnabled(enabled);
         deny_->setEnabled(enabled);
         if (state == ApprovalState::Pending && !enabled) {
-            approve_->setToolTip(ctb_tr("Available when the agent's turn has ended"));
+            approve_->setToolTip(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                             "Available when the agent's turn has ended"));
             deny_->setToolTip(approve_->toolTip());
         } else {
-            approve_->setToolTip(ctb_tr("Execute this trade on the portfolio"));
-            deny_->setToolTip(ctb_tr("Do not execute this trade"));
+            approve_->setToolTip(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                             "Execute this trade on the portfolio"));
+            deny_->setToolTip(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                          "Do not execute this trade"));
         }
         hint_->setText(item_->status);
         hint_->setVisible(!item_->status.isEmpty());
@@ -1320,10 +1413,12 @@ class CtbApproval : public CtbCard {
         const QString ccy = p.value(QStringLiteral("currency")).toString().trimmed();
         const QString px = ccy.isEmpty() ? fmt::price(price) : fmt::price_with_symbol(price, fmt::InstrumentFmt{ccy});
         const QString tot = ccy.isEmpty() ? fmt::number(total, 2) : fmt::money(total, ccy);
-        what_->setText(ctb_tr("%1 %2 %3 at %4 (total %5)")
+        what_->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView", "%1 %2 %3 at %4 (total %5)")
                            .arg(action, QString::number(quantity, 'g', 12), symbol, px, tot));
-        approve_->setAccessibleName(ctb_tr("Approve: %1").arg(what_->text()));
-        deny_->setAccessibleName(ctb_tr("Deny: %1").arg(what_->text()));
+        approve_->setAccessibleName(
+            QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Approve: %1").arg(what_->text()));
+        deny_->setAccessibleName(
+            QCoreApplication::translate("fincept::chat_mode::TranscriptView", "Deny: %1").arg(what_->text()));
     }
 
     QLabel* what_ = nullptr;
@@ -1338,13 +1433,17 @@ class CtbCredits : public CtbCard {
     CtbCredits(const ItemPtr& item, const BlockHost* host, QWidget* parent) : CtbCard(item, host, parent) {
         ctb_set_tone(card_, "accent");
         ctb_set_tone(title_, "accent");
-        title_->setText(ctb_tr("OUT OF CREDITS"));
+        title_->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView", "OUT OF CREDITS"));
         auto* body = ctb_label(card_, "ctbCardText");
-        body->setText(ctb_tr("Pro adds a monthly credit allowance, higher limits and priority support."));
+        body->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                  "Pro adds a monthly credit allowance, higher limits and priority support."));
         body_->addWidget(body);
         auto* row = new QHBoxLayout;
         // The Fincept plan price is a USD price: always labelled USD, never converted.
-        auto* pro = ctb_button(card_, ctb_tr("GET PRO — %1/MO").arg(fincept::ui::formatting::plan_price(10)), "ctbPrimary");
+        auto* pro = ctb_button(card_,
+                               QCoreApplication::translate("fincept::chat_mode::TranscriptView", "GET PRO — %1/MO")
+                                   .arg(fincept::ui::formatting::plan_price(10)),
+                               "ctbPrimary");
         pro->setProperty("fincept_agent_risk", "spend"); // agents: opens a paid plan purchase
         QObject::connect(pro, &QPushButton::clicked, this, [this]() {
             if (host_ && host_->act)
@@ -1354,9 +1453,12 @@ class CtbCredits : public CtbCard {
         row->addStretch(1);
         body_->addLayout(row);
         auto* ent = ui::enterprise::make_mention_label(card_);
-        ui::enterprise::set_mention_text(ent, ctb_tr("Teams and firms: Fincept Terminal Enterprise includes AI credits."),
-                                         ctb_tr("See Enterprise ↗"),
-                                         ui::enterprise::url_with_ref(ui::enterprise::site_url(), QStringLiteral("chat")));
+        ui::enterprise::set_mention_text(
+            ent,
+            QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                        "Teams and firms: Fincept Terminal Enterprise includes AI credits."),
+            QCoreApplication::translate("fincept::chat_mode::TranscriptView", "See Enterprise ↗"),
+            ui::enterprise::url_with_ref(ui::enterprise::site_url(), QStringLiteral("chat")));
         body_->addWidget(ent);
     }
 };
@@ -1386,7 +1488,8 @@ class CtbError : public Block {
     }
     void sync() override {
         text_->setText(QStringLiteral("!  ") + item_->text);
-        button_->setText(item_->text2.isEmpty() ? ctb_tr("RETRY") : item_->text2);
+        button_->setText(item_->text2.isEmpty() ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "RETRY")
+                                              : item_->text2);
         button_->setAccessibleName(button_->text());
         button_->setVisible(!item_->action.isEmpty());
         button_->setEnabled(item_->state == 0);
@@ -1406,13 +1509,15 @@ class CtbFollowUps : public Block {
         flow->setContentsMargins(0, 2, 0, ctb_gap());
         auto* cap = ctb_label(this, "ctbCap", false);
         cap->setWordWrap(false);
-        cap->setText(ctb_tr("FOLLOW UP"));
+        cap->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView", "FOLLOW UP"));
         flow->addWidget(cap);
         for (int i = 0; i < item_->list.size() && i < 4; ++i) {
             const QString q = item_->list.at(i);
             const QString shown = q.simplified().size() > 70 ? q.simplified().left(69) + QChar(0x2026) : q.simplified();
             auto* b = ctb_button(this, shown, "ctbChip");
-            b->setToolTip(ctb_tr("Put this question in the message box (nothing is sent): %1").arg(q));
+            b->setToolTip(QCoreApplication::translate("fincept::chat_mode::TranscriptView",
+                                                      "Put this question in the message box (nothing is sent): %1")
+                              .arg(q));
             QObject::connect(b, &QPushButton::clicked, this, [this, q]() {
                 if (host_ && host_->act)
                     host_->act(Action{QStringLiteral("follow_up"), item_->id, item_->turn, q});
@@ -1448,7 +1553,8 @@ class CtbSources : public Block {
     }
     void sync() override {
         const QJsonArray links = item_->data.value(QStringLiteral("links")).toArray();
-        cap_->setText(ctb_tr("SOURCES  ·  %1").arg(links.size()));
+        cap_->setText(QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SOURCES  ·  %1")
+                          .arg(links.size()));
         const int cap = item_->show_all ? static_cast<int>(links.size()) : kCtbSources;
         QStringList rows;
         for (int i = 0; i < links.size() && i < cap; ++i) {
@@ -1464,7 +1570,10 @@ class CtbSources : public Block {
         }
         ctb_set_rich(list_, rows.join(QStringLiteral("<br/>")));
         more_->setVisible(links.size() > kCtbSources);
-        more_->setText(item_->show_all ? ctb_tr("SHOW LESS") : ctb_tr("SHOW ALL %1").arg(links.size()));
+        more_->setText(item_->show_all
+                           ? QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW LESS")
+                           : QCoreApplication::translate("fincept::chat_mode::TranscriptView", "SHOW ALL %1")
+                                 .arg(links.size()));
     }
     int height_for(int width) override { return ctb_layout_height(this, width); }
 

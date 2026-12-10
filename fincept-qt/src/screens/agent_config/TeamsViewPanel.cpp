@@ -400,7 +400,7 @@ void TeamsViewPanel::setup_connections() {
             agent_result::show_markdown(result_display_, r.response);
             set_exec_status(exec_status_, tr("Completed in %1").arg(agent_result::duration(r.execution_time_ms)),
                             ui::colors::SUCCESS());
-            log_display_->append(QString("[DONE] Team completed (%1)").arg(agent_result::duration(r.execution_time_ms)));
+            log_display_->append(tr("[DONE] Team completed (%1)").arg(agent_result::duration(r.execution_time_ms)));
         } else {
             agent_result::show_plain(result_display_, tr("Error: %1").arg(r.error));
             set_exec_status(exec_status_, tr("FAILED"), ui::colors::DANGER());
@@ -437,7 +437,7 @@ void TeamsViewPanel::setup_connections() {
             agent_result::show_markdown(result_display_, r.response);
             set_exec_status(exec_status_, tr("Completed in %1").arg(agent_result::duration(r.execution_time_ms)),
                             ui::colors::SUCCESS());
-            log_display_->append(QString("[DONE] Team completed (%1)").arg(agent_result::duration(r.execution_time_ms)));
+            log_display_->append(tr("[DONE] Team completed (%1)").arg(agent_result::duration(r.execution_time_ms)));
         } else {
             // STOP pressed: keep whatever streamed in, just mark the run as stopped.
             const bool stopped = r.error == QLatin1String(services::AgentService::kCancelledError);
@@ -492,7 +492,7 @@ void TeamsViewPanel::add_to_team(const services::AgentInfo& agent) {
     team_list_->addItem(QString("%1 [%2]").arg(agent.name, agent.category));
     team_count_->setText(QString::number(team_members_.size()));
     update_leader_combo();
-    log_display_->append(QString("[+] Added %1").arg(agent.name));
+    log_display_->append(tr("[+] Added %1").arg(agent.name));
 }
 
 void TeamsViewPanel::remove_from_team(int row) {
@@ -503,7 +503,7 @@ void TeamsViewPanel::remove_from_team(int row) {
     delete team_list_->takeItem(row);
     team_count_->setText(QString::number(team_members_.size()));
     update_leader_combo();
-    log_display_->append(QString("[-] Removed %1").arg(name));
+    log_display_->append(tr("[-] Removed %1").arg(name));
 }
 
 void TeamsViewPanel::update_leader_combo() {
@@ -591,7 +591,7 @@ void TeamsViewPanel::run_team() {
     agent_result::show_plain(result_display_, QString());
     result_stack_->setCurrentWidget(result_display_);
     set_exec_status(exec_status_, tr("Executing..."), ui::colors::AMBER());
-    log_display_->append(QString("[START] Running team (%1 members, mode: %2)")
+    log_display_->append(tr("[START] Running team (%1 members, mode: %2)")
                              .arg(team_members_.size())
                              .arg(mode_combo_->currentText()));
 
@@ -709,13 +709,13 @@ void TeamsViewPanel::save_team() {
     AgentConfig row;
     row.id = id;
     row.name = name;
-    row.description = QStringLiteral("%1 team, %2 member(s)").arg(mode_combo_->currentText()).arg(team_members_.size());
+    row.description = tr("%1 team, %2 member(s)").arg(mode_combo_->currentText()).arg(team_members_.size());
     row.category = QStringLiteral("team");
     row.config_json = QString::fromUtf8(QJsonDocument(cfg).toJson(QJsonDocument::Compact));
     services::AgentService::instance().save_config(row);
     saved_team_id_ = id;
     saved_team_name_ = name;
-    log_display_->append(QString("[SAVE] Team \"%1\" (%2 members)").arg(name).arg(team_members_.size()));
+    log_display_->append(tr("[SAVE] Team \"%1\" (%2 members)").arg(name).arg(team_members_.size()));
 }
 
 void TeamsViewPanel::load_team() {
@@ -789,14 +789,14 @@ void TeamsViewPanel::apply_team_row(const AgentConfig& row) {
 
     saved_team_id_ = row.id;
     saved_team_name_ = row.name;
-    log_display_->append(QString("[LOAD] Team \"%1\" (%2 members)").arg(row.name).arg(team_members_.size()));
+    log_display_->append(tr("[LOAD] Team \"%1\" (%2 members)").arg(row.name).arg(team_members_.size()));
     if (missing > 0)
         log_display_->append(tr("[!] %1 saved member(s) no longer exist and were skipped").arg(missing));
 }
 
 void TeamsViewPanel::apply_tools_selection(const QStringList& tools) {
     selected_tools_ = tools;
-    log_display_->append(QString("[TOOLS] %1 tool(s) selected from TOOLS tab").arg(tools.size()));
+    log_display_->append(tr("[TOOLS] %1 tool(s) selected from TOOLS tab").arg(tools.size()));
 }
 
 void TeamsViewPanel::showEvent(QShowEvent* event) {

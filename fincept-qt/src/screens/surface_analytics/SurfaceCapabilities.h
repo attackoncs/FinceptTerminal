@@ -9,6 +9,8 @@
 
 #include "SurfaceTypes.h"
 
+#include <QCoreApplication>
+
 #include <array>
 
 namespace fincept::surface {
@@ -23,15 +25,15 @@ enum class SurfaceTier {
 inline const char* tier_name(SurfaceTier t) {
     switch (t) {
         case SurfaceTier::LIVE:
-            return "LIVE";
+            return QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "LIVE");
         case SurfaceTier::COMPUTED:
-            return "COMPUTED";
+            return QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "COMPUTED");
         case SurfaceTier::EQUITIES:
-            return "EQUITIES";
+            return QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "EQUITIES");
         case SurfaceTier::DEMO:
-            return "DEMO";
+            return QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "DEMO");
     }
-    return "UNKNOWN";
+    return QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "UNKNOWN");
 }
 
 // View modes a surface can be rendered in. The capability declares which apply.
@@ -58,92 +60,127 @@ struct SurfaceCapability {
 inline constexpr std::array<SurfaceCapability, 35> SURFACE_CAPABILITIES = {{
     // ── Equity Derivatives ─────────────────────────────────────────────────
     {ChartType::Volatility, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "OPRA options definitions joined to CBBO snapshot, BS-implied vol", true, true, true, true, false, true, true,
-     false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel",
+                       "OPRA options definitions joined to CBBO snapshot, BS-implied vol"),
+     true, true, true, true, false, true, true, false},
     {ChartType::DeltaSurface, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "Black-Scholes delta from CBBO mid", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Black-Scholes delta from CBBO mid"), true, true, true,
+     true, false, true, true, false},
     {ChartType::GammaSurface, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "Black-Scholes gamma from CBBO mid", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Black-Scholes gamma from CBBO mid"), true, true, true,
+     true, false, true, true, false},
     {ChartType::VegaSurface, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "Black-Scholes vega from CBBO mid", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Black-Scholes vega from CBBO mid"), true, true, true,
+     true, false, true, true, false},
     {ChartType::ThetaSurface, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "Black-Scholes theta from CBBO mid", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Black-Scholes theta from CBBO mid"), true, true, true,
+     true, false, true, true, false},
     {ChartType::SkewSurface, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "IV skew across delta buckets and tenors", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "IV skew across delta buckets and tenors"), true, true,
+     true, true, false, true, true, false},
     {ChartType::LocalVolSurface, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "Dupire local vol from BS implied vol surface", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Dupire local vol from BS implied vol surface"), true,
+     true, true, true, false, true, true, false},
     // ── Fixed Income ────────────────────────────────────────────────────────
     // YieldCurve / ForwardRate / FXForwardPoints / MonetaryPolicyPath are derived in
     // DatabentoService from CME continuous-futures daily settlements (fetched only on FETCH with a
     // Databento key; until then they show the DEMO sample like every other unfetched surface).
     {ChartType::YieldCurve, SurfaceTier::COMPUTED, "GLBX.MDP3", "ohlcv-1d", "continuous",
-     "Approx. yields of CBOT Treasury futures (ZT/ZF/ZN/TN/ZB/UB): 6% notional bond at each settlement, "
-     "CTD-like maturity - not a cash curve (typically within ~5-20 bp)",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel",
+                       "Approx. yields of CBOT Treasury futures (ZT/ZF/ZN/TN/ZB/UB): 6% notional bond at each "
+                       "settlement, CTD-like maturity - not a cash curve (typically within ~5-20 bp)"),
      false, false, false, false, false, true, true, true},
-    {ChartType::SwaptionVol, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false, false,
-     false, false, true, true, false},
-    {ChartType::CapFloorVol, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false, false,
-     false, false, true, true, false},
-    {ChartType::BondSpread, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false, false,
-     false, false, true, true, false},
-    {ChartType::OISBasis, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false, false,
-     false, false, true, true, false},
-    {ChartType::RealYield, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false, false,
-     false, false, true, true, false},
+    {ChartType::SwaptionVol, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
+     false, false, false, true, true, false},
+    {ChartType::CapFloorVol, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
+     false, false, false, true, true, false},
+    {ChartType::BondSpread, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
+     false, false, false, true, true, false},
+    {ChartType::OISBasis, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
+     false, false, false, true, true, false},
+    {ChartType::RealYield, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
+     false, false, false, true, true, false},
     {ChartType::ForwardRate, SurfaceTier::COMPUTED, "GLBX.MDP3", "ohlcv-1d", "continuous",
-     "Average fed funds rate implied by CME 30-day fed funds futures (ZQ, 100 - price) over each forward "
-     "window",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel",
+                       "Average fed funds rate implied by CME 30-day fed funds futures (ZQ, 100 - price) over each "
+                       "forward window"),
      false, false, false, false, false, true, true, false},
     // ── FX ──────────────────────────────────────────────────────────────────
-    {ChartType::FXVol, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false, false,
-     false, false, true, true, false},
+    {ChartType::FXVol, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
+     false, false, false, true, true, false},
     {ChartType::FXForwardPoints, SurfaceTier::COMPUTED, "GLBX.MDP3", "ohlcv-1d", "continuous",
-     "CME FX futures (6E/6B/6J/6A/6C/6S): deferred minus front contract settlement, in quote points "
-     "(contracts counted in expiry order, not months)",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel",
+                       "CME FX futures (6E/6B/6J/6A/6C/6S): deferred minus front contract settlement, in quote points "
+                       "(contracts counted in expiry order, not months)"),
      false, false, false, false, false, true, true, true},
-    {ChartType::CrossCurrencyBasis, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false,
+    {ChartType::CrossCurrencyBasis, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
      false, false, false, true, true, false},
     // ── Credit (DEMO) ───────────────────────────────────────────────────────
-    {ChartType::CDSSpread, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false, false,
-     false, false, true, true, false},
-    {ChartType::CreditTransition, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false,
+    {ChartType::CDSSpread, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
      false, false, false, true, true, false},
-    {ChartType::RecoveryRate, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false, false,
+    {ChartType::CreditTransition, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
+     false, false, false, true, true, false},
+    {ChartType::RecoveryRate, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false, false,
      false, false, false, true, true, false},
     // ── Commodities ─────────────────────────────────────────────────────────
     {ChartType::CommodityForward, SurfaceTier::LIVE, "GLBX.MDP3", "definition+ohlcv-1d", "parent",
-     "CME futures definitions and daily settlements", true, true, false, false, false, true, true, true},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "CME futures definitions and daily settlements"), true,
+     true, false, false, false, true, true, true},
     {ChartType::CommodityVol, SurfaceTier::COMPUTED, "GLBX.MDP3", "definition+ohlcv-1d", "parent",
-     "Daily realised vol from futures settlements", true, true, false, false, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Daily realised vol from futures settlements"), true,
+     true, false, false, false, true, true, false},
     {ChartType::CrackSpread, SurfaceTier::COMPUTED, "GLBX.MDP3", "ohlcv-1d", "parent",
-     "Crack/crush spreads computed from related futures", true, true, false, false, false, true, true, true},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Crack/crush spreads computed from related futures"),
+     true, true, false, false, false, true, true, true},
     {ChartType::ContangoBackwardation, SurfaceTier::LIVE, "GLBX.MDP3", "definition+ohlcv-1d", "parent",
-     "Term-structure shape from daily settlement curve", true, true, false, false, false, true, true, true},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Term-structure shape from daily settlement curve"),
+     true, true, false, false, false, true, true, true},
     // ── Risk & Portfolio ────────────────────────────────────────────────────
     {ChartType::Correlation, SurfaceTier::EQUITIES, "EQUS.MINI", "ohlcv-1d", "raw_symbol",
-     "Pairwise correlation from equities daily returns", false, true, false, false, true, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Pairwise correlation from equities daily returns"),
+     false, true, false, false, true, true, true, false},
     {ChartType::PCA, SurfaceTier::EQUITIES, "EQUS.MINI", "ohlcv-1d", "raw_symbol",
-     "Principal components of basket returns", false, true, false, false, true, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Principal components of basket returns"), false, true,
+     false, false, true, true, true, false},
     {ChartType::VaR, SurfaceTier::EQUITIES, "EQUS.MINI", "ohlcv-1d", "raw_symbol",
-     "Value-at-Risk by confidence and horizon", false, true, false, false, true, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Value-at-Risk by confidence and horizon"), false, true,
+     false, false, true, true, true, false},
     {ChartType::StressTestPnL, SurfaceTier::EQUITIES, "EQUS.MINI", "ohlcv-1d", "raw_symbol",
-     "Scenario PnL from user-defined shock vectors", false, true, false, false, true, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Scenario PnL from user-defined shock vectors"),
+     false, true, false, false, true, true, true, false},
     {ChartType::FactorExposure, SurfaceTier::EQUITIES, "EQUS.MINI", "ohlcv-1d", "raw_symbol",
-     "Factor loadings via OLS on basket returns", false, true, false, false, true, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Factor loadings via OLS on basket returns"), false,
+     true, false, false, true, true, true, false},
     {ChartType::LiquidityHeatmap, SurfaceTier::COMPUTED, "OPRA.PILLAR", "cbbo-1s+statistics", "parent",
-     "Open interest / volume across strike×expiry", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Open interest / volume across strike×expiry"), true,
+     true, true, true, false, true, true, false},
     {ChartType::Drawdown, SurfaceTier::EQUITIES, "EQUS.MINI", "ohlcv-1d", "raw_symbol",
-     "Rolling drawdown across windows", false, true, false, false, true, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Rolling drawdown across windows"), false, true, false,
+     false, true, true, true, false},
     {ChartType::BetaSurface, SurfaceTier::EQUITIES, "EQUS.MINI", "ohlcv-1d", "raw_symbol",
-     "Rolling beta vs SPY across horizons", false, true, false, false, true, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Rolling beta vs SPY across horizons"), false, true,
+     false, false, true, true, true, false},
     {ChartType::ImpliedDividend, SurfaceTier::COMPUTED, "OPRA.PILLAR", "definition+cbbo-1s", "parent",
-     "Implied dividend yield from put-call parity", true, true, true, true, false, true, true, false},
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "Implied dividend yield from put-call parity"), true,
+     true, true, true, false, true, true, false},
     // ── Macro ───────────────────────────────────────────────────────────────
-    {ChartType::InflationExpectations, SurfaceTier::DEMO, "", "", "", "No Databento source — synthetic data", false,
+    {ChartType::InflationExpectations, SurfaceTier::DEMO, "", "", "",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel", "No Databento source — synthetic data"), false,
      false, false, false, false, true, true, true},
     {ChartType::MonetaryPolicyPath, SurfaceTier::COMPUTED, "GLBX.MDP3", "ohlcv-1d", "continuous",
-     "US policy-rate path by contract month implied by CME fed funds (ZQ) and 1M SOFR (SR1) futures - "
-     "US only (no GLBX source for other central banks)",
+     QT_TRANSLATE_NOOP("fincept::surface::SurfaceControlPanel",
+                       "US policy-rate path by contract month implied by CME fed funds (ZQ) and 1M SOFR (SR1) "
+                       "futures - US only (no GLBX source for other central banks)"),
      false, false, false, false, false, true, true, true},
 }};
 

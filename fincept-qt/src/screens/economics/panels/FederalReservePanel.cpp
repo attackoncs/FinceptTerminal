@@ -8,6 +8,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -24,28 +25,42 @@ static constexpr const char* kFederalReserveColor = "#DC2626"; // Fed red
 } // namespace
 
 struct FedSeries {
-    QString label;
+    const char* label;
     QString command;
     QStringList args;
     bool decimal_rates; // the script returns rates as fractions (0.0388) — shown as percent (3.88)
-    QString units;
-    QString frequency;
-    QString source;
+    const char* units;
+    const char* frequency;
+    const char* source;
 };
 
 static const QList<FedSeries> kFedReserveSeries = {
-    {"Effective Federal Funds Rate (EFFR)", "federal_funds_rate", {}, true,
-     "Percent (volume: USD billions)", "Daily", "Federal Reserve Bank of New York"},
-    {"SOFR Overnight Rate", "sofr_rate", {}, true, "Percent (volume: USD billions)", "Daily",
-     "Federal Reserve Bank of New York"},
-    {"Treasury Constant-Maturity Yields", "treasury_rates", {}, true, "Percent", "Daily",
-     "Federal Reserve H.15 Selected Interest Rates"},
-    {"Yield Curve (latest date)", "yield_curve", {}, true, "Percent", "Daily",
-     "Federal Reserve H.15 Selected Interest Rates"},
-    {"Money Stock M1 / M2 (H.6)", "money_measures", {}, false, "Billions of dollars", "Monthly",
-     "Federal Reserve H.6 Money Stock Measures"},
-    {"Fed Balance Sheet: SOMA Holdings", "central_bank_holdings", {}, false, "Billions of dollars", "Weekly",
-     "Federal Reserve Bank of New York — SOMA"},
+    {QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Effective Federal Funds Rate (EFFR)"),
+     "federal_funds_rate", {}, true,
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Percent (volume: USD billions)"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Daily"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Federal Reserve Bank of New York")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "SOFR Overnight Rate"), "sofr_rate", {}, true,
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Percent (volume: USD billions)"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Daily"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Federal Reserve Bank of New York")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Treasury Constant-Maturity Yields"), "treasury_rates",
+     {}, true, QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Percent"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Daily"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Federal Reserve H.15 Selected Interest Rates")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Yield Curve (latest date)"), "yield_curve", {}, true,
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Percent"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Daily"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Federal Reserve H.15 Selected Interest Rates")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Money Stock M1 / M2 (H.6)"), "money_measures", {}, false,
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Billions of dollars"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Monthly"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Federal Reserve H.6 Money Stock Measures")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Fed Balance Sheet: SOMA Holdings"),
+     "central_bank_holdings", {}, false,
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Billions of dollars"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Weekly"),
+     QT_TRANSLATE_NOOP("fincept::screens::FederalReservePanel", "Federal Reserve Bank of New York — SOMA")},
 };
 
 // Fields of the rate payloads that are NOT rates (left as they are).
@@ -71,7 +86,7 @@ void FederalReservePanel::build_controls(QHBoxLayout* thl) {
 
     series_combo_ = new QComboBox;
     for (const auto& s : kFedReserveSeries)
-        series_combo_->addItem(s.label, s.command);
+        series_combo_->addItem(tr(s.label), s.command);
     series_combo_->setMinimumHeight(26);
     series_combo_->setMinimumWidth(240);
 
@@ -83,7 +98,7 @@ void FederalReservePanel::on_fetch() {
     const int idx = series_combo_->currentIndex();
     const auto& series = kFedReserveSeries[idx];
 
-    show_loading(tr("Fetching Federal Reserve: %1…").arg(series.label));
+    show_loading(tr("Fetching Federal Reserve: %1…").arg(tr(series.label)));
     execute_query(kFederalReserveSourceId, kFederalReserveScript, series.command,
                   series.args, "fed_" + series.command);
 }
@@ -138,13 +153,13 @@ void FederalReservePanel::on_result(const QString& request_id, const services::E
     for (const auto& fs : kFedReserveSeries)
         if (request_id == "fed_" + fs.command)
             series = &fs;
-    const QString title = "Federal Reserve: " + (series ? series->label : request_id.mid(4));
+    const QString title = tr("Federal Reserve: %1").arg(series ? tr(series->label) : request_id.mid(4));
 
     SeriesMeta meta;
     if (series) {
-        meta.units = series->units;
-        meta.frequency = series->frequency;
-        meta.source = series->source;
+        meta.units = tr(series->units);
+        meta.frequency = tr(series->frequency);
+        meta.source = tr(series->source);
         if (series->decimal_rates) {
             // NY Fed / H.15 payloads carry rates as decimal fractions: 0.0388 is 3.88 %. Shown raw,
             // the table and the LATEST card read like a 0.04 % funds rate.
@@ -185,6 +200,10 @@ void FederalReservePanel::changeEvent(QEvent* event) {
 void FederalReservePanel::retranslateUi() {
     if (series_lbl_)
         series_lbl_->setText(tr("SERIES"));
+    if (series_combo_) {
+        for (int i = 0; i < kFedReserveSeries.size() && i < series_combo_->count(); ++i)
+            series_combo_->setItemText(i, tr(kFedReserveSeries[i].label));
+    }
     EconPanelBase::retranslateUi();
 }
 

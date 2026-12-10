@@ -647,10 +647,18 @@ void ScreenerScreen::rebuild_tree() {
         for (const auto& v : svc.catalog().value("predefined").toArray()) {
             const QJsonObject p = v.toObject();
             const QString group = p.value("group").toString();
-            if (!groups.contains(group))
-                groups.insert(group, add_group(group.toUpper()));
-            add_item(groups.value(group), p.value("title").toString(), kPredefinedPrefix + p.value("id").toString(),
-                     p.value("description").toString());
+            const QString title = p.value("title").toString();
+            const QString desc = p.value("description").toString();
+            // Catalogue JSON is English; surface via this screen's context.
+            const QString group_tr = tr(group.toUtf8().constData());
+            const QString title_tr = tr(title.toUtf8().constData());
+            const QString desc_tr = desc.isEmpty() ? QString() : tr(desc.toUtf8().constData());
+            if (!groups.contains(group)) {
+                // Keep Latin group headers uppercase when untranslated; CJK as-is.
+                const QString g_label = (group_tr == group) ? group.toUpper() : group_tr;
+                groups.insert(group, add_group(g_label));
+            }
+            add_item(groups.value(group), title_tr, kPredefinedPrefix + p.value("id").toString(), desc_tr);
         }
         QTreeWidgetItem* saved = add_group(tr("SAVED SCREENS"));
         const auto list = svc.saved_screens();
@@ -1500,13 +1508,27 @@ void ScreenerScreen::export_csv() {
     out << "\n";
 
     const auto& extra = model_->extra_columns();
-    QStringList header = {"Symbol",     "Name",           "Exchange",            "Exchange Code", "Currency",
-                          "Price",      "Change",         "Change %",            "Volume",        "Avg Volume 3M",
-                          "Market Cap", "Market Cap Currency", "P/E (TTM)",      "Forward P/E",   "Beta",
-                          "Sector",     "Industry",       "Reporting Currency"};
+    QStringList header = {tr("Symbol"),
+                          tr("Name"),
+                          tr("Exchange"),
+                          tr("Exchange Code"),
+                          tr("Currency"),
+                          tr("Price"),
+                          tr("Change"),
+                          tr("Change %"),
+                          tr("Volume"),
+                          tr("Avg Volume 3M"),
+                          tr("Market Cap"),
+                          tr("Market Cap Currency"),
+                          tr("P/E (TTM)"),
+                          tr("Forward P/E"),
+                          tr("Beta"),
+                          tr("Sector"),
+                          tr("Industry"),
+                          tr("Reporting Currency")};
     for (const auto& c : extra)
         header.append(c.label);
-    header.append(QStringLiteral("Quote Time (UTC)"));
+    header.append(tr("Quote Time (UTC)"));
     QStringList quoted;
     for (const auto& h : std::as_const(header))
         quoted.append(csv_text(h));

@@ -441,7 +441,7 @@ void ChatStartPage::Impl::build() {
     vl->addWidget(eyebrow);
     headline = new QLabel(column);
     headline->setObjectName(QStringLiteral("cspHeadline"));
-    headline->setAccessibleName(QStringLiteral("CHAT MODE"));
+    headline->setAccessibleName(tr("CHAT MODE"));
     vl->addWidget(headline);
     rule = new QFrame(column);
     rule->setObjectName(QStringLiteral("cspRule"));

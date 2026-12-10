@@ -697,7 +697,7 @@ void PropertiesPanel::build_editor(const ReportComponent& c) {
             se->setAcceptRichText(false);
             se->setPlainText(series_text);
             se->setMaximumHeight(110);
-            se->setPlaceholderText(QStringLiteral("Revenue: 10, 12, 15\nMargin %: 21, 22, 24 [right] [line]"));
+            se->setPlaceholderText(tr("Revenue: 10, 12, 15\nMargin %: 21, 22, 24 [right] [line]"));
             editor_layout_->addWidget(se);
             if (!first_editor_)
                 first_editor_ = se;
@@ -1079,7 +1079,7 @@ void PropertiesPanel::build_data_source(const ReportComponent& c) {
             for (const QJsonValue& v : b.params.value(QStringLiteral("items")).toArray())
                 items << v.toString();
             auto* e = new QLineEdit(items.join(QStringLiteral(", ")), editor_widget_);
-            e->setPlaceholderText(QStringLiteral("Total Revenue, Net Income, Diluted EPS"));
+            e->setPlaceholderText(tr("Total Revenue, Net Income, Diluted EPS"));
             editor_layout_->addWidget(e);
             connect(e, &QLineEdit::editingFinished, this, [e, b, emit_binding]() {
                 QStringList list;
@@ -1616,7 +1616,7 @@ void PropertiesPanel::build_chart_options(const ReportComponent& c, bool bound) 
     ev->setAcceptRichText(false);
     ev->setPlainText(lines.join(QLatin1Char('\n')));
     ev->setMaximumHeight(70);
-    ev->setPlaceholderText(QStringLiteral("2026-10-30 | Q3 results"));
+    ev->setPlaceholderText(tr("2026-10-30 | Q3 results"));
     connect(ev, &QTextEdit::textChanged, this, [this, ev]() {
         QJsonArray arr;
         for (const QString& line : ev->toPlainText().split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {

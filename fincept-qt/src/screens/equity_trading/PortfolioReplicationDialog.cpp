@@ -236,7 +236,10 @@ void PortfolioReplicationDialog::populate_accounts() {
     for (const auto& a : AccountManager::instance().list_accounts()) {
         if (!a.is_active)
             continue;
-        const QString label = QStringLiteral("%1  (%2)").arg(a.display_name, a.trading_mode);
+        const QString mode_disp = a.trading_mode == QLatin1String("live")    ? tr("live")
+                                  : a.trading_mode == QLatin1String("paper") ? tr("paper")
+                                                                             : a.trading_mode;
+        const QString label = QStringLiteral("%1  (%2)").arg(a.display_name, mode_disp);
         source_combo_->addItem(label, a.account_id);
         if (a.trading_mode == QStringLiteral("paper") && !a.paper_portfolio_id.isEmpty())
             target_combo_->addItem(a.display_name, a.account_id);
@@ -356,7 +359,7 @@ void PortfolioReplicationDialog::fetch_source(const QString& src_id, quint64 gen
                 positions_err = p.error;
             }
         } else {
-            err = QStringLiteral("Broker unavailable");
+            err = PortfolioReplicationDialog::tr("Broker unavailable");
         }
         auto items = to_source_items(holdings, positions);
         // The dialog can be closed while the (blocking) broker calls run, and
@@ -372,10 +375,10 @@ void PortfolioReplicationDialog::fetch_source(const QString& src_id, quint64 gen
                 if (holdings_failed || positions_failed) {
                     const QString why = (holdings_failed ? holdings_err : positions_err).trimmed();
                     note = (holdings_failed
-                                ? self->tr("The source account's holdings could not be read%1 — the plan below covers "
-                                           "its positions only.")
-                                : self->tr("The source account's positions could not be read%1 — the plan below covers "
-                                           "its holdings only."))
+                                ? PortfolioReplicationDialog::tr("The source account's holdings could not be read%1 — the plan below covers "
+                                                                 "its positions only.")
+                                : PortfolioReplicationDialog::tr("The source account's positions could not be read%1 — the plan below covers "
+                                                                 "its holdings only."))
                                .arg(why.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(why));
                 }
                 self->apply_items(items, err, note);

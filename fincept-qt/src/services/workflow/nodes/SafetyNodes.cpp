@@ -4,6 +4,7 @@
 #include "services/workflow/NodeRegistry.h"
 #include "ui/formatting/NumberFormat.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -43,7 +44,8 @@ std::optional<double> in_limit_currency(double amount, const QString& from, cons
     const auto c = services::FxRateService::instance().convert_for_display(amount, from, limit);
     if (!c.ok()) {
         if (why)
-            *why = QStringLiteral("no %1 to %2 exchange rate is available yet (it is being fetched)").arg(from, limit);
+            *why = QCoreApplication::translate("WorkflowNodes", "no %1 to %2 exchange rate is available yet (it is being fetched)")
+                       .arg(from, limit);
         return std::nullopt;
     }
     return c.amount;
@@ -64,22 +66,28 @@ void register_safety_nodes(NodeRegistry& registry) {
     // Checks position size % and volatility against thresholds.
     registry.register_type({
         .type_id = "safety.risk_check",
-        .display_name = "Risk Check",
-        .category = "Safety",
-        .description = "Validate trade against position size and volatility limits",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Risk Check"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Safety"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Validate trade against position size and volatility limits"),
         .icon_text = "!",
         .accent_color = "#dc2626",
         .version = 2,
-        .inputs = {{"input_0", "Trade In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Trade In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_pass", "Pass", PortDirection::Output, ConnectionType::Main},
-                {"output_fail", "Fail", PortDirection::Output, ConnectionType::Main},
+                {"output_pass", QCoreApplication::translate("WorkflowNodes", "Pass"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_fail", QCoreApplication::translate("WorkflowNodes", "Fail"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"max_position_pct", "Max Position %", "number", 5.0, {}, "Max % of portfolio per position"},
-                {"max_volatility", "Max Volatility", "number", 0.5, {}, "Max annualized volatility (0-1)"},
+                {"max_position_pct", QCoreApplication::translate("WorkflowNodes", "Max Position %"), "number", 5.0, {},
+                 QCoreApplication::translate("WorkflowNodes", "Max % of portfolio per position")},
+                {"max_volatility", QCoreApplication::translate("WorkflowNodes", "Max Volatility"), "number", 0.5, {},
+                 QCoreApplication::translate("WorkflowNodes", "Max annualized volatility (0-1)")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -105,7 +113,7 @@ void register_safety_nodes(NodeRegistry& registry) {
                 // shares = 0% of the portfolio, so the gate passed whatever the order
                 // node downstream was about to send.
                 if (portfolio_value <= 0 || price <= 0 || quantity <= 0) {
-                    failures << QString("Cannot verify position size — missing %1")
+                    failures << QCoreApplication::translate("WorkflowNodes", "Cannot verify position size — missing %1")
                                     .arg(portfolio_value <= 0 ? QStringLiteral("portfolio_value")
                                          : price <= 0         ? QStringLiteral("price")
                                                               : QStringLiteral("quantity"));
@@ -113,14 +121,15 @@ void register_safety_nodes(NodeRegistry& registry) {
                     double position_value = quantity * price;
                     double position_pct = (position_value / portfolio_value) * 100.0;
                     if (position_pct > max_pos_pct)
-                        failures << QString("Position size %1% exceeds max %2%")
+                        failures << QCoreApplication::translate("WorkflowNodes", "Position size %1% exceeds max %2%")
                                         .arg(position_pct, 0, 'f', 2)
                                         .arg(max_pos_pct, 0, 'f', 2);
                 }
 
                 if (volatility > 0 && volatility > max_vol)
-                    failures
-                        << QString("Volatility %1 exceeds max %2").arg(volatility, 0, 'f', 3).arg(max_vol, 0, 'f', 3);
+                    failures << QCoreApplication::translate("WorkflowNodes", "Volatility %1 exceeds max %2")
+                                    .arg(volatility, 0, 'f', 3)
+                                    .arg(max_vol, 0, 'f', 3);
 
                 QJsonObject out = trade;
                 bool passed = failures.isEmpty();
@@ -140,24 +149,30 @@ void register_safety_nodes(NodeRegistry& registry) {
     // Input: { daily_pnl, weekly_pnl } — checks against configured limits.
     registry.register_type({
         .type_id = "safety.loss_limit",
-        .display_name = "Loss Limit",
-        .category = "Safety",
-        .description = "Enforce daily/weekly loss limits",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Loss Limit"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Safety"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Enforce daily/weekly loss limits"),
         .icon_text = "!",
         .accent_color = "#dc2626",
         .version = 2,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_pass", "Under Limit", PortDirection::Output, ConnectionType::Main},
-                {"output_fail", "Over Limit", PortDirection::Output, ConnectionType::Main},
+                {"output_pass", QCoreApplication::translate("WorkflowNodes", "Under Limit"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_fail", QCoreApplication::translate("WorkflowNodes", "Over Limit"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"daily_limit", "Daily Loss Limit", "number", 1000, {}, "Amount in the limits currency"},
-                {"weekly_limit", "Weekly Loss Limit", "number", 5000, {}, "Amount in the limits currency"},
-                {"limits_currency", "Limits Currency", "string", "", {},
-                 "ISO code of the limits (USD, INR, EUR); empty = the currency of the incoming P&L"},
+                {"daily_limit", QCoreApplication::translate("WorkflowNodes", "Daily Loss Limit"), "number", 1000, {},
+                 QCoreApplication::translate("WorkflowNodes", "Amount in the limits currency")},
+                {"weekly_limit", QCoreApplication::translate("WorkflowNodes", "Weekly Loss Limit"), "number", 5000, {},
+                 QCoreApplication::translate("WorkflowNodes", "Amount in the limits currency")},
+                {"limits_currency", QCoreApplication::translate("WorkflowNodes", "Limits Currency"), "string", "", {},
+                 QCoreApplication::translate(
+                     "WorkflowNodes", "ISO code of the limits (USD, INR, EUR); empty = the currency of the incoming P&L")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -179,18 +194,19 @@ void register_safety_nodes(NodeRegistry& registry) {
                 // Fail closed: with neither P&L figure in the payload the old gate compared
                 // 0 against the limits and always passed.
                 if (!snd::has_number(obj, "daily_pnl") && !snd::has_number(obj, "weekly_pnl"))
-                    failures << QStringLiteral("Cannot verify loss limits — upstream data has no daily_pnl or "
-                                               "weekly_pnl");
+                    failures << QCoreApplication::translate(
+                        "WorkflowNodes", "Cannot verify loss limits — upstream data has no daily_pnl or weekly_pnl");
                 QString why;
                 const auto daily = snd::in_limit_currency(daily_pnl, data_ccy, limit_ccy, &why);
                 const auto weekly = snd::in_limit_currency(weekly_pnl, data_ccy, limit_ccy, &why);
                 if (!daily || !weekly)
-                    failures << QString("Cannot verify loss limits in %1 — %2").arg(limit_ccy, why);
+                    failures << QCoreApplication::translate("WorkflowNodes", "Cannot verify loss limits in %1 — %2")
+                                    .arg(limit_ccy, why);
                 if (daily && -*daily > daily_limit)
-                    failures << QString("Daily loss %1 exceeds limit %2")
+                    failures << QCoreApplication::translate("WorkflowNodes", "Daily loss %1 exceeds limit %2")
                                     .arg(snd::money_text(-*daily, unit), snd::money_text(daily_limit, unit));
                 if (weekly && -*weekly > weekly_limit)
-                    failures << QString("Weekly loss %1 exceeds limit %2")
+                    failures << QCoreApplication::translate("WorkflowNodes", "Weekly loss %1 exceeds limit %2")
                                     .arg(snd::money_text(-*weekly, unit), snd::money_text(weekly_limit, unit));
 
                 bool passed = failures.isEmpty();
@@ -210,24 +226,30 @@ void register_safety_nodes(NodeRegistry& registry) {
     // Input: { quantity, price }
     registry.register_type({
         .type_id = "safety.position_size_limit",
-        .display_name = "Position Size Limit",
-        .category = "Safety",
-        .description = "Enforce maximum position sizing",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Position Size Limit"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Safety"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Enforce maximum position sizing"),
         .icon_text = "!",
         .accent_color = "#dc2626",
         .version = 2,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_pass", "Pass", PortDirection::Output, ConnectionType::Main},
-                {"output_fail", "Fail", PortDirection::Output, ConnectionType::Main},
+                {"output_pass", QCoreApplication::translate("WorkflowNodes", "Pass"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_fail", QCoreApplication::translate("WorkflowNodes", "Fail"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"max_shares", "Max Shares", "number", 1000, {}, ""},
-                {"max_value", "Max Value", "number", 50000, {}, "Amount in the limits currency"},
-                {"limits_currency", "Limits Currency", "string", "", {},
-                 "ISO code of Max Value (USD, INR, EUR); empty = the currency the price is quoted in"},
+                {"max_shares", QCoreApplication::translate("WorkflowNodes", "Max Shares"), "number", 1000, {}, ""},
+                {"max_value", QCoreApplication::translate("WorkflowNodes", "Max Value"), "number", 50000, {},
+                 QCoreApplication::translate("WorkflowNodes", "Amount in the limits currency")},
+                {"limits_currency", QCoreApplication::translate("WorkflowNodes", "Limits Currency"), "string", "", {},
+                 QCoreApplication::translate(
+                     "WorkflowNodes",
+                     "ISO code of Max Value (USD, INR, EUR); empty = the currency the price is quoted in")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -247,15 +269,19 @@ void register_safety_nodes(NodeRegistry& registry) {
 
                 QStringList failures;
                 if (quantity <= 0)
-                    failures << QStringLiteral("Cannot verify position size — upstream data has no quantity");
+                    failures << QCoreApplication::translate("WorkflowNodes",
+                                                            "Cannot verify position size — upstream data has no quantity");
                 if (quantity > max_shares)
-                    failures << QString("Quantity %1 exceeds max %2").arg(quantity).arg(max_shares);
+                    failures << QCoreApplication::translate("WorkflowNodes", "Quantity %1 exceeds max %2")
+                                    .arg(quantity)
+                                    .arg(max_shares);
                 if (price > 0) {
                     QString why;
                     if (const auto v = snd::in_limit_currency(trade_val, data_ccy, limit_ccy, &why); !v)
-                        failures << QString("Cannot verify the max value in %1 — %2").arg(limit_ccy, why);
+                        failures << QCoreApplication::translate("WorkflowNodes", "Cannot verify the max value in %1 — %2")
+                                        .arg(limit_ccy, why);
                     else if (*v > max_value)
-                        failures << QString("Trade value %1 exceeds max %2")
+                        failures << QCoreApplication::translate("WorkflowNodes", "Trade value %1 exceeds max %2")
                                         .arg(snd::money_text(*v, unit), snd::money_text(max_value, unit));
                 }
 
@@ -276,22 +302,29 @@ void register_safety_nodes(NodeRegistry& registry) {
     // Uses QDateTime in UTC to check exchange trading hours.
     registry.register_type({
         .type_id = "safety.trading_hours",
-        .display_name = "Trading Hours Check",
-        .category = "Safety",
-        .description = "Validate trade is within regular exchange hours (local time, DST-aware; holidays not checked)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Trading Hours Check"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Safety"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes",
+            "Validate trade is within regular exchange hours (local time, DST-aware; holidays not checked)"),
         .icon_text = "!",
         .accent_color = "#dc2626",
         .version = 2,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_open", "Market Open", PortDirection::Output, ConnectionType::Main},
-                {"output_closed", "Market Closed", PortDirection::Output, ConnectionType::Main},
+                {"output_open", QCoreApplication::translate("WorkflowNodes", "Market Open"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_closed", QCoreApplication::translate("WorkflowNodes", "Market Closed"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"exchange", "Exchange", "select", "NYSE", {"NYSE", "NASDAQ", "LSE", "TSE", "NSE", "BSE"}, ""},
-                {"allow_premarket", "Allow Pre-Market", "boolean", false, {}, ""},
+                {"exchange", QCoreApplication::translate("WorkflowNodes", "Exchange"), "select", "NYSE",
+                 {"NYSE", "NASDAQ", "LSE", "TSE", "NSE", "BSE"}, ""},
+                {"allow_premarket", QCoreApplication::translate("WorkflowNodes", "Allow Pre-Market"), "boolean", false,
+                 {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -342,7 +375,8 @@ void register_safety_nodes(NodeRegistry& registry) {
                                                      : "closed";
                 obj["holidays_checked"] = false; // exchange holidays are not known to this gate
                 if (!tz.isValid())
-                    obj["error"] = QStringLiteral("Time zone %1 unavailable — treated as closed")
+                    obj["error"] = QCoreApplication::translate("WorkflowNodes",
+                                                               "Time zone %1 unavailable — treated as closed")
                                        .arg(QString::fromLatin1(ses.tz));
                 obj["market_open"] = is_open;
                 obj["exchange"] = exchange;
@@ -356,23 +390,27 @@ void register_safety_nodes(NodeRegistry& registry) {
     // Input: { peak_value, current_value } or { drawdown_pct }
     registry.register_type({
         .type_id = "safety.max_drawdown_check",
-        .display_name = "Max Drawdown Check",
-        .category = "Safety",
-        .description = "Halt trading if drawdown exceeds threshold",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Max Drawdown Check"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Safety"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Halt trading if drawdown exceeds threshold"),
         .icon_text = "!",
         .accent_color = "#dc2626",
         .version = 2,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_pass", "Under Limit", PortDirection::Output, ConnectionType::Main},
-                {"output_fail", "Exceeded", PortDirection::Output, ConnectionType::Main},
+                {"output_pass", QCoreApplication::translate("WorkflowNodes", "Under Limit"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_fail", QCoreApplication::translate("WorkflowNodes", "Exceeded"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
                 // The gate checks the drawdown figure it is handed; a "Window" select was
                 // offered here but never read, so it was removed.
-                {"max_drawdown_pct", "Max Drawdown %", "number", 10.0, {}, ""},
+                {"max_drawdown_pct", QCoreApplication::translate("WorkflowNodes", "Max Drawdown %"), "number", 10.0,
+                 {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -395,7 +433,8 @@ void register_safety_nodes(NodeRegistry& registry) {
                 // Unknown drawdown used to count as 0% and pass.
                 bool passed = known && drawdown_pct <= max_dd;
                 if (!known)
-                    obj["drawdown_failure"] = "Cannot verify drawdown — need drawdown_pct or peak_value + current_value";
+                    obj["drawdown_failure"] = QCoreApplication::translate(
+                        "WorkflowNodes", "Cannot verify drawdown — need drawdown_pct or peak_value + current_value");
                 obj["drawdown_pct"] = drawdown_pct;
                 obj["max_drawdown_pct"] = max_dd;
                 obj["drawdown_check_passed"] = passed;
@@ -408,22 +447,27 @@ void register_safety_nodes(NodeRegistry& registry) {
     // Input: { correlation } — checks against threshold.
     registry.register_type({
         .type_id = "safety.correlation_check",
-        .display_name = "Correlation Check",
-        .category = "Safety",
-        .description = "Block trade if too correlated with existing positions",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Correlation Check"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Safety"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Block trade if too correlated with existing positions"),
         .icon_text = "!",
         .accent_color = "#dc2626",
         .version = 2,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_pass", "Low Correlation", PortDirection::Output, ConnectionType::Main},
-                {"output_fail", "High Correlation", PortDirection::Output, ConnectionType::Main},
+                {"output_pass", QCoreApplication::translate("WorkflowNodes", "Low Correlation"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_fail", QCoreApplication::translate("WorkflowNodes", "High Correlation"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
                 // Checks the correlation it is handed (no "Lookback Days": it was never read).
-                {"max_correlation", "Max Correlation", "number", 0.8, {}, "0-1 threshold"},
+                {"max_correlation", QCoreApplication::translate("WorkflowNodes", "Max Correlation"), "number", 0.8, {},
+                 QCoreApplication::translate("WorkflowNodes", "0-1 threshold")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -437,7 +481,8 @@ void register_safety_nodes(NodeRegistry& registry) {
 
                 bool passed = known && corr <= max_corr; // missing correlation used to pass as 0
                 if (!known)
-                    obj["correlation_failure"] = "Cannot verify correlation — upstream data has no correlation";
+                    obj["correlation_failure"] = QCoreApplication::translate(
+                        "WorkflowNodes", "Cannot verify correlation — upstream data has no correlation");
                 obj["correlation_check_passed"] = passed;
                 obj["correlation_abs"] = corr;
                 obj["_branch"] = passed ? "true" : "false";
@@ -449,23 +494,29 @@ void register_safety_nodes(NodeRegistry& registry) {
     // Input: { annualized_vol } or { vix }
     registry.register_type({
         .type_id = "safety.volatility_filter",
-        .display_name = "Volatility Filter",
-        .category = "Safety",
-        .description = "Skip trade if volatility is too high",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Volatility Filter"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Safety"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Skip trade if volatility is too high"),
         .icon_text = "!",
         .accent_color = "#dc2626",
         .version = 2,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_pass", "Normal Vol", PortDirection::Output, ConnectionType::Main},
-                {"output_fail", "High Vol", PortDirection::Output, ConnectionType::Main},
+                {"output_pass", QCoreApplication::translate("WorkflowNodes", "Normal Vol"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_fail", QCoreApplication::translate("WorkflowNodes", "High Vol"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"max_annualized_vol", "Max Ann. Vol %", "number", 50.0, {}, ""},
-                {"method", "Method", "select", "realized", {"realized", "implied", "vix_level"}, ""},
-                {"vix_threshold", "VIX Threshold", "number", 30.0, {}, "For VIX method"},
+                {"max_annualized_vol", QCoreApplication::translate("WorkflowNodes", "Max Ann. Vol %"), "number", 50.0,
+                 {}, ""},
+                {"method", QCoreApplication::translate("WorkflowNodes", "Method"), "select", "realized",
+                 {"realized", "implied", "vix_level"}, ""},
+                {"vix_threshold", QCoreApplication::translate("WorkflowNodes", "VIX Threshold"), "number", 30.0, {},
+                 QCoreApplication::translate("WorkflowNodes", "For VIX method")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -485,21 +536,26 @@ void register_safety_nodes(NodeRegistry& registry) {
                     double vix = obj.value("vix").toDouble(0);
                     if (!safety_nodes_detail::has_number(obj, "vix")) {
                         exceeded = true;
-                        reason = QStringLiteral("Cannot verify volatility — upstream data has no vix");
+                        reason = QCoreApplication::translate("WorkflowNodes",
+                                                             "Cannot verify volatility — upstream data has no vix");
                     } else {
                         exceeded = vix > vix_threshold;
-                        reason = QString("VIX %1 vs threshold %2").arg(vix).arg(vix_threshold);
+                        reason = QCoreApplication::translate("WorkflowNodes", "VIX %1 vs threshold %2")
+                                     .arg(vix)
+                                     .arg(vix_threshold);
                     }
                 } else {
                     // realized or implied: expect annualized_vol as 0-100 percentage
                     double vol_pct = obj.value("annualized_vol").toDouble(0);
                     if (!safety_nodes_detail::has_number(obj, "annualized_vol")) {
                         exceeded = true;
-                        reason = QStringLiteral("Cannot verify volatility — upstream data has no annualized_vol");
+                        reason = QCoreApplication::translate(
+                            "WorkflowNodes", "Cannot verify volatility — upstream data has no annualized_vol");
                     } else {
                         exceeded = vol_pct > max_vol;
-                        reason =
-                            QString("Ann. vol %1% vs max %2%").arg(vol_pct, 0, 'f', 1).arg(max_vol, 0, 'f', 1);
+                        reason = QCoreApplication::translate("WorkflowNodes", "Ann. vol %1% vs max %2%")
+                                     .arg(vol_pct, 0, 'f', 1)
+                                     .arg(max_vol, 0, 'f', 1);
                     }
                 }
 

@@ -188,7 +188,7 @@ void MAModulePanel::build_ui() {
     header_bar_->setMinimumHeight(36);
     auto* hhl = new QHBoxLayout(header_bar_);
     hhl->setContentsMargins(16, 0, 16, 0);
-    header_title_ = new QLabel(module_.label.toUpper(), header_bar_);
+    header_title_ = new QLabel(ma_tr(module_.label).toUpper(), header_bar_);
     hhl->addWidget(header_title_);
 
     auto* div = new QWidget(header_bar_);
@@ -196,7 +196,7 @@ void MAModulePanel::build_ui() {
     div->setObjectName("maPanelDivider");
     hhl->addWidget(div);
 
-    header_category_ = new QLabel(module_.category.toUpper(), header_bar_);
+    header_category_ = new QLabel(ma_tr(module_.category).toUpper(), header_bar_);
     hhl->addWidget(header_category_);
     hhl->addStretch();
 
@@ -1131,7 +1131,11 @@ void MAModulePanel::changeEvent(QEvent* event) {
 }
 
 void MAModulePanel::retranslateUi() {
-    // Header label/category come from module_ (data) — not translated here.
+    if (header_title_)
+        header_title_->setText(ma_tr(module_.label).toUpper());
+    if (header_category_)
+        header_category_->setText(ma_tr(module_.category).toUpper());
+
     // Re-apply sub-tab labels from their recorded source strings.
     if (sub_tabs_) {
         for (const auto& pair : sub_tab_sources_) {

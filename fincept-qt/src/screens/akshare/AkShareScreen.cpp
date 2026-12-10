@@ -304,8 +304,14 @@ void AkShareScreen::retranslateUi() {
         period_label_->setText(tr("PERIOD"));
     if (param_symbol_)
         param_symbol_->setPlaceholderText(tr("e.g. 000001"));
+    if (param_start_)
+        param_start_->setPlaceholderText(tr("YYYY-MM-DD"));
+    if (param_end_)
+        param_end_->setPlaceholderText(tr("YYYY-MM-DD"));
     if (param_period_) {
-        param_period_->setItemText(0, tr("Default"));
+        const QStringList labels = {tr("Default"), tr("daily"), tr("weekly"), tr("monthly")};
+        for (int i = 0; i < param_period_->count() && i < labels.size(); ++i)
+            param_period_->setItemText(i, labels[i]);
         param_period_->setToolTip(tr("Bar size for endpoints that take a daily / weekly / monthly period"));
     }
     if (exec_btn_)
@@ -547,14 +553,14 @@ QWidget* AkShareScreen::create_params_panel() {
     start_label_->setObjectName("akParamLabel");
     param_start_ = new QLineEdit;
     param_start_->setObjectName("akParamInput");
-    param_start_->setPlaceholderText("YYYY-MM-DD");
+    param_start_->setPlaceholderText(tr("YYYY-MM-DD"));
 
     // End date
     end_label_ = new QLabel(tr("END"));
     end_label_->setObjectName("akParamLabel");
     param_end_ = new QLineEdit;
     param_end_->setObjectName("akParamInput");
-    param_end_->setPlaceholderText("YYYY-MM-DD");
+    param_end_->setPlaceholderText(tr("YYYY-MM-DD"));
 
     // Period
     period_label_ = new QLabel(tr("PERIOD"));
@@ -563,9 +569,9 @@ QWidget* AkShareScreen::create_params_panel() {
     // Item data is the value sent as period=<value>; the first entry sends nothing (endpoint default).
     // The scripts apply it only to endpoints whose `period` is a daily/weekly/monthly bar size.
     param_period_->addItem(tr("Default"), QString());
-    param_period_->addItem(QStringLiteral("daily"), QStringLiteral("daily"));
-    param_period_->addItem(QStringLiteral("weekly"), QStringLiteral("weekly"));
-    param_period_->addItem(QStringLiteral("monthly"), QStringLiteral("monthly"));
+    param_period_->addItem(tr("daily"), QStringLiteral("daily"));
+    param_period_->addItem(tr("weekly"), QStringLiteral("weekly"));
+    param_period_->addItem(tr("monthly"), QStringLiteral("monthly"));
     param_period_->setToolTip(tr("Bar size for endpoints that take a daily / weekly / monthly period"));
 
     // Execute button

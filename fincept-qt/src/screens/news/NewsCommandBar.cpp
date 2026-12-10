@@ -258,12 +258,20 @@ void NewsCommandBar::retranslateUi() {
     }
     if (more_btn_)
         more_btn_->setToolTip(tr("All news controls"));
-    if (lang_filter_combo_)
+    if (lang_filter_combo_) {
         lang_filter_combo_->setToolTip(tr("Article language (detected from the text)"));
+        if (lang_filter_combo_->count() > 0 && lang_filter_combo_->itemData(0).toString() == QLatin1String("ALL"))
+            lang_filter_combo_->setItemText(0, tr("ALL"));
+    }
     if (region_combo_) {
         region_combo_->setToolTip(tr("Region of the source"));
         for (int i = 0; i < region_combo_->count(); ++i)
             region_combo_->setItemText(i, ncb_region_label(region_combo_->itemData(i).toString()));
+    }
+    if (variant_combo_) {
+        const QStringList labels = {tr("FULL"), tr("FINANCE"), tr("CRYPTO"), tr("MACRO")};
+        for (int i = 0; i < variant_combo_->count() && i < labels.size(); ++i)
+            variant_combo_->setItemText(i, labels[i]);
     }
     if (my_combo_) {
         my_combo_->setToolTip(tr("Only news about your holdings and / or watchlists"));
@@ -520,9 +528,13 @@ void NewsCommandBar::build_command_row(QVBoxLayout* root) {
 
     variant_combo_ = new QComboBox(right);
     variant_combo_->setObjectName("newsCommandBarCombo");
-    variant_combo_->addItems({"FULL", "FINANCE", "CRYPTO", "MACRO"});
+    variant_combo_->addItem(tr("FULL"), QStringLiteral("FULL"));
+    variant_combo_->addItem(tr("FINANCE"), QStringLiteral("FINANCE"));
+    variant_combo_->addItem(tr("CRYPTO"), QStringLiteral("CRYPTO"));
+    variant_combo_->addItem(tr("MACRO"), QStringLiteral("MACRO"));
     rl->addWidget(variant_combo_);
-    connect(variant_combo_, &QComboBox::currentTextChanged, this, &NewsCommandBar::variant_changed);
+    connect(variant_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this](int idx) { emit variant_changed(variant_combo_->itemData(idx).toString()); });
 
     charts_btn_ = make_pill(tr("CHARTS"), "CHARTS", rl);
     charts_btn_->setCheckable(true);
@@ -685,7 +697,7 @@ void NewsCommandBar::show_overflow_menu() {
         set_active_region(v);
         emit region_filter_changed(v);
     });
-    add_choice_menu(tr("Coverage"), combo_items(variant_combo_), variant_combo_->currentText(),
+    add_choice_menu(tr("Coverage"), combo_items(variant_combo_), combo_value(variant_combo_),
                     [this](const QString& v) {
                         set_active_variant(v);
                         emit variant_changed(v);
@@ -894,7 +906,7 @@ void NewsCommandBar::set_active_time_range(const QString& range) {
 void NewsCommandBar::set_active_variant(const QString& variant) {
     if (!variant_combo_)
         return;
-    const int idx = variant_combo_->findText(variant);
+    const int idx = variant_combo_->findData(variant);
     if (idx < 0)
         return;
     QSignalBlocker block(variant_combo_);

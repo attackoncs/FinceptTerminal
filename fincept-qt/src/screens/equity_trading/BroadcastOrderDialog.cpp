@@ -259,7 +259,7 @@ void BroadcastOrderDialog::on_place_order() {
                 // Semi-Auto accounts' queued orders visible in the final status line.
                 if (queued > 0)
                     self->status_label_->setText(
-                        self->status_label_->text() + self->tr("  ·  %1 queued for approval").arg(queued));
+                        self->status_label_->text() + BroadcastOrderDialog::tr("  ·  %1 queued for approval").arg(queued));
                 emit self->broadcast_completed(results);
             },
             Qt::QueuedConnection);
@@ -285,7 +285,7 @@ void BroadcastOrderDialog::show_results(const QVector<UnifiedTrading::BroadcastR
         if (r.response.success) {
             text = QString("%1 %2 %3: %4")
                        .arg(QString::fromUtf8("\xe2\x9c\x93"), r.display_name, mode_str, // checkmark
-                            r.response.order_id.isEmpty() ? r.response.message : "Order #" + r.response.order_id);
+                            r.response.order_id.isEmpty() ? r.response.message : tr("Order #%1").arg(r.response.order_id));
             obj_name = "resultOk";
             ++success_count;
         } else {

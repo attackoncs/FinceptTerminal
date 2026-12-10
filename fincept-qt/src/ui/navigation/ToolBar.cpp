@@ -52,6 +52,22 @@ static QString popup_ss() {
         .arg(colors::TEXT_TERTIARY());
 }
 
+static QString navigate_popup_ss() {
+    return QString("QMenu{background:%1;color:%2;border:1px solid %3;padding:2px 0;}"
+                   "QMenu::item{padding:3px 20px 3px 10px;}"
+                   "QMenu::item:selected{background:%4;}"
+                   "QMenu::item:disabled{color:%5;font-weight:700;padding:6px 10px 2px 10px;}"
+                   "QMenu::separator{background:%3;height:1px;margin:2px 6px;}"
+                   "QMenu::scroller{background:%1;height:14px;}"
+                   "QMenu::scroller:hover{background:%4;}")
+        .arg(colors::BG_SURFACE())
+        .arg(colors::TEXT_PRIMARY())
+        .arg(colors::BORDER_MED())
+        .arg(colors::BG_RAISED())
+        .arg(colors::AMBER());
+}
+
+
 ToolBar::ToolBar(QWidget* parent) : QWidget(parent) {
     // Heights / widths here are for the default font size; they grow with the
     // user's font (metrics::follow_*, and refresh_theme() for the max widths).
@@ -712,13 +728,22 @@ void ToolBar::refresh_user_display() {
     apply_responsive_layout(width()); // the texts' widths changed
 }
 
+void ToolBar::add_nav_action(QMenu* menu, const QString& label, const QString& screen_id) {
+    menu->addAction(literal_ampersands(label), this, [this, screen_id]() { emit navigate_to(screen_id); });
+}
+
+void ToolBar::add_act_action(QMenu* menu, const QString& label, const QString& action, const char* agent_risk) {
+    QAction* act = menu->addAction(literal_ampersands(label), this, [this, action]() { emit action_triggered(action); });
+    if (agent_risk && act)
+        act->setProperty("fincept_agent_risk", QLatin1String(agent_risk));
+}
+
 QMenu* ToolBar::build_file_menu() {
     auto* m = new QMenu(tr("File"), this);
     m->setStyleSheet(popup_ss());
-    m->addAction(tr("New Window"), this, [this]() { emit action_triggered("new_window"); });
+    add_act_action(m, tr("New Window"), QStringLiteral("new_window"));
 
-    // Rebuilt on popup so plug/unplug is reflected. Emits "move_to_monitor:<name>" — names are stable, indices aren't.
-    auto* monitors = m->addMenu(tr("Move to Monitor"));
+    auto* monitors = m->addMenu(literal_ampersands(tr("Move to Monitor")));
     monitors->setStyleSheet(popup_ss());
     connect(monitors, &QMenu::aboutToShow, this, [this, monitors]() {
         monitors->clear();
@@ -730,211 +755,190 @@ QMenu* ToolBar::build_file_menu() {
         }
         int idx = 1;
         for (QScreen* s : screens) {
+            // QScreen::name() is often an OS id (XWAYLAND0) — not user-facing.
+            // Prefer manufacturer/model; otherwise a localised "Monitor N".
             const QString name = s->name();
             const QSize size = s->size();
-            // Resolution format (W×H) is locale-neutral.
-            const QString label = QString("%1. %2  (%3×%4)").arg(idx++).arg(name).arg(size.width()).arg(size.height());
-            monitors->addAction(label, this,
-                                [this, name]() { emit action_triggered(QString("move_to_monitor:%1").arg(name)); });
+            QString display = (s->manufacturer() + QLatin1Char(' ') + s->model()).trimmed();
+            if (display.isEmpty())
+                display = tr("Monitor %1").arg(idx);
+            const QString mon_label =
+                tr("%1. %2 (%3×%4)").arg(idx++).arg(display).arg(size.width()).arg(size.height());
+            monitors->addAction(mon_label, this, [this, name]() {
+                emit action_triggered(QString("move_to_monitor:%1").arg(name));
+            });
         }
     });
 
-    m->addAction(tr("Close Window"), this, [this]() { emit action_triggered("close_window"); });
-    m->addAction(tr("Close All Windows"), this, [this]() { emit action_triggered("close_all_windows"); });
-
+    add_act_action(m, tr("Close Window"), QStringLiteral("close_window"));
+    add_act_action(m, tr("Close All Windows"), QStringLiteral("close_all_windows"));
     m->addSeparator();
-    m->addAction(tr("New Layout"), this, [this]() { emit action_triggered("layout_new"); });
-    m->addAction(tr("Open Layout…"), this, [this]() { emit action_triggered("layout_open"); });
-    m->addAction(tr("Save Layout"), this, [this]() { emit action_triggered("layout_save"); });
-    m->addAction(tr("Save Layout As…"), this, [this]() { emit action_triggered("layout_save_as"); });
+    add_act_action(m, tr("New Layout"), QStringLiteral("layout_new"));
+    add_act_action(m, tr("Open Layout…"), QStringLiteral("layout_open"));
+    add_act_action(m, tr("Save Layout"), QStringLiteral("layout_save"));
+    add_act_action(m, tr("Save Layout As…"), QStringLiteral("layout_save_as"));
     m->addSeparator();
-    m->addAction(tr("Import Layout"), this, [this]() { emit action_triggered("import_data"); });
-    m->addAction(tr("Export Layout"), this, [this]() { emit action_triggered("export_data"); });
+    add_act_action(m, tr("Import Layout"), QStringLiteral("import_data"));
+    add_act_action(m, tr("Export Layout"), QStringLiteral("export_data"));
     m->addSeparator();
-    m->addAction(tr("File Manager"), this, [this]() { emit navigate_to("file_manager"); });
+    add_nav_action(m, tr("File Manager"), QStringLiteral("file_manager"));
     m->addSeparator();
-    // Refreshes the focused panel (same as View ▸ Refresh Screen) — it was labelled "Refresh All".
-    m->addAction(tr("Refresh Panel"), this, [this]() { emit action_triggered("refresh"); });
+    add_act_action(m, tr("Refresh Panel"), QStringLiteral("refresh"));
     return m;
 }
 
 QMenu* ToolBar::build_navigate_menu() {
+    const QString sheet = navigate_popup_ss();
     auto* m = new QMenu(tr("Navigate"), this);
-    m->setStyleSheet(QString("QMenu{background:%1;color:%2;border:1px solid %3;padding:2px 0;}"
-                             "QMenu::item{padding:3px 20px 3px 10px;}"
-                             "QMenu::item:selected{background:%4;}"
-                             "QMenu::item:disabled{color:%5;font-weight:700;padding:6px 10px 2px 10px;}"
-                             "QMenu::separator{background:%3;height:1px;margin:2px 6px;}"
-                             "QMenu::scroller{background:%1;height:14px;}"
-                             "QMenu::scroller:hover{background:%4;}")
-                         .arg(colors::BG_SURFACE())
-                         .arg(colors::TEXT_PRIMARY())
-                         .arg(colors::BORDER_MED())
-                         .arg(colors::BG_RAISED())
-                         .arg(colors::AMBER()));
+    m->setStyleSheet(sheet);
 
-    auto add_sub = [&](const QString& title) -> QMenu* {
-        // Menus read '&' as a mnemonic ("Markets & Data" showed as "Markets _Data").
-        auto* sub = m->addMenu(literal_ampersands(title));
-        sub->setStyleSheet(m->styleSheet());
-        return sub;
-    };
+    auto* markets = m->addMenu(literal_ampersands(tr("Markets & Data")));
+    markets->setStyleSheet(sheet);
+    add_nav_action(markets, tr("Economics"), QStringLiteral("economics"));
+    add_nav_action(markets, tr("GOVT Data"), QStringLiteral("gov_data"));
+    add_nav_action(markets, tr("DBnomics"), QStringLiteral("dbnomics"));
+    add_nav_action(markets, tr("AKShare Data"), QStringLiteral("akshare"));
+    add_nav_action(markets, tr("Asia Markets"), QStringLiteral("asia_markets"));
+    add_nav_action(markets, tr("Relationship Map"), QStringLiteral("relationship_map"));
 
-    auto nav = [this](QMenu* menu, const QString& label, const QString& id) {
-        menu->addAction(literal_ampersands(label), this, [this, id]() { emit navigate_to(id); });
-    };
+    auto* trading = m->addMenu(literal_ampersands(tr("Trading & Portfolio")));
+    trading->setStyleSheet(sheet);
+    add_nav_action(trading, tr("Equity Trading"), QStringLiteral("equity_trading"));
+    add_nav_action(trading, tr("Alpha Arena"), QStringLiteral("alpha_arena"));
+    add_nav_action(trading, tr("Prediction Markets"), QStringLiteral("polymarket"));
+    add_nav_action(trading, tr("Derivatives"), QStringLiteral("derivatives"));
+    add_nav_action(trading, tr("F&&O"), QStringLiteral("fno"));
+    add_nav_action(trading, tr("Watchlist"), QStringLiteral("watchlist"));
 
-    auto* mkt = add_sub(tr("Markets & Data"));
-    nav(mkt, tr("Economics"), "economics");
-    nav(mkt, tr("GOVT Data"), "gov_data");
-    nav(mkt, tr("DBnomics"), "dbnomics");
-    nav(mkt, tr("AKShare Data"), "akshare");
-    nav(mkt, tr("Asia Markets"), "asia_markets");
-    nav(mkt, tr("Relationship Map"), "relationship_map");
+    auto* crypto = m->addMenu(literal_ampersands(tr("Crypto")));
+    crypto->setStyleSheet(sheet);
+    add_nav_action(crypto, tr("Crypto Center"), QStringLiteral("crypto_center"));
 
-    auto* trd = add_sub(tr("Trading & Portfolio"));
-    nav(trd, tr("Equity Trading"), "equity_trading");
-    nav(trd, tr("Alpha Arena"), "alpha_arena");
-    nav(trd, tr("Prediction Markets"), "polymarket");
-    nav(trd, tr("Derivatives"), "derivatives");
-    nav(trd, tr("F&&O"), "fno");
-    nav(trd, tr("Watchlist"), "watchlist");
+    auto* research = m->addMenu(literal_ampersands(tr("Research & Intelligence")));
+    research->setStyleSheet(sheet);
+    add_nav_action(research, tr("Equity Research"), QStringLiteral("equity_research"));
+    add_nav_action(research, tr("Screener"), QStringLiteral("screener"));
+    add_nav_action(research, tr("Calendars"), QStringLiteral("calendars"));
+    add_nav_action(research, tr("M&A Analytics"), QStringLiteral("ma_analytics"));
+    add_nav_action(research, tr("Alt. Investments"), QStringLiteral("alt_investments"));
+    add_nav_action(research, tr("Geopolitics"), QStringLiteral("geopolitics"));
+    add_nav_action(research, tr("Maritime"), QStringLiteral("maritime"));
+    add_nav_action(research, tr("Surface Analytics"), QStringLiteral("surface_analytics"));
 
-    auto* crypto = add_sub(tr("Crypto"));
-    nav(crypto, tr("Crypto Center"), "crypto_center");
-
-    auto* res = add_sub(tr("Research & Intelligence"));
-    nav(res, tr("Equity Research"), "equity_research");
-    nav(res, tr("Screener"), "screener"); // registered, but was in no browse surface
-    nav(res, tr("Calendars"), "calendars");
-    nav(res, tr("M&A Analytics"), "ma_analytics");
-    nav(res, tr("Alt. Investments"), "alt_investments");
-    nav(res, tr("Geopolitics"), "geopolitics");
-    nav(res, tr("Maritime"), "maritime");
-    nav(res, tr("Surface Analytics"), "surface_analytics");
-
-    auto* tools = add_sub(tr("Tools"));
-    nav(tools, tr("Agent Config"), "agent_config"); // includes the former Agent Workbench (runs)
-    nav(tools, tr("MCP Servers"), "mcp_servers");
-    nav(tools, tr("Data Mapping"), "data_mapping");
-    nav(tools, tr("Data Sources"), "data_sources");
-    nav(tools, tr("Report Builder"), "report_builder");
-    nav(tools, tr("Excel"), "excel");
-    nav(tools, tr("Trade Viz"), "trade_viz");
-    nav(tools, tr("File Manager"), "file_manager");
-    nav(tools, tr("Notes"), "notes");
+    auto* tools = m->addMenu(literal_ampersands(tr("Tools")));
+    tools->setStyleSheet(sheet);
+    add_nav_action(tools, tr("Agent Config"), QStringLiteral("agent_config"));
+    add_nav_action(tools, tr("MCP Servers"), QStringLiteral("mcp_servers"));
+    add_nav_action(tools, tr("Data Mapping"), QStringLiteral("data_mapping"));
+    add_nav_action(tools, tr("Data Sources"), QStringLiteral("data_sources"));
+    add_nav_action(tools, tr("Report Builder"), QStringLiteral("report_builder"));
+    add_nav_action(tools, tr("Excel"), QStringLiteral("excel"));
+    add_nav_action(tools, tr("Trade Viz"), QStringLiteral("trade_viz"));
+    add_nav_action(tools, tr("File Manager"), QStringLiteral("file_manager"));
+    add_nav_action(tools, tr("Notes"), QStringLiteral("notes"));
 
     m->addSeparator();
-
-    nav(m, tr("Docs"), "docs");
-    nav(m, tr("Support"), "support");
-    nav(m, tr("About"), "about");
-
+    add_nav_action(m, tr("Docs"), QStringLiteral("docs"));
+    add_nav_action(m, tr("Support"), QStringLiteral("support"));
+    add_nav_action(m, tr("About"), QStringLiteral("about"));
     return m;
 }
 
 QMenu* ToolBar::build_view_menu() {
     auto* m = new QMenu(tr("View"), this);
     m->setStyleSheet(popup_ss());
-    m->addAction(tr("Search…\tCtrl+K"), this, [this]() {
+
+    m->addAction(literal_ampersands(tr("Search…\tCtrl+K")), this, [this]() {
         if (command_bar_)
             command_bar_->activate();
     });
-    m->addAction(tr("Component Browser"), this, [this]() {
+    m->addAction(literal_ampersands(tr("Component Browser")), this, [this]() {
         if (command_bar_)
             command_bar_->open_component_browser();
     });
     m->addSeparator();
-    m->addAction(tr("Fullscreen\tF11"), this, [this]() { emit action_triggered("fullscreen"); });
+    add_act_action(m, tr("Fullscreen\tF11"), QStringLiteral("fullscreen"));
     m->addSeparator();
-    m->addAction(tr("Focus Mode\tF10"), this, [this]() { emit action_triggered("focus_mode"); });
-    // Not checkable — state lives on WindowFrame::always_on_top_; a checkable QAction would drift on focus changes.
-    m->addAction(tr("Always on Top\tCtrl+Shift+T"), this, [this]() { emit action_triggered("always_on_top"); });
-    m->addSeparator();
-
-    auto* panels = m->addMenu(tr("Float Panel"));
-    panels->setStyleSheet(popup_ss());
-    panels->addAction(tr("Dashboard"), this, [this]() { emit action_triggered("panel_dashboard"); });
-    panels->addAction(tr("Watchlist"), this, [this]() { emit action_triggered("panel_watchlist"); });
-    panels->addAction(tr("News Feed"), this, [this]() { emit action_triggered("panel_news"); });
-    panels->addAction(tr("Portfolio"), this, [this]() { emit action_triggered("panel_portfolio"); });
-    panels->addAction(tr("Markets"), this, [this]() { emit action_triggered("panel_markets"); });
-    panels->addSeparator();
-    panels->addAction(tr("Crypto Trading"), this, [this]() { emit action_triggered("panel_crypto"); });
-    panels->addAction(tr("Equity Trading"), this, [this]() { emit action_triggered("panel_equity"); });
-    panels->addAction(tr("Algo Trading"), this, [this]() { emit action_triggered("panel_algo"); });
-    panels->addSeparator();
-    panels->addAction(tr("Equity Research"), this, [this]() { emit action_triggered("panel_research"); });
-    panels->addAction(tr("Economics"), this, [this]() { emit action_triggered("panel_economics"); });
-    panels->addAction(tr("Geopolitics"), this, [this]() { emit action_triggered("panel_geopolitics"); });
-    panels->addAction(tr("AI Chat"), this, [this]() { emit action_triggered("panel_ai_chat"); });
+    add_act_action(m, tr("Focus Mode\tF10"), QStringLiteral("focus_mode"));
+    add_act_action(m, tr("Always on Top\tCtrl+Shift+T"), QStringLiteral("always_on_top"));
     m->addSeparator();
 
-    auto* persp = m->addMenu(tr("Quick Switch"));
-    persp->setStyleSheet(popup_ss());
-    // Saved as a layout (File ▸ Open Layout lists it). The ADS "perspective" this used to
-    // store could never be opened again — nothing lists or loads perspectives.
-    persp->addAction(tr("Save Workspace…"), this, [this]() { emit action_triggered("layout_save_as"); });
-    persp->addSeparator();
+    auto* float_panel = m->addMenu(literal_ampersands(tr("Float Panel")));
+    float_panel->setStyleSheet(popup_ss());
+    add_act_action(float_panel, tr("Dashboard"), QStringLiteral("panel_dashboard"));
+    add_act_action(float_panel, tr("Watchlist"), QStringLiteral("panel_watchlist"));
+    add_act_action(float_panel, tr("News Feed"), QStringLiteral("panel_news"));
+    add_act_action(float_panel, tr("Portfolio"), QStringLiteral("panel_portfolio"));
+    add_act_action(float_panel, tr("Markets"), QStringLiteral("panel_markets"));
+    float_panel->addSeparator();
+    add_act_action(float_panel, tr("Crypto Trading"), QStringLiteral("panel_crypto"));
+    add_act_action(float_panel, tr("Equity Trading"), QStringLiteral("panel_equity"));
+    add_act_action(float_panel, tr("Algo Trading"), QStringLiteral("panel_algo"));
+    float_panel->addSeparator();
+    add_act_action(float_panel, tr("Equity Research"), QStringLiteral("panel_research"));
+    add_act_action(float_panel, tr("Economics"), QStringLiteral("panel_economics"));
+    add_act_action(float_panel, tr("Geopolitics"), QStringLiteral("panel_geopolitics"));
+    add_act_action(float_panel, tr("AI Chat"), QStringLiteral("panel_ai_chat"));
 
-    auto* qs_trading = persp->addMenu(tr("Trading"));
-    qs_trading->setStyleSheet(popup_ss());
-    qs_trading->addAction(tr("Crypto Trading"), this, [this]() { emit action_triggered("perspective_trading"); });
-    qs_trading->addAction(tr("Equity Trading"), this, [this]() { emit action_triggered("perspective_equity"); });
-    qs_trading->addAction(tr("Algo Trading"), this, [this]() { emit action_triggered("perspective_algo"); });
-
-    auto* qs_research = persp->addMenu(tr("Research"));
-    qs_research->setStyleSheet(popup_ss());
-    qs_research->addAction(tr("Equity Research"), this, [this]() { emit action_triggered("perspective_research"); });
-    qs_research->addAction(tr("Derivatives"), this, [this]() { emit action_triggered("perspective_derivatives"); });
-    qs_research->addAction(tr("F&&O"), this, [this]() { emit action_triggered("perspective_fno"); });
-    qs_research->addAction(tr("M&&A Analytics"), this, [this]() { emit action_triggered("perspective_ma"); });
-
-    persp->addAction(tr("Portfolio View"), this, [this]() { emit action_triggered("perspective_portfolio"); });
-    persp->addAction(tr("Markets View"), this, [this]() { emit action_triggered("perspective_markets"); });
-    persp->addAction(tr("News View"), this, [this]() { emit action_triggered("perspective_news"); });
-
-    auto* qs_econ = persp->addMenu(tr("Economics && Data"));
-    qs_econ->setStyleSheet(popup_ss());
-    qs_econ->addAction(tr("Economics"), this, [this]() { emit action_triggered("perspective_economics"); });
-    qs_econ->addAction(tr("Data Sources"), this, [this]() { emit action_triggered("perspective_data"); });
-
-    persp->addAction(tr("Geopolitics View"), this, [this]() { emit action_triggered("perspective_geopolitics"); });
-
-    auto* qs_ai = persp->addMenu(tr("AI && Quant"));
-    qs_ai->setStyleSheet(popup_ss());
-    qs_ai->addAction(tr("Quant Lab"), this, [this]() { emit action_triggered("perspective_quant"); });
-    qs_ai->addAction(tr("AI Chat"), this, [this]() { emit action_triggered("perspective_ai"); });
-
-    persp->addAction(tr("Tools View"), this, [this]() { emit action_triggered("perspective_tools"); });
     m->addSeparator();
+    auto* quick = m->addMenu(literal_ampersands(tr("Quick Switch")));
+    quick->setStyleSheet(popup_ss());
+    add_act_action(quick, tr("Save Workspace…"), QStringLiteral("layout_save_as"));
+    quick->addSeparator();
 
-    m->addAction(tr("Refresh Screen\tF5"), this, [this]() { emit action_triggered("refresh"); });
-    m->addAction(tr("Take Screenshot\tCtrl+P"), this, [this]() { emit action_triggered("screenshot"); });
+    auto* q_trading = quick->addMenu(literal_ampersands(tr("Trading")));
+    q_trading->setStyleSheet(popup_ss());
+    add_act_action(q_trading, tr("Crypto Trading"), QStringLiteral("perspective_trading"));
+    add_act_action(q_trading, tr("Equity Trading"), QStringLiteral("perspective_equity"));
+    add_act_action(q_trading, tr("Algo Trading"), QStringLiteral("perspective_algo"));
+
+    auto* q_research = quick->addMenu(literal_ampersands(tr("Research")));
+    q_research->setStyleSheet(popup_ss());
+    add_act_action(q_research, tr("Equity Research"), QStringLiteral("perspective_research"));
+    add_act_action(q_research, tr("Derivatives"), QStringLiteral("perspective_derivatives"));
+    add_act_action(q_research, tr("F&&O"), QStringLiteral("perspective_fno"));
+    add_act_action(q_research, tr("M&&A Analytics"), QStringLiteral("perspective_ma"));
+
+    add_act_action(quick, tr("Portfolio View"), QStringLiteral("perspective_portfolio"));
+    add_act_action(quick, tr("Markets View"), QStringLiteral("perspective_markets"));
+    add_act_action(quick, tr("News View"), QStringLiteral("perspective_news"));
+
+    auto* q_econ = quick->addMenu(literal_ampersands(tr("Economics && Data")));
+    q_econ->setStyleSheet(popup_ss());
+    add_act_action(q_econ, tr("Economics"), QStringLiteral("perspective_economics"));
+    add_act_action(q_econ, tr("Data Sources"), QStringLiteral("perspective_data"));
+
+    add_act_action(quick, tr("Geopolitics View"), QStringLiteral("perspective_geopolitics"));
+
+    auto* q_ai = quick->addMenu(literal_ampersands(tr("AI && Quant")));
+    q_ai->setStyleSheet(popup_ss());
+    add_act_action(q_ai, tr("Quant Lab"), QStringLiteral("perspective_quant"));
+    add_act_action(q_ai, tr("AI Chat"), QStringLiteral("perspective_ai"));
+
+    add_act_action(quick, tr("Tools View"), QStringLiteral("perspective_tools"));
+
+    m->addSeparator();
+    add_act_action(m, tr("Refresh Screen\tF5"), QStringLiteral("refresh"));
+    add_act_action(m, tr("Take Screenshot\tCtrl+P"), QStringLiteral("screenshot"));
     return m;
 }
 
 QMenu* ToolBar::build_help_menu() {
     auto* m = new QMenu(tr("Help"), this);
     m->setStyleSheet(popup_ss());
-    m->addAction(tr("Help Center"), this, [this]() { emit navigate_to("help"); });
-    m->addAction(tr("Documentation"), this, [this]() { emit navigate_to("docs"); });
-    m->addAction(tr("Report a Problem"), this, [this]() { emit navigate_to("support"); });
-    m->addAction(tr("Check for Updates"), this, [this]() { emit action_triggered("check_updates"); });
-    m->addAction(tr("About Fincept"), this, [this]() { emit navigate_to("about"); });
+    add_nav_action(m, tr("Help Center"), QStringLiteral("help"));
+    add_nav_action(m, tr("Documentation"), QStringLiteral("docs"));
+    add_nav_action(m, tr("Report a Problem"), QStringLiteral("support"));
+    add_act_action(m, tr("Check for Updates"), QStringLiteral("check_updates"));
+    add_nav_action(m, tr("About Fincept"), QStringLiteral("about"));
     m->addSeparator();
-    m->addAction(tr("Terms of Service"), this, [this]() { emit navigate_to("terms"); });
-    m->addAction(tr("Privacy Policy"), this, [this]() { emit navigate_to("privacy"); });
-    m->addAction(tr("Trademarks"), this, [this]() { emit navigate_to("trademarks"); });
+    add_nav_action(m, tr("Terms of Service"), QStringLiteral("terms"));
+    add_nav_action(m, tr("Privacy Policy"), QStringLiteral("privacy"));
+    add_nav_action(m, tr("Trademarks"), QStringLiteral("trademarks"));
     m->addSeparator();
-    // Plans & Pricing carries the Enterprise card (site + demo). The Enterprise
-    // dialog stays on the toolbar ENTERPRISE button and the command palette;
-    // Compare Editions in that dialog and on About; Contact in the Help Center.
-    m->addAction(tr("Plans && Pricing…"), this, [this]() { emit plan_clicked(); });
-    // No other menu offers Logout (the toolbar LOGOUT button is not a menu).
+    m->addAction(literal_ampersands(tr("Plans && Pricing…")), this, [this]() { emit plan_clicked(); });
     m->addSeparator();
-    m->addAction(tr("Logout"), this, [this]() { emit action_triggered("logout"); });
-    m->actions().constLast()->setProperty("fincept_agent_risk", "account"); // agents: signs out
+    add_act_action(m, tr("Logout"), QStringLiteral("logout"), "account");
     return m;
 }
 

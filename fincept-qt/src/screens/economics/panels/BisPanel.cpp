@@ -12,6 +12,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -29,21 +30,29 @@ static constexpr const char* kBisColor = "#9D4EDD"; // purple
 
 // Dataset combo entries: { display label, BIS dataflow, placeholder country hint, default country }
 struct BisDataset {
-    QString label;
+    const char* label;
     QString flow;
-    QString country_hint;
+    const char* country_hint;
     QString default_country;
 };
 
 static const QList<BisDataset> kBisDatasets = {
-    {"Central Bank Policy Rates", "WS_CBPOL", "e.g. US, GB, JP, DE", "US"},
-    {"Effective Exchange Rates (nominal, broad)", "WS_EER", "e.g. US, GB, JP", "US"},
-    {"Exchange Rates vs USD", "WS_XRU", "e.g. GB, JP, DE, AU", "GB"},
-    {"Total Credit to Non-Financial Sector", "WS_TC", "e.g. US, CN, JP", "US"},
-    {"Debt Service Ratios", "WS_DSR", "e.g. US, GB, DE", "US"},
-    {"Credit-to-GDP Gaps", "WS_CREDIT_GAP", "e.g. US, CN, JP", "US"},
-    {"Selected Property Prices", "WS_SPP", "e.g. US, GB, DE, AU", "US"},
-    {"Long Consumer Price Series", "WS_LONG_CPI", "e.g. US, GB, DE", "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Central Bank Policy Rates"), "WS_CBPOL",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. US, GB, JP, DE"), "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Effective Exchange Rates (nominal, broad)"), "WS_EER",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. US, GB, JP"), "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Exchange Rates vs USD"), "WS_XRU",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. GB, JP, DE, AU"), "GB"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Total Credit to Non-Financial Sector"), "WS_TC",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. US, CN, JP"), "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Debt Service Ratios"), "WS_DSR",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. US, GB, DE"), "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Credit-to-GDP Gaps"), "WS_CREDIT_GAP",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. US, CN, JP"), "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Selected Property Prices"), "WS_SPP",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. US, GB, DE, AU"), "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "Long Consumer Price Series"), "WS_LONG_CPI",
+     QT_TRANSLATE_NOOP("fincept::screens::BisPanel", "e.g. US, GB, DE"), "US"},
 };
 
 // ── Constructor ───────────────────────────────────────────────────────────────
@@ -69,7 +78,7 @@ void BisPanel::build_controls(QHBoxLayout* thl) {
 
     dataset_combo_ = new QComboBox;
     for (const auto& d : kBisDatasets)
-        dataset_combo_->addItem(d.label);
+        dataset_combo_->addItem(tr(d.label));
     dataset_combo_->setMinimumHeight(26);
     dataset_combo_->setMinimumWidth(230);
     connect(dataset_combo_, &QComboBox::currentIndexChanged, this, &BisPanel::on_dataset_changed);
@@ -104,7 +113,7 @@ void BisPanel::on_dataset_changed(int index) {
     if (index < 0 || index >= kBisDatasets.size())
         return;
     const auto& ds = kBisDatasets[index];
-    country_input_->setPlaceholderText(ds.country_hint);
+    country_input_->setPlaceholderText(tr(ds.country_hint));
     // If user hasn't typed anything custom, fill in default
     if (country_input_->text().isEmpty() ||
         country_input_->text() == kBisDatasets[qMax(0, index - 1)].default_country) {
@@ -141,7 +150,7 @@ void BisPanel::on_fetch() {
     if (!start.isEmpty() && !end.isEmpty())
         args << end;
 
-    show_loading(tr("Fetching BIS %1…").arg(ds.label));
+    show_loading(tr("Fetching BIS %1…").arg(tr(ds.label)));
     execute_query(kBisSourceId, kBisScript, "fetch_series", args,
                   "bis_" + ds.flow + "_" + country);
 }
@@ -182,7 +191,7 @@ void BisPanel::on_result(const QString& request_id, const services::EconomicsRes
     }
 
     // Build title from metadata
-    const QString title = "BIS: " + dataset_combo_->currentText() + " — " + country_input_->text().trimmed().toUpper();
+    const QString title = tr("BIS: %1 — %2").arg(dataset_combo_->currentText(), country_input_->text().trimmed().toUpper());
 
     set_stats_visible(distinct_series.size() <= 1);
     display(rows, title);
@@ -206,8 +215,15 @@ void BisPanel::retranslateUi() {
         from_lbl_->setText(tr("FROM"));
     if (to_lbl_)
         to_lbl_->setText(tr("TO"));
-    // country_input_ placeholder is replaced with a per-dataset hint (data) on
-    // selection, so it is not re-applied here.
+    if (dataset_combo_) {
+        for (int i = 0; i < kBisDatasets.size() && i < dataset_combo_->count(); ++i)
+            dataset_combo_->setItemText(i, tr(kBisDatasets[i].label));
+    }
+    if (country_input_ && dataset_combo_) {
+        const int idx = dataset_combo_->currentIndex();
+        if (idx >= 0 && idx < kBisDatasets.size())
+            country_input_->setPlaceholderText(tr(kBisDatasets[idx].country_hint));
+    }
     if (start_input_)
         start_input_->setPlaceholderText(tr("Start year"));
     if (end_input_)

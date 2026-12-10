@@ -197,24 +197,25 @@ struct TrNoticeAction {
 };
 
 QVector<TrNoticeAction> tr_notice_actions(const Turn& t) {
-    using V = AicTranscriptView;
-    const TrNoticeAction retry{TurnAction::Retry, V::tr("RETRY"), true, true};
-    const TrNoticeAction llm{TurnAction::LlmSettings, V::tr("LLM SETTINGS"), false, false};
-    const TrNoticeAction model{TurnAction::ModelSettings, V::tr("MODEL SETTINGS"), false, false};
+    const TrNoticeAction retry{TurnAction::Retry, AicTranscriptView::tr("RETRY"), true, true};
+    const TrNoticeAction llm{TurnAction::LlmSettings, AicTranscriptView::tr("LLM SETTINGS"), false, false};
+    const TrNoticeAction model{TurnAction::ModelSettings, AicTranscriptView::tr("MODEL SETTINGS"), false, false};
     switch (t.notice) {
         case NoticeKind::Credits:
-            return {TrNoticeAction{TurnAction::ViewPlans, V::tr("VIEW PLANS"), false, false}, llm, retry};
+            return {TrNoticeAction{TurnAction::ViewPlans, AicTranscriptView::tr("VIEW PLANS"), false, false}, llm, retry};
         case NoticeKind::SignIn:
             return {llm, retry};
         case NoticeKind::Route:
             return {model};
         case NoticeKind::RouteOffer: {
-            const QString who = t.offer_label.trimmed().isEmpty() ? V::tr("ANOTHER MODEL")
-                                                                  : fincept::ui::literal_ampersands(t.offer_label.trimmed());
-            return {TrNoticeAction{TurnAction::AnswerWith, V::tr("ANSWER WITH %1").arg(who), true, true}, model};
+            const QString who = t.offer_label.trimmed().isEmpty()
+                                    ? AicTranscriptView::tr("ANOTHER MODEL")
+                                    : fincept::ui::literal_ampersands(t.offer_label.trimmed());
+            return {TrNoticeAction{TurnAction::AnswerWith, AicTranscriptView::tr("ANSWER WITH %1").arg(who), true, true},
+                    model};
         }
         case NoticeKind::Setup:
-            return {TrNoticeAction{TurnAction::OpenSettings, V::tr("OPEN SETTINGS"), false, false}};
+            return {TrNoticeAction{TurnAction::OpenSettings, AicTranscriptView::tr("OPEN SETTINGS"), false, false}};
         case NoticeKind::Error:
             return {retry};
         case NoticeKind::Info:
@@ -1298,7 +1299,6 @@ void AicTranscriptView::Private::fill_turn_menu(QMenu* menu, quint64 id) {
     if (!e)
         return;
     const Turn& t = e->turn;
-    using V = AicTranscriptView;
     const bool live = q->live_turn_ == id;
     const bool en = actions_enabled;
     QPointer<AicTranscriptView> pv(q);
@@ -1311,19 +1311,19 @@ void AicTranscriptView::Private::fill_turn_menu(QMenu* menu, quint64 id) {
                 pv->d_->request(id, a);
         });
     };
-    add(V::tr("Copy"), TurnAction::Copy, false);
+    add(AicTranscriptView::tr("Copy"), TurnAction::Copy, false);
     if (compact())
         return;
     if (live && en && tr_can_regenerate(t))
-        add(V::tr("Regenerate"), TurnAction::Regenerate, true);
+        add(AicTranscriptView::tr("Regenerate"), TurnAction::Regenerate, true);
     if (live && en && tr_can_retry(t))
-        add(V::tr("Retry"), TurnAction::Retry, true);
+        add(AicTranscriptView::tr("Retry"), TurnAction::Retry, true);
     if (t.role == TurnRole::User && en)
-        add(V::tr("Edit && resend"), TurnAction::EditResend, false);
+        add(AicTranscriptView::tr("Edit && resend"), TurnAction::EditResend, false);
     if (t.role != TurnRole::Notice && !(t.text + e->pending).isEmpty())
-        add(V::tr("Quote"), TurnAction::Quote, false);
+        add(AicTranscriptView::tr("Quote"), TurnAction::Quote, false);
     if (t.role == TurnRole::Assistant && t.state != TurnState::Streaming && !t.text.isEmpty())
-        add_report_entries(menu->addMenu(V::tr("Add to report")), id);
+        add_report_entries(menu->addMenu(AicTranscriptView::tr("Add to report")), id);
     if (t.role == TurnRole::Notice) {
         const QVector<TrNoticeAction> acts = tr_notice_actions(t);
         bool sep = false;
@@ -1340,14 +1340,15 @@ void AicTranscriptView::Private::fill_turn_menu(QMenu* menu, quint64 id) {
     if (!t.thinking.isEmpty() || !t.tools.isEmpty()) {
         menu->addSeparator();
         if (!t.thinking.isEmpty()) {
-            QAction* a = menu->addAction(e->think_open ? V::tr("Hide reasoning") : V::tr("Show reasoning"));
+            QAction* a = menu->addAction(e->think_open ? AicTranscriptView::tr("Hide reasoning")
+                                                       : AicTranscriptView::tr("Show reasoning"));
             QObject::connect(a, &QAction::triggered, q, [pv, id]() {
                 if (pv)
                     pv->d_->toggle_section(id, false);
             });
         }
         if (!t.tools.isEmpty()) {
-            QAction* a = menu->addAction(V::tr("Show or hide tool calls"));
+            QAction* a = menu->addAction(AicTranscriptView::tr("Show or hide tool calls"));
             QObject::connect(a, &QAction::triggered, q, [pv, id]() {
                 if (pv)
                     pv->d_->toggle_section(id, true);
@@ -1356,12 +1357,13 @@ void AicTranscriptView::Private::fill_turn_menu(QMenu* menu, quint64 id) {
     }
     // Links of the answer, so tickers and sources are reachable from the keyboard too.
     if (e->doc && (!e->doc->tickers.isEmpty() || !e->doc->sources.isEmpty())) {
-        QMenu* links = menu->addMenu(V::tr("Links"));
+        QMenu* links = menu->addMenu(AicTranscriptView::tr("Links"));
         int k = 0;
         for (const QString& sym : e->doc->tickers) {
             if (++k > tr_kMaxMenuLinks)
                 break;
-            QAction* a = links->addAction(V::tr("Research %1").arg(fincept::ui::literal_ampersands(sym)));
+            QAction* a =
+                links->addAction(AicTranscriptView::tr("Research %1").arg(fincept::ui::literal_ampersands(sym)));
             QObject::connect(a, &QAction::triggered, q, [sym]() {
                 fincept::screens::equity_links::open_symbol_in(QStringLiteral("equity_research"), sym);
             });
@@ -1545,24 +1547,24 @@ void AicTurnWidget::build() {
 }
 
 void AicTurnWidget::retranslate_actions() {
-    using V = AicTranscriptView;
     if (b_copy_)
-        tr_label_button(b_copy_, V::tr("COPY"), V::tr("Copy this turn"), V::tr("Copy this turn as Markdown (Ctrl+C)"));
+        tr_label_button(b_copy_, AicTranscriptView::tr("COPY"), AicTranscriptView::tr("Copy this turn"),
+                        AicTranscriptView::tr("Copy this turn as Markdown (Ctrl+C)"));
     if (b_regen_)
-        tr_label_button(b_regen_, V::tr("REGENERATE"), V::tr("Regenerate the answer"),
-                        V::tr("Ask again for a new answer (Ctrl+R). Uses the model again."));
+        tr_label_button(b_regen_, AicTranscriptView::tr("REGENERATE"), AicTranscriptView::tr("Regenerate the answer"),
+                        AicTranscriptView::tr("Ask again for a new answer (Ctrl+R). Uses the model again."));
     if (b_retry_)
-        tr_label_button(b_retry_, V::tr("RETRY"), V::tr("Retry the request"),
-                        V::tr("Send the request again (Ctrl+R). Uses the model again."));
+        tr_label_button(b_retry_, AicTranscriptView::tr("RETRY"), AicTranscriptView::tr("Retry the request"),
+                        AicTranscriptView::tr("Send the request again (Ctrl+R). Uses the model again."));
     if (b_edit_)
-        tr_label_button(b_edit_, V::tr("EDIT && RESEND"), V::tr("Edit and resend"),
-                        V::tr("Put this message into the composer to edit it (nothing is sent)"));
+        tr_label_button(b_edit_, AicTranscriptView::tr("EDIT && RESEND"), AicTranscriptView::tr("Edit and resend"),
+                        AicTranscriptView::tr("Put this message into the composer to edit it (nothing is sent)"));
     if (b_report_)
-        tr_label_button(b_report_, V::tr("REPORT") + QStringLiteral(" ") + QChar(0x25BE), V::tr("Add to report"),
-                        V::tr("Add this answer to a report"));
+        tr_label_button(b_report_, AicTranscriptView::tr("REPORT") + QStringLiteral(" ") + QChar(0x25BE),
+                        AicTranscriptView::tr("Add to report"), AicTranscriptView::tr("Add this answer to a report"));
     if (b_quote_)
-        tr_label_button(b_quote_, V::tr("QUOTE"), V::tr("Quote in the composer"),
-                        V::tr("Quote this turn in the composer"));
+        tr_label_button(b_quote_, AicTranscriptView::tr("QUOTE"), AicTranscriptView::tr("Quote in the composer"),
+                        AicTranscriptView::tr("Quote this turn in the composer"));
 }
 
 void AicTurnWidget::sync_all() {
@@ -1579,15 +1581,15 @@ void AicTurnWidget::refresh_header() {
     const AicTranscriptView::Entry* e = entry();
     if (!e)
         return;
-    using V = AicTranscriptView;
     const Turn& t = e->turn;
     QString role;
     if (t.role == TurnRole::User)
-        role = V::tr("YOU");
+        role = AicTranscriptView::tr("YOU");
     else if (t.role == TurnRole::Assistant)
         role = turn_speaker(t).toUpper();
     else
-        role = (t.notice == NoticeKind::Info || t.notice == NoticeKind::Error) ? V::tr("SYSTEM") : V::tr("NOTICE");
+        role = (t.notice == NoticeKind::Info || t.notice == NoticeKind::Error) ? AicTranscriptView::tr("SYSTEM")
+                                                                               : AicTranscriptView::tr("NOTICE");
     role_->setText(role);
 
     QStringList parts;
@@ -1596,9 +1598,9 @@ void AicTurnWidget::refresh_header() {
         parts << when;
     QString tok_tip;
     if (t.role != TurnRole::User && t.tokens > 0) {
-        parts << V::tr("%1 tok").arg(format_count(t.tokens));
+        parts << AicTranscriptView::tr("%1 tok").arg(format_count(t.tokens));
         if (t.prompt_tokens >= 0 || t.completion_tokens >= 0)
-            tok_tip = V::tr("%1 in · %2 out")
+            tok_tip = AicTranscriptView::tr("%1 in · %2 out")
                           .arg(t.prompt_tokens >= 0 ? QLocale().toString(t.prompt_tokens) : QStringLiteral("?"),
                                t.completion_tokens >= 0 ? QLocale().toString(t.completion_tokens) : QStringLiteral("?"));
     }
@@ -1616,19 +1618,19 @@ void AicTurnWidget::refresh_header() {
     QString tone;
     switch (t.state) {
         case TurnState::Streaming:
-            tag = V::tr("STREAMING");
+            tag = AicTranscriptView::tr("STREAMING");
             tone = QStringLiteral("accent");
             break;
         case TurnState::Stopped:
-            tag = V::tr("STOPPED");
+            tag = AicTranscriptView::tr("STOPPED");
             tone = QStringLiteral("warn");
             break;
         case TurnState::Failed:
-            tag = V::tr("FAILED");
+            tag = AicTranscriptView::tr("FAILED");
             tone = QStringLiteral("danger");
             break;
         case TurnState::Superseded:
-            tag = V::tr("SUPERSEDED — REGENERATED BELOW");
+            tag = AicTranscriptView::tr("SUPERSEDED — REGENERATED BELOW");
             break;
         case TurnState::Done:
         case TurnState::Empty:
@@ -1638,7 +1640,7 @@ void AicTurnWidget::refresh_header() {
     tr_set_prop(tag_, "tone", tone);
     tag_->setVisible(!tag.isEmpty());
     pulse_->setVisible(t.state == TurnState::Streaming);
-    setAccessibleName(when.isEmpty() ? role : V::tr("%1, %2").arg(role, when));
+    setAccessibleName(when.isEmpty() ? role : AicTranscriptView::tr("%1, %2").arg(role, when));
 }
 
 void AicTurnWidget::refresh_actions() {
@@ -1697,18 +1699,19 @@ void AicTurnWidget::sync_thinking() {
         put(SlotThink, think_);
     }
     const bool open = e->think_open;
-    using V = AicTranscriptView;
     // While the answer is still being worked out, the collapsed head shows the latest line of
     // reasoning, so the turn visibly moves without having to expand the section.
-    QString head = V::tr("REASONING · %1 chars").arg(QLocale().toString(qlonglong(th.size())));
+    QString head = AicTranscriptView::tr("REASONING · %1 chars").arg(QLocale().toString(qlonglong(th.size())));
     if (!open && e->turn.state == TurnState::Streaming) {
         const QString last = th.trimmed().section(QLatin1Char('\n'), -1).simplified();
         if (!last.isEmpty())
-            head = V::tr("THINKING") + QStringLiteral("  ·  ") + (last.size() > 96 ? last.left(95) + QChar(0x2026) : last);
+            head = AicTranscriptView::tr("THINKING") + QStringLiteral("  ·  ") +
+                   (last.size() > 96 ? last.left(95) + QChar(0x2026) : last);
     }
     think_head_->setText(QString(QChar(open ? 0x25BE : 0x25B8)) + QStringLiteral("  ") + head);
-    think_head_->setAccessibleName(open ? V::tr("Hide reasoning") : V::tr("Show reasoning"));
-    think_head_->setToolTip(V::tr("The model's reasoning before the answer"));
+    think_head_->setAccessibleName(open ? AicTranscriptView::tr("Hide reasoning")
+                                        : AicTranscriptView::tr("Show reasoning"));
+    think_head_->setToolTip(AicTranscriptView::tr("The model's reasoning before the answer"));
     if (open) {
         // The label holds text only while expanded: a collapsed section never lays it out.
         think_body_->setText(th.size() > tr_kThinkShowChars ? QString(QChar(0x2026)) + th.right(tr_kThinkShowChars) : th);
@@ -1751,22 +1754,22 @@ void AicTurnWidget::sync_tools() {
         });
         put(SlotTools, tools_);
     }
-    using V = AicTranscriptView;
     const ToolSummary s = summarize_tools(steps);
     const bool open = e->tools_open >= 0 ? e->tools_open == 1 : (!compact() && (s.running > 0 || s.failed > 0));
-    QString head = QString(QChar(open ? 0x25BE : 0x25B8)) + QStringLiteral("  ") + V::tr("TOOLS") +
-                   QStringLiteral(" · ") + V::tr("%n call(s)", "", s.calls);
+    QString head = QString(QChar(open ? 0x25BE : 0x25B8)) + QStringLiteral("  ") + AicTranscriptView::tr("TOOLS") +
+                   QStringLiteral(" · ") + AicTranscriptView::tr("%n call(s)", "", s.calls);
     if (s.failed > 0)
-        head += QStringLiteral(" · ") + V::tr("%n failed", "", s.failed);
+        head += QStringLiteral(" · ") + AicTranscriptView::tr("%n failed", "", s.failed);
     if (s.jobs > 0)
-        head += QStringLiteral(" · ") + V::tr("%n in background", "", s.jobs);
+        head += QStringLiteral(" · ") + AicTranscriptView::tr("%n in background", "", s.jobs);
     if (s.running > 0)
-        head += QStringLiteral(" · ") + V::tr("running");
+        head += QStringLiteral(" · ") + AicTranscriptView::tr("running");
     else if (s.timed)
         head += QStringLiteral(" · ") + format_ms(s.ms);
     tools_head_->setText(head);
-    tools_head_->setAccessibleName(open ? V::tr("Hide tool calls") : V::tr("Show tool calls"));
-    tools_head_->setToolTip(V::tr("Tools the model called for this answer"));
+    tools_head_->setAccessibleName(open ? AicTranscriptView::tr("Hide tool calls")
+                                        : AicTranscriptView::tr("Show tool calls"));
+    tools_head_->setToolTip(AicTranscriptView::tr("Tools the model called for this answer"));
     if (open) {
         const QVector<ToolRow> rows = tool_rows(steps);
         QVector<QPair<QString, int>> jobs;
@@ -1809,7 +1812,6 @@ void AicTurnWidget::sync_user() {
     const AicTranscriptView::Entry* e = entry();
     if (!e)
         return;
-    using V = AicTranscriptView;
     const Turn& t = e->turn;
     if (t.attachments != chips_for_) {
         chips_for_ = t.attachments;
@@ -1833,24 +1835,26 @@ void AicTurnWidget::sync_user() {
                         if (a.bytes >= 0)
                             text += QStringLiteral(" · ") + QLocale().formattedDataSize(a.bytes);
                         if (a.truncated)
-                            text += QStringLiteral(" · ") + V::tr("truncated");
-                        tip = a.truncated ? V::tr("Attached file (cut to the first part when sent)") : V::tr("Attached file");
+                            text += QStringLiteral(" · ") + AicTranscriptView::tr("truncated");
+                        tip = a.truncated ? AicTranscriptView::tr("Attached file (cut to the first part when sent)")
+                                          : AicTranscriptView::tr("Attached file");
                         break;
                     case Attachment::Kind::Symbol:
-                        tip = a.linked ? V::tr("Linked symbol") : V::tr("Symbol");
+                        tip = a.linked ? AicTranscriptView::tr("Linked symbol") : AicTranscriptView::tr("Symbol");
                         break;
                     case Attachment::Kind::Portfolio:
-                        text = V::tr("Portfolio · %1").arg(a.name);
+                        text = AicTranscriptView::tr("Portfolio · %1").arg(a.name);
                         break;
                     case Attachment::Kind::Watchlist:
-                        text = V::tr("Watchlist · %1").arg(a.name);
+                        text = AicTranscriptView::tr("Watchlist · %1").arg(a.name);
                         break;
                 }
                 const QString sym = (a.ref.isEmpty() ? a.name : a.ref).trimmed();
                 if (a.kind == Attachment::Kind::Symbol && !sym.isEmpty()) {
                     auto* b = tr_make_button(style::kChip, chips_);
-                    tr_label_button(b, fincept::ui::literal_ampersands(text), V::tr("Research %1").arg(sym),
-                                    V::tr("Open %1 in Equity Research").arg(sym));
+                    tr_label_button(b, fincept::ui::literal_ampersands(text),
+                                    AicTranscriptView::tr("Research %1").arg(sym),
+                                    AicTranscriptView::tr("Open %1 in Equity Research").arg(sym));
                     QObject::connect(b, &QPushButton::clicked, b, [sym]() {
                         fincept::screens::equity_links::open_symbol_in(QStringLiteral("equity_research"), sym);
                     });
@@ -1935,7 +1939,6 @@ void AicTurnWidget::sync_placeholder() {
     const AicTranscriptView::Entry* e = entry();
     if (!e)
         return;
-    using V = AicTranscriptView;
     const Turn& t = e->turn;
     QString text;
     bool caret = false;
@@ -1943,9 +1946,9 @@ void AicTurnWidget::sync_placeholder() {
         if (t.state == TurnState::Streaming && (!e->doc || e->doc->blocks.isEmpty()))
             caret = true;
         else if (!e->doc && !t.text.isEmpty())
-            text = V::tr("rendering…");
+            text = AicTranscriptView::tr("rendering…");
         else if (t.role == TurnRole::Assistant && t.state == TurnState::Stopped && t.text.trimmed().isEmpty())
-            text = V::tr("Stopped before any answer.");
+            text = AicTranscriptView::tr("Stopped before any answer.");
     }
     if (!caret && text.isEmpty()) {
         if (placeholder_ && !placeholder_->isHidden()) {
@@ -1975,7 +1978,6 @@ void AicTurnWidget::sync_error() {
     const AicTranscriptView::Private* d = priv();
     if (!e || !d)
         return;
-    using V = AicTranscriptView;
     const Turn& t = e->turn;
     const bool show = t.role == TurnRole::Assistant && (t.state == TurnState::Failed || t.state == TurnState::Empty);
     if (!show) {
@@ -2012,11 +2014,12 @@ void AicTurnWidget::sync_error() {
     }
     const bool failed = t.state == TurnState::Failed;
     tr_set_prop(error_, "tone", failed ? QStringLiteral("danger") : QStringLiteral("warn"));
-    error_text_->setText(failed ? V::tr("FAILED") + QStringLiteral(" · ") +
-                                      (t.error.trimmed().isEmpty() ? V::tr("no reason given") : t.error.trimmed())
-                                : V::tr("Empty response — the model returned no content."));
-    tr_label_button(error_retry_, V::tr("RETRY"), V::tr("Retry the request"),
-                    V::tr("Send the request again. Uses the model again."));
+    error_text_->setText(failed ? AicTranscriptView::tr("FAILED") + QStringLiteral(" · ") +
+                                      (t.error.trimmed().isEmpty() ? AicTranscriptView::tr("no reason given")
+                                                                   : t.error.trimmed())
+                                : AicTranscriptView::tr("Empty response — the model returned no content."));
+    tr_label_button(error_retry_, AicTranscriptView::tr("RETRY"), AicTranscriptView::tr("Retry the request"),
+                    AicTranscriptView::tr("Send the request again. Uses the model again."));
     const bool can = view_->live_turn_ == id_ && d->actions_enabled;
     error_retry_->parentWidget()->setVisible(can);
     error_->show();
@@ -2100,12 +2103,11 @@ void AicTurnWidget::sync_sources() {
             sources_->hide();
             sources_->deleteLater();
         }
-        using V = AicTranscriptView;
         sources_ = new QWidget(this);
         auto* flow = new fincept::ui::FlowLayout(sources_, style::u(2), style::u(1));
         flow->setContentsMargins(0, 0, 0, 0);
         auto* title = tr_make_label(style::kSectionTitle, sources_);
-        title->setText(V::tr("SOURCES"));
+        title->setText(AicTranscriptView::tr("SOURCES"));
         flow->addWidget(title);
         int k = 0;
         for (const SourceLink& s : e->doc->sources) {
@@ -2115,7 +2117,7 @@ void AicTurnWidget::sync_sources() {
             const QString host = s.host.isEmpty() ? s.url : s.host;
             b->setText(QStringLiteral("[%1] %2").arg(QString::number(s.number), fincept::ui::literal_ampersands(host)));
             b->setToolTip(s.title.trimmed().isEmpty() ? s.url : s.title.trimmed() + QStringLiteral("\n") + s.url);
-            b->setAccessibleName(V::tr("Open source %1: %2").arg(QString::number(s.number), host));
+            b->setAccessibleName(AicTranscriptView::tr("Open source %1: %2").arg(QString::number(s.number), host));
             const QString url = s.url;
             QObject::connect(b, &QPushButton::clicked, this, [this, url]() {
                 if (view_)

@@ -547,7 +547,7 @@ int fiscal_year_end_month(const FinancialsData& fd) {
 QString fiscal_year_label(const QDate& end, int fy_end_month) {
     Q_UNUSED(fy_end_month);
     const QDate e = effective_end(end);
-    return QStringLiteral("FY%1").arg(e.year());
+    return QCoreApplication::translate("EquityFinancials", "FY%1").arg(e.year());
 }
 
 QString fiscal_quarter_label(const QDate& end, int fy_end_month) {
@@ -555,7 +555,7 @@ QString fiscal_quarter_label(const QDate& end, int fy_end_month) {
     const int months_after = ((e.month() - fy_end_month) % 12 + 12) % 12;
     const int q = months_after == 0 ? 4 : (months_after + 2) / 3;
     const int fy = e.month() <= fy_end_month ? e.year() : e.year() + 1;
-    return QStringLiteral("Q%1 FY%2").arg(q).arg(fy % 100, 2, 10, QLatin1Char('0'));
+    return QCoreApplication::translate("EquityFinancials", "Q%1 FY%2").arg(q).arg(fy % 100, 2, 10, QLatin1Char('0'));
 }
 
 QVector<Column> columns_for(const FinancialsData& fd, Statement st, Period period, int fy) {

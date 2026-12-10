@@ -589,7 +589,7 @@ void QuantModulePanel::display_cfa_result(const QString& command, const QJsonObj
                 table->setStyleSheet(table_ss());
                 table->setMaximumHeight(rows * row_px(24) + row_px(32));
                 for (int i = 0; i < rows; ++i) {
-                    table->setItem(i, 0, new QTableWidgetItem(QString("PC%1").arg(i + 1)));
+                    table->setItem(i, 0, new QTableWidgetItem(tr("PC%1").arg(i + 1)));
                     auto* e = new QTableWidgetItem(QString::number(evr[i].toDouble() * 100, 'f', 3) + "%");
                     e->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
                     table->setItem(i, 1, e);

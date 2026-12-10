@@ -163,7 +163,7 @@ void HoldingsBar::build_ui() {
     feed_status_->setObjectName(QStringLiteral("holdingsBarFeedIdle"));
     root->addWidget(feed_status_);
 
-    rpc_indicator_ = new QLabel(rpc_provider_label(), this);
+    rpc_indicator_ = new QLabel(this);
     rpc_indicator_->setObjectName(QStringLiteral("holdingsBarRpcChip"));
     root->addWidget(rpc_indicator_);
 }
@@ -483,13 +483,15 @@ void HoldingsBar::update_rpc_indicator() {
                                        .arg(read_error));
         return;
     }
-    rpc_indicator_->setText(label);
     if (label == QStringLiteral("PUBLIC")) {
+        rpc_indicator_->setText(tr("PUBLIC"));
         rpc_indicator_->setToolTip(tr("Public Solana RPC. STREAM may degrade — add a Helius API key "
                                       "in Settings for reliable WebSocket subscriptions."));
     } else if (label == QStringLiteral("HELIUS")) {
+        rpc_indicator_->setText(tr("HELIUS"));
         rpc_indicator_->setToolTip(tr("Helius RPC — STREAM fully supported."));
     } else {
+        rpc_indicator_->setText(tr("CUSTOM"));
         rpc_indicator_->setToolTip(tr("Custom RPC override active."));
     }
 }

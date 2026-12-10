@@ -6,6 +6,7 @@
 #include "services/coding_agents/CodingAgentPrompts.h"
 #include "services/coding_agents/CodingAgentTypes.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -114,13 +115,13 @@ using namespace codex_adapter_detail;
 
 CodexAdapter::CodexAdapter() {
     desc_.id = QStringLiteral("codex");
-    desc_.display_name = QStringLiteral("Codex");
+    desc_.display_name = QCoreApplication::translate("CodexAdapter", "Codex");
     desc_.vendor = QStringLiteral("OpenAI");
     desc_.install_url = QStringLiteral("https://developers.openai.com/codex/cli");
     desc_.install_command = QStringLiteral("npm install -g @openai/codex");
     desc_.docs_url = QStringLiteral("https://developers.openai.com/codex/cli");
     desc_.auth_docs_url = QStringLiteral("https://learn.chatgpt.com/docs/auth");
-    desc_.signin_hint = QStringLiteral("Run `codex login` in a terminal.");
+    desc_.signin_hint = QCoreApplication::translate("CodexAdapter", "Run `codex login` in a terminal.");
     desc_.signin_command = QStringLiteral("codex login");
     desc_.executable_names = {QStringLiteral("codex")};
     desc_.transport = Transport::PrintJsonl;
@@ -202,8 +203,9 @@ AuthStatus CodexAdapter::parse_auth(int exit_code, const QByteArray& out, const 
             a.method = QStringLiteral("env");
     } else {
         a.state = exit_code == 0 ? AuthState::Unknown : AuthState::Error;
-        a.note = exit_code == 0 ? QStringLiteral("The sign-in status could not be read.")
-                                : QStringLiteral("`codex login status` exited with code %1.").arg(exit_code);
+        a.note = exit_code == 0
+                     ? QCoreApplication::translate("CodexAdapter", "The sign-in status could not be read.")
+                     : QCoreApplication::translate("CodexAdapter", "`codex login status` exited with code %1.").arg(exit_code);
     }
     return a;
 }
@@ -218,7 +220,7 @@ AuthStatus CodexAdapter::auth_hint(const DetectContext& ctx) const {
     if (dir.isEmpty() && !ctx.home.isEmpty())
         dir = ctx.home + QStringLiteral("/.codex");
     if (!dir.isEmpty() && ctx.is_file && ctx.is_file(dir + QStringLiteral("/auth.json")))
-        a.note = QStringLiteral("A saved sign-in was found.");
+        a.note = QCoreApplication::translate("CodexAdapter", "A saved sign-in was found.");
     return a;
 }
 
@@ -311,19 +313,20 @@ LaunchPlan CodexAdapter::build_command(const RunSpec& spec, const Installation& 
     if (spec.chat)
         return build_chat_command(spec, inst);
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Codex has no turn limit option.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "Codex has no turn limit option.");
         return plan;
     }
     if (!spec.effort.isEmpty() && !codex_effort_rx().match(spec.effort).hasMatch()) {
-        plan.error = QStringLiteral("The reasoning effort “%1” is not valid.").arg(spec.effort.left(40));
+        plan.error = QCoreApplication::translate("CodexAdapter", "The reasoning effort “%1” is not valid.")
+                         .arg(spec.effort.left(40));
         return plan;
     }
     if (resume && (!session_rx.match(session).hasMatch() || session.startsWith(QLatin1Char('-')))) {
-        plan.error = QStringLiteral("The session id to resume is not valid.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "The session id to resume is not valid.");
         return plan;
     }
     if (!spec.json_schema.isEmpty() && (resume || spec.temp_dir.isEmpty())) {
-        plan.error = QStringLiteral("A response schema needs a new Codex session.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "A response schema needs a new Codex session.");
         return plan;
     }
 
@@ -389,38 +392,42 @@ LaunchPlan CodexAdapter::build_chat_command(const RunSpec& spec, const Installat
     Q_UNUSED(inst);
     LaunchPlan plan;
     if (!desc_.caps.chat) {
-        plan.error = QStringLiteral("Codex's read-only sandbox cannot be verified on this system, so it is not used for "
-                                    "terminal AI here (it stays available in the Agent Workbench).");
+        plan.error = QCoreApplication::translate(
+            "CodexAdapter",
+            "Codex's read-only sandbox cannot be verified on this system, so it is not used for "
+            "terminal AI here (it stays available in the Agent Workbench).");
         return plan;
     }
     if (spec.permission != PermissionMode::ReadOnly) {
-        plan.error = QStringLiteral("Terminal AI calls are read-only.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "Terminal AI calls are read-only.");
         return plan;
     }
     if (!spec.resume_session_id.isEmpty()) {
         // `exec resume` has no -s and would load the user's config again: a
         // terminal-AI session is never resumed.
-        plan.error = QStringLiteral("Codex terminal-AI sessions cannot be resumed.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "Codex terminal-AI sessions cannot be resumed.");
         return plan;
     }
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Codex has no turn limit option.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "Codex has no turn limit option.");
         return plan;
     }
     if (!spec.model.isEmpty() && (!codex_model_rx().match(spec.model).hasMatch() || spec.model.startsWith(QLatin1Char('-')))) {
-        plan.error = QStringLiteral("The model name “%1” is not valid.").arg(spec.model.left(40));
+        plan.error =
+            QCoreApplication::translate("CodexAdapter", "The model name “%1” is not valid.").arg(spec.model.left(40));
         return plan;
     }
     if (!spec.effort.isEmpty() && !codex_effort_rx().match(spec.effort).hasMatch()) {
-        plan.error = QStringLiteral("The reasoning effort “%1” is not valid.").arg(spec.effort.left(40));
+        plan.error = QCoreApplication::translate("CodexAdapter", "The reasoning effort “%1” is not valid.")
+                         .arg(spec.effort.left(40));
         return plan;
     }
     if (!spec.json_schema.isEmpty() && spec.temp_dir.isEmpty()) {
-        plan.error = QStringLiteral("No folder was given for the response schema.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "No folder was given for the response schema.");
         return plan;
     }
     if (spec.prompt.trimmed().isEmpty()) {
-        plan.error = QStringLiteral("The message is empty.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "The message is empty.");
         return plan;
     }
 
@@ -466,11 +473,12 @@ LaunchPlan CodexAdapter::mcp_config_for_run(const McpEndpoint& endpoint, const R
     static const QRegularExpression env_rx(QStringLiteral("^[A-Za-z_][A-Za-z0-9_]{0,63}$"));
     static const QRegularExpression bad_url_rx(QStringLiteral(R"(["\\\r\n])"));
     if (!name_rx.match(endpoint.name).hasMatch() || endpoint.url.isEmpty()) {
-        plan.error = QStringLiteral("The terminal's MCP server returned no Codex configuration.");
+        plan.error = QCoreApplication::translate("CodexAdapter",
+                                               "The terminal's MCP server returned no Codex configuration.");
         return plan;
     }
     if (endpoint.url.contains(bad_url_rx) || !env_rx.match(endpoint.token_env_var).hasMatch()) {
-        plan.error = QStringLiteral("The terminal's MCP server address is not valid.");
+        plan.error = QCoreApplication::translate("CodexAdapter", "The terminal's MCP server address is not valid.");
         return plan;
     }
     // TOML values through -c; the token stays in the environment variable named here.
@@ -533,9 +541,11 @@ std::optional<McpRegistration> CodexAdapter::mcp_registration(const McpEndpoint&
                            .arg(name, codex_toml_string(endpoint.url), codex_toml_string(endpoint.token_env_var),
                                 QString::number(qMax(1, endpoint.tool_timeout_s)));
     r.config_path_hint = QStringLiteral("~/.codex/config.toml");
-    r.note = QStringLiteral("Codex reads the token from the %1 environment variable when it connects, so that "
-                            "variable must be set in the environment you start Codex from (the terminal sets it only "
-                            "for the runs it launches itself).")
+    r.note = QCoreApplication::translate(
+                 "CodexAdapter",
+                 "Codex reads the token from the %1 environment variable when it connects, so that "
+                 "variable must be set in the environment you start Codex from (the terminal sets it only "
+                 "for the runs it launches itself).")
                  .arg(endpoint.token_env_var);
     return r;
 }

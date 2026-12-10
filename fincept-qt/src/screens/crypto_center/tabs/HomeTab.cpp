@@ -49,25 +49,25 @@ QString cluster_label() {
         // Unknown, not MAINNET: the override may point anywhere. SolanaRpcClient sends
         // nothing meanwhile and the balance error strip carries the reason; this is
         // re-derived on every show.
-        return QCoreApplication::translate("HomeTab", "RPC SETTING UNREADABLE");
+        return HomeTab::tr("RPC SETTING UNREADABLE");
     }
     if (r.found()) {
         const QString url = r.value.toLower();
         if (!url.isEmpty()) {
             if (url.contains(QStringLiteral("devnet")))
-                return QStringLiteral("DEVNET");
+                return HomeTab::tr("DEVNET");
             if (url.contains(QStringLiteral("testnet")))
-                return QStringLiteral("TESTNET");
+                return HomeTab::tr("TESTNET");
             if (url.contains(QStringLiteral("localhost")) || url.contains(QStringLiteral("127.0.0.1")))
-                return QStringLiteral("LOCALNET");
+                return HomeTab::tr("LOCALNET");
             if (url.contains(QStringLiteral("mainnet")))
-                return QStringLiteral("MAINNET");
-            return QStringLiteral("CUSTOM RPC");
+                return HomeTab::tr("MAINNET");
+            return HomeTab::tr("CUSTOM RPC");
         }
     }
     // No override — SolanaRpcClient falls back to Helius mainnet or the public
     // mainnet-beta endpoint, both of which are mainnet.
-    return QStringLiteral("MAINNET");
+    return HomeTab::tr("MAINNET");
 }
 
 using fincept::screens::crypto_center_text::relative_time; // CryptoCenterText.h (one definition)

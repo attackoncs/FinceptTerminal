@@ -121,7 +121,7 @@ bool JobRegistry::request_cancel(const QString& id) {
         return false;
     if (it->cancel_flag)
         it->cancel_flag->store(true);
-    it->snap.message = QStringLiteral("cancellation requested");
+    it->snap.message = QCoreApplication::translate("fincept::mcp::JobRegistry", "cancellation requested");
     LOG_INFO(kJobRegistryTag, QString("Job %1 (%2) — cancellation requested").arg(id, it->snap.tool));
     return true;
 }

@@ -438,7 +438,7 @@ QVector<ModelChoice> LlmService::route_chain(const ChatRoute& route) {
         ModelChoice fincept;
         fincept.kind = ModelChoice::Kind::Fincept;
         fincept.provider = QStringLiteral("fincept");
-        fincept.label = QStringLiteral("Fincept LLM");
+        fincept.label = tr("Fincept LLM");
         fincept.reason = QStringLiteral("fincept_fallback");
         fincept.vendor = QStringLiteral("Fincept");
         chain.append(fincept);
@@ -702,13 +702,13 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
     LlmResponse resp;
 
     if (ProviderCatalog::is_blocked(provider_, base_url_)) {
-        resp.error = "AtlasCloud has been banned by Fincept and cannot be used.";
+        resp.error = tr("AtlasCloud has been banned by Fincept and cannot be used.");
         return resp;
     }
 
     QString url = get_endpoint_url();
     if (url.isEmpty()) {
-        resp.error = "No endpoint URL for provider: " + provider_;
+        resp.error = tr("No endpoint URL for provider: %1").arg(provider_);
         return resp;
     }
 
@@ -748,7 +748,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
 
     auto doc = QJsonDocument::fromJson(http.body);
     if (doc.isNull()) {
-        resp.error = "Failed to parse response JSON";
+        resp.error = tr("Failed to parse response JSON");
         LOG_ERROR(kLlmSvcTag, logf("Chat response is not valid JSON",
                                    {{"provider", provider_}, {"model", model_}, {"bytes", http.body.size()}}));
         return resp;
@@ -780,7 +780,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
                     continue;
                 if (detail::cancel_requested()) {
                     resp.cancelled = true;
-                    resp.error = "Request cancelled";
+                    resp.error = tr("Request cancelled");
                     return resp;
                 }
                 QString tool_id = block["id"].toString();
@@ -814,7 +814,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
             for (int round = 0; !ant_budget.exhausted(); ++round) {
                 if (detail::cancel_requested()) {
                     resp.cancelled = true;
-                    resp.error = "Request cancelled";
+                    resp.error = tr("Request cancelled");
                     return resp;
                 }
                 ant_budget.note_round();
@@ -830,12 +830,12 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
 
                 auto fu_http = blocking_post(url, fu, hdr);
                 if (!fu_http.success) {
-                    resp.error = "Anthropic tool follow-up failed: " + fu_http.error;
+                    resp.error = tr("Anthropic tool follow-up failed: %1").arg(fu_http.error);
                     return resp;
                 }
                 auto fu_doc = QJsonDocument::fromJson(fu_http.body);
                 if (fu_doc.isNull()) {
-                    resp.error = "Anthropic tool follow-up parse error";
+                    resp.error = tr("Anthropic tool follow-up parse error");
                     return resp;
                 }
                 const QJsonObject frj = fu_doc.object();
@@ -889,7 +889,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
                 // Name the budget that ran out. "exceeded maximum rounds" was
                 // wrong the moment a second budget existed, and it told the user
                 // nothing actionable either way.
-                resp.error = "Anthropic tool loop ended without an answer — " + ant_budget.exhaustion_note();
+                resp.error = tr("Anthropic tool loop ended without an answer — %1").arg(ant_budget.exhaustion_note());
             }
         } else {
             resp.content = extract_anthropic_content_text(content);
@@ -938,7 +938,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
                 for (int round = 0; !gem_budget.exhausted(); ++round) {
                     if (detail::cancel_requested()) {
                         resp.cancelled = true;
-                        resp.error = "Request cancelled";
+                        resp.error = tr("Request cancelled");
                         return resp;
                     }
                     gem_budget.note_round();
@@ -1012,12 +1012,12 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
 
                     auto fu = blocking_post(url, fu_body, hdr);
                     if (!fu.success) {
-                        resp.error = "Gemini tool follow-up failed: " + fu.error;
+                        resp.error = tr("Gemini tool follow-up failed: %1").arg(fu.error);
                         return resp;
                     }
                     auto fu_doc = QJsonDocument::fromJson(fu.body);
                     if (fu_doc.isNull()) {
-                        resp.error = "Gemini tool follow-up parse error";
+                        resp.error = tr("Gemini tool follow-up parse error");
                         return resp;
                     }
                     const QJsonArray fu_cands = fu_doc.object()["candidates"].toArray();
@@ -1048,8 +1048,10 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
                     // worst of both — neither the user nor a model reading the
                     // transcript later can tell it is partial (§M4).
                     constexpr int kFallbackPayloadChars = 4000;
-                    QString fallback = "*(the tool loop ended before the model produced an answer — " +
-                                       gem_budget.exhaustion_note() + ". Raw output from the last round below.)*\n";
+                    QString fallback =
+                        tr("*(the tool loop ended before the model produced an answer — %1. Raw output from the last "
+                           "round below.)*\n")
+                            .arg(gem_budget.exhaustion_note());
                     for (const auto& pv : last_response_parts) {
                         const QJsonObject fr = pv.toObject()["functionResponse"].toObject();
                         const QString fn_name = fr["name"].toString();
@@ -1059,11 +1061,11 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
                             QJsonDocument(fr["response"].toObject()).toJson(QJsonDocument::Compact));
                         if (payload.size() > kFallbackPayloadChars) {
                             payload = payload.left(kFallbackPayloadChars) +
-                                      QStringLiteral("\n[... truncated %1 of %2 characters ...]")
+                                      tr("\n[... truncated %1 of %2 characters ...]")
                                           .arg(payload.size() - kFallbackPayloadChars)
                                           .arg(payload.size());
                         }
-                        fallback += "\n**Tool: " + short_name + "**\n" + payload + "\n";
+                        fallback += tr("\n**Tool: %1**\n%2\n").arg(short_name, payload);
                     }
                     resp.content = fallback;
                 }
@@ -1080,7 +1082,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
             resp.content = extract_openai_message_text(choices[0].toObject()["message"].toObject());
         // success=true with empty content is a soft error.
         if (resp.content.isEmpty()) {
-            resp.error = "Fincept LLM returned an empty response. Please try again.";
+            resp.error = tr("Fincept LLM returned an empty response. Please try again.");
             LOG_WARN(kLlmSvcTag, "Fincept /research/chat returned empty choices or content");
             return resp;
         }
@@ -1106,7 +1108,7 @@ LlmResponse LlmService::do_request(const QString& user_message, const std::vecto
                 for (const auto& tc_val : tcs) {
                     if (detail::cancel_requested()) {
                         resp.cancelled = true;
-                        resp.error = "Request cancelled";
+                        resp.error = tr("Request cancelled");
                         return resp;
                     }
                     QJsonObject tc = tc_val.toObject();
@@ -1195,14 +1197,14 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
 
     LlmResponse resp;
     if (ProviderCatalog::is_blocked(provider_, base_url_)) {
-        resp.error = "AtlasCloud has been banned by Fincept and cannot be used.";
+        resp.error = tr("AtlasCloud has been banned by Fincept and cannot be used.");
         on_chunk("", true);
         return resp;
     }
 
     QString url = get_endpoint_url();
     if (url.isEmpty()) {
-        resp.error = "No endpoint URL for provider: " + provider_;
+        resp.error = tr("No endpoint URL for provider: %1").arg(provider_);
         on_chunk("", true);
         return resp;
     }
@@ -1374,7 +1376,7 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
                         (err_val.isObject() || (err_val.isString() && !err_val.toString().trimmed().isEmpty()))) {
                         stream_error = parse_server_error_message(data.toUtf8());
                         if (stream_error.isEmpty())
-                            stream_error = QStringLiteral("The provider reported an error mid-stream");
+                            stream_error = tr("The provider reported an error mid-stream");
                     }
                     // Terminal markers — lets an idle timeout after a complete answer
                     // still count as success (some gateways never close the socket).
@@ -1518,7 +1520,7 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
         drain_nam();
         resp.content = strip_think_blocks(accumulated);
         resp.cancelled = true;
-        resp.error = QStringLiteral("Request cancelled");
+        resp.error = tr("Request cancelled");
         on_chunk("", true);
         return resp;
     }
@@ -1547,7 +1549,7 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
     auto transient_status = [](int s) { return s == 429 || s == 500 || s == 502 || s == 503 || s == 504 || s == 529; };
     if (timed_out && !done && status == 0) {
         // The watchdog fired before any response headers arrived (hung connect / TLS).
-        resp.error = QStringLiteral("No response from the provider (timed out after %1 s)").arg(kStreamIdleTimeoutMs / 1000);
+        resp.error = tr("No response from the provider (timed out after %1 s)").arg(kStreamIdleTimeoutMs / 1000);
         resp.retryable = true;
         LOG_WARN(kLlmSvcTag, resp.error);
     } else if (reply->error() != QNetworkReply::NoError) {
@@ -1561,7 +1563,7 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
         const QByteArray err_body = non_sse_body + partial_line + reply->readAll();
         const QString server_msg = parse_server_error_message(err_body);
         if (!server_msg.isEmpty())
-            resp.error = status > 0 ? QString("HTTP %1: %2").arg(status).arg(server_msg) : server_msg;
+            resp.error = status > 0 ? tr("HTTP %1: %2").arg(status).arg(server_msg) : server_msg;
         else
             resp.error = reply->errorString();
         resp.content = strip_think_blocks(accumulated);
@@ -1578,7 +1580,7 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
         } else if (timed_out && !done && !saw_finish) {
             // No bytes for the whole idle window and no terminal marker: the stream
             // died. Say so instead of presenting the partial text as a finished reply.
-            resp.error = QStringLiteral("The response stalled — no data received for %1 s").arg(kStreamIdleTimeoutMs / 1000);
+            resp.error = tr("The response stalled — no data received for %1 s").arg(kStreamIdleTimeoutMs / 1000);
             resp.content = strip_think_blocks(accumulated);
             resp.retryable = accumulated.isEmpty();
             LOG_WARN(kLlmSvcTag, resp.error);
@@ -1599,7 +1601,7 @@ LlmResponse LlmService::do_streaming_request(const QString& user_message,
         }
     } else {
         const QString server_msg = parse_server_error_message(non_sse_body + partial_line + reply->readAll());
-        resp.error = server_msg.isEmpty() ? QString("HTTP %1").arg(status) : QString("HTTP %1: %2").arg(status).arg(server_msg);
+        resp.error = server_msg.isEmpty() ? tr("HTTP %1").arg(status) : tr("HTTP %1: %2").arg(status).arg(server_msg);
     }
 
     // On the timeout path we fall straight out of `loop.exec()` with the reply
@@ -1636,7 +1638,7 @@ LlmResponse LlmService::chat(const QString& user_message, const std::vector<Conv
     // still observes that request's cancellation.
     LlmSvcChatSlot slot;
     if (!slot.acquire())
-        return LlmResponse{.content = {}, .error = QStringLiteral("Request cancelled"), .cancelled = true};
+        return LlmResponse{.content = {}, .error = tr("Request cancelled"), .cancelled = true};
 
     // thread_local guard avoids racing with concurrent chat_streaming calls from the floating bubble.
     detail::ToolPolicyGuard guard(use_tools ? ToolPolicy::All : ToolPolicy::None);
@@ -1672,7 +1674,7 @@ LlmResponse LlmService::chat(const QString& user_message, const std::vector<Conv
     }
     if (!resp.success && detail::cancel_requested()) {
         resp.cancelled = true;
-        resp.error = QStringLiteral("Request cancelled");
+        resp.error = tr("Request cancelled");
     }
     stamp_route(resp, chain[idx], cfg, notice);
     llm_svc_log_request_finished(resp, feature, false, request_clock.elapsed());
@@ -1837,7 +1839,7 @@ void LlmService::chat_streaming(const QString& user_message, const std::vector<C
                     guarded_chunk("", true);
                     LlmResponse cancelled;
                     cancelled.cancelled = true;
-                    cancelled.error = QStringLiteral("Request cancelled");
+                    cancelled.error = LlmService::tr("Request cancelled");
                     finish(cancelled);
                     return;
                 }
@@ -1920,7 +1922,7 @@ void LlmService::chat_streaming(const QString& user_message, const std::vector<C
             guarded_chunk(QString(), true);
             if (!resp.success && detail::cancel_requested()) {
                 resp.cancelled = true;
-                resp.error = QStringLiteral("Request cancelled");
+                resp.error = LlmService::tr("Request cancelled");
             }
             stamp_route(resp, chain[idx], cfg, notice);
             llm_svc_log_request_finished(resp, feature, true, request_clock.elapsed());

@@ -83,8 +83,15 @@ QString insights_ai_cost_note() {
 }
 
 QString insights_type_label(const QString& type) {
+    const char* ctx = "fincept::screens::PortfolioInsightsPanel";
+    if (type == QLatin1String("full"))
+        return QCoreApplication::translate(ctx, "FULL");
+    if (type == QLatin1String("risk"))
+        return QCoreApplication::translate(ctx, "RISK");
+    if (type == QLatin1String("rebalance"))
+        return QCoreApplication::translate(ctx, "REBALANCE");
     if (type == QLatin1String("opportunities"))
-        return QStringLiteral("OPPS");
+        return QCoreApplication::translate(ctx, "OPPS");
     return type.toUpper();
 }
 

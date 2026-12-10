@@ -98,7 +98,8 @@ void MAModulePanel::build_result_actions(QWidget* parent) {
 
 QString MAModulePanel::result_title() const {
     const QString tab = (sub_tabs_ && pane_) ? tab_title(sub_tabs_->currentIndex()) : QString();
-    return tab.isEmpty() ? module_.label : module_.label + QStringLiteral(" · ") + tab;
+    const QString label = fincept::services::ma::ma_tr(module_.label);
+    return tab.isEmpty() ? label : label + QStringLiteral(" · ") + tab;
 }
 
 void MAModulePanel::update_result_actions() {

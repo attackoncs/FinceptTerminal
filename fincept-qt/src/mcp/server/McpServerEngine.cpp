@@ -217,7 +217,7 @@ bool McpServerEngine::listen(quint16 first_port, int fallback_range, QString* er
     const int last = first_port == 0 ? 0 : std::min(65535, static_cast<int>(first_port) + std::max(0, fallback_range));
     for (int p = first_port; p <= last; ++p) {
         if (p != 0 && limits_.forbidden_ports.contains(static_cast<quint16>(p))) {
-            err = QStringLiteral("port %1 is reserved for another program").arg(p);
+            err = tr("port %1 is reserved for another program").arg(p);
             continue; // never even tried: another program's port
         }
         if (p == 0) {
@@ -244,8 +244,8 @@ bool McpServerEngine::listen(quint16 first_port, int fallback_range, QString* er
     if (bound == 0) {
         if (error)
             *error = first_port == last || first_port == 0
-                         ? QStringLiteral("Could not listen on 127.0.0.1:%1 — %2").arg(first_port).arg(err)
-                         : QStringLiteral("Could not listen on 127.0.0.1 ports %1-%2 — %3")
+                         ? tr("Could not listen on 127.0.0.1:%1 — %2").arg(first_port).arg(err)
+                         : tr("Could not listen on 127.0.0.1 ports %1-%2 — %3")
                                .arg(first_port)
                                .arg(last)
                                .arg(err);
@@ -285,7 +285,7 @@ void McpServerEngine::shutdown(const QString& reason) {
             continue;
         lc->cancel->store(true);
         complete_slot(id, wire::rpc_result(lc->rpc_id, wire::error_call_result(text)), false, false,
-                      QStringLiteral("server stopped"));
+                      tr("server stopped"));
     }
 
     // Flush what was just written (bounded), then close every connection.
@@ -644,7 +644,7 @@ McpServerEngine::ClientCtx McpServerEngine::client_context(const Conn& conn, con
             if (k != profiles::ClientKind::Generic)
                 ctx.kind = k;
         }
-        ctx.label += QStringLiteral(" · terminal AI");
+        ctx.label += QStringLiteral(" · ") + tr("terminal AI");
     }
     ctx.scope = ctx.session_id.isEmpty()
                     ? QStringLiteral("a:") + QString::fromLatin1(auth.fingerprint) + QLatin1Char('|') +
@@ -901,7 +901,7 @@ QJsonObject McpServerEngine::handle_initialize(const QJsonValue& id, const QJson
         ctx.scope = QStringLiteral("s:") + s->id;
     }
     ctx.kind = kind;
-    ctx.label = name + (ctx.auth.run_token ? QStringLiteral(" · terminal AI") : QString());
+    ctx.label = name + (ctx.auth.run_token ? QStringLiteral(" · ") + tr("terminal AI") : QString());
 
     const profiles::ClientProfile& prof = profiles::profile(kind);
     LOG_INFO(kTag, logf("MCP client connected", {{"client", name},
@@ -982,7 +982,7 @@ void McpServerEngine::start_tool_call(const QJsonValue& id, const QJsonObject& p
         invalid = QStringLiteral("Invalid params: \"arguments\" must be an object");
     if (!invalid.isEmpty()) {
         p.responses.append(wire::rpc_error(id, wire::kInvalidParams, invalid));
-        record(ctx.label, clip(called, 64), false, false, 0, QStringLiteral("rejected — invalid params"));
+        record(ctx.label, clip(called, 64), false, false, 0, tr("rejected — invalid params"));
         return;
     }
     const CataloguePtr cat = backend_->catalogue();
@@ -992,7 +992,7 @@ void McpServerEngine::start_tool_call(const QJsonValue& id, const QJsonObject& p
                                            QStringLiteral("Unknown tool: %1. tools/list shows the tools this server "
                                                           "has.")
                                                .arg(clip(called, 80))));
-        record(ctx.label, clip(called, 64), false, false, 0, QStringLiteral("unknown tool"));
+        record(ctx.label, clip(called, 64), false, false, 0, tr("unknown tool"));
         return;
     }
     // The run token's tool policy, enforced here whatever the client was told.
@@ -1002,7 +1002,7 @@ void McpServerEngine::start_tool_call(const QJsonValue& id, const QJsonObject& p
                                                        "user to another screen. Answer from what is already open, or "
                                                        "tell the user which screen to open.")
                                             .arg(called))));
-        record(ctx.label, called, false, true, 0, QStringLiteral("denied — navigation not allowed for this run"));
+        record(ctx.label, called, false, true, 0, tr("denied — navigation not allowed for this run"));
         return;
     }
     // Concurrency: a burst from one client cannot starve the others, and the
@@ -1015,7 +1015,7 @@ void McpServerEngine::start_tool_call(const QJsonValue& id, const QJsonObject& p
                                             .arg(mine >= limits_.max_inflight_per_client ? mine : inflight_.load())
                                             .arg(mine >= limits_.max_inflight_per_client ? QStringLiteral(" for you")
                                                                                          : QString()))));
-        record(ctx.label, called, false, true, 0, QStringLiteral("refused — too many calls running"));
+        record(ctx.label, called, false, true, 0, tr("refused — too many calls running"));
         return;
     }
 
@@ -1087,12 +1087,12 @@ void McpServerEngine::start_tool_call(const QJsonValue& id, const QJsonObject& p
         CallOutcome o;
         o.payload = wire::error_call_result(
             QStringLiteral("Internal error while starting the tool: %1").arg(QString::fromUtf8(e.what())));
-        o.summary = QStringLiteral("internal error");
+        o.summary = tr("internal error");
         done(o);
     } catch (...) {
         CallOutcome o;
         o.payload = wire::error_call_result(QStringLiteral("Internal error while starting the tool."));
-        o.summary = QStringLiteral("internal error");
+        o.summary = tr("internal error");
         done(o);
     }
 }
@@ -1300,7 +1300,7 @@ void McpServerEngine::tick() {
                             .arg(lc->tool)
                             .arg(secs);
         complete_slot(id, wire::rpc_result(lc->rpc_id, wire::error_call_result(text)), false, false,
-                      cancelled ? QStringLiteral("cancelled") : QStringLiteral("timed out"));
+                      cancelled ? tr("cancelled") : tr("timed out"));
     }
     // 2. Streams: a call still running after the upgrade delay streams its
     //    answer; open streams get a keep-alive comment so no idle timer fires.

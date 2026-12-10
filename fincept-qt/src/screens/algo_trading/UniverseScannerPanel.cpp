@@ -286,7 +286,7 @@ void UniverseScannerPanel::on_start_stop() {
     const QString tf = strat.timeframe.isEmpty() ? QStringLiteral("5m") : strat.timeframe;
 
     fincept::ScanWatch w;
-    w.name = QString("Universe: %1").arg(strat.name);
+    w.name = tr("Universe: %1").arg(strat.name);
     w.conditions = strat.entry_conditions;
     w.logic = strat.entry_logic;
     w.universe = universe;

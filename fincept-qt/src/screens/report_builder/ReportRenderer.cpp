@@ -1,4 +1,5 @@
 // ReportRenderer.cpp — see ReportRenderer.h.
+#include <QCoreApplication>
 //
 // Literal colours in this file are DOCUMENT ink (the printed page): chart palettes,
 // callout fills, green / red price ink. They follow the report theme, not the terminal.
@@ -1080,7 +1081,9 @@ void write_component(QTextCursor& cursor, const ReportComponent& comp_in, const 
             tint.setAlphaF(0.28f);
             QTextCharFormat f;
             f.setBackground(tint);
-            f.setToolTip(QStringLiteral("%1 has no value — set it in Variables (left panel). It will print as typed.")
+            f.setToolTip(QCoreApplication::translate(
+                             "ReportRenderer",
+                             "%1 has no value — set it in Variables (left panel). It will print as typed.")
                              .arg(hit.selectedText()));
             mark.mergeCharFormat(f);
             from = hit.selectionEnd();

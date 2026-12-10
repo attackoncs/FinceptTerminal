@@ -27,28 +27,36 @@ static constexpr const char* kBlsSourceId = "bls";
 static constexpr const char* kBlsColor = "#DC2626"; // BLS red
 
 struct BlsPreset {
-    QString label;
+    const char* label;
     QString command;
     QString series_id; // non-empty -> use get_series command
-    QString units;     // what the values are (BLS publishes it per series, not in the API rows)
+    const char* units; // what the values are (BLS publishes it per series, not in the API rows)
 };
 
 // The CPI / PPI presets are the NOT seasonally adjusted indexes (CUUR…, WPU…): read them year over
 // year (the YoY card) — their month-over-month change includes seasonality.
 static const QList<BlsPreset> kBlsPresets = {
-    {"-- Select a series --", "", "", ""},
-    {"Total Nonfarm Employment (SA)", "get_series", "CES0000000001", "Thousands of persons"},
-    {"Unemployment Rate U-3 (SA)", "get_series", "LNS14000000", "Percent"},
-    {"CPI-U All Items (NSA index)", "get_series", "CUUR0000SA0", "Index 1982-84=100"},
-    {"CPI-U Less Food & Energy (NSA index)", "get_series", "CUUR0000SA0L1E", "Index 1982-84=100"},
-    {"PPI Final Demand (NSA index)", "get_series", "WPUFD4", "Index Nov 2009=100"},
-    {"Average Hourly Earnings, Private (SA)", "get_series", "CES0500000003", "Dollars per hour"},
-    {"Labor Force Participation Rate (SA)", "get_series", "LNS11300000", "Percent"},
-    {"Job Openings, JOLTS (SA)", "get_series", "JTS000000000000000JOL", "Thousands"},
-    {"Labor Market Overview", "get_labor_overview", "", ""},
-    {"Inflation Overview", "get_inflation_overview", "", ""},
-    {"Employment Cost Index", "get_employment_cost_index", "", ""},
-    {"Productivity & Costs", "get_productivity_costs", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "-- Select a series --"), "", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Total Nonfarm Employment (SA)"), "get_series", "CES0000000001",
+     QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Thousands of persons")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Unemployment Rate U-3 (SA)"), "get_series", "LNS14000000",
+     QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Percent")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "CPI-U All Items (NSA index)"), "get_series", "CUUR0000SA0",
+     QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Index 1982-84=100")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "CPI-U Less Food & Energy (NSA index)"), "get_series",
+     "CUUR0000SA0L1E", QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Index 1982-84=100")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "PPI Final Demand (NSA index)"), "get_series", "WPUFD4",
+     QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Index Nov 2009=100")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Average Hourly Earnings, Private (SA)"), "get_series",
+     "CES0500000003", QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Dollars per hour")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Labor Force Participation Rate (SA)"), "get_series",
+     "LNS11300000", QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Percent")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Job Openings, JOLTS (SA)"), "get_series",
+     "JTS000000000000000JOL", QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Thousands")},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Labor Market Overview"), "get_labor_overview", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Inflation Overview"), "get_inflation_overview", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Employment Cost Index"), "get_employment_cost_index", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::BlsPanel", "Productivity & Costs"), "get_productivity_costs", "", ""},
 };
 
 /// BLS series ids carry the seasonal-adjustment code as their third character for the main surveys
@@ -92,7 +100,7 @@ void BlsPanel::build_controls(QHBoxLayout* thl) {
 
     preset_combo_ = new QComboBox;
     for (const auto& p : kBlsPresets)
-        preset_combo_->addItem(p.label, p.command + "|" + p.series_id);
+        preset_combo_->addItem(tr(p.label), p.command + "|" + p.series_id);
     preset_combo_->setMinimumHeight(26);
     preset_combo_->setMinimumWidth(240);
 
@@ -139,7 +147,7 @@ void BlsPanel::on_fetch() {
     }
 
     const auto& preset = kBlsPresets[idx];
-    show_loading(tr("Fetching BLS: %1…").arg(preset.label));
+    show_loading(tr("Fetching BLS: %1…").arg(tr(preset.label)));
 
     if (preset.command == "get_series") {
         const QString sid = series_input_->text().trimmed().toUpper();
@@ -257,15 +265,15 @@ void BlsPanel::on_result(const QString& request_id, const services::EconomicsRes
 
     // Describe the series this result belongs to (request id "bls_series_<ID>"), not whatever the
     // combo shows now.
-    QString title = "BLS: " + request_id.mid(4);
+    QString title = tr("BLS: %1").arg(request_id.mid(4));
     SeriesMeta meta;
     if (request_id.startsWith(QLatin1String("bls_series_"))) {
         const QString sid = request_id.mid(QStringLiteral("bls_series_").size());
-        title = "BLS: " + sid;
+        title = tr("BLS: %1").arg(sid);
         for (const auto& p : kBlsPresets) {
             if (p.series_id == sid) {
-                title = "BLS: " + p.label + " — " + sid;
-                meta.units = p.units;
+                title = tr("BLS: %1 — %2").arg(tr(p.label), sid);
+                meta.units = p.units[0] ? tr(p.units) : QString();
                 break;
             }
         }
@@ -273,13 +281,13 @@ void BlsPanel::on_result(const QString& request_id, const services::EconomicsRes
             // Custom id: BLS's own series title is the best description available.
             const QString series_title = rows.first().toObject().value(QStringLiteral("series")).toString();
             if (!series_title.isEmpty() && series_title != sid)
-                title = "BLS: " + series_title + " — " + sid;
+                title = tr("BLS: %1 — %2").arg(series_title, sid);
         }
         meta.seasonal_adj = bls_seasonal_label(sid);
     } else {
         for (const auto& p : kBlsPresets)
             if (!p.command.isEmpty() && request_id == "bls_" + p.command)
-                title = "BLS: " + p.label;
+                title = tr("BLS: %1").arg(tr(p.label));
     }
     set_series_meta(meta);
     display(rows, title);
@@ -297,6 +305,10 @@ void BlsPanel::changeEvent(QEvent* event) {
 void BlsPanel::retranslateUi() {
     if (preset_lbl_)
         preset_lbl_->setText(tr("PRESET"));
+    if (preset_combo_) {
+        for (int i = 0; i < kBlsPresets.size() && i < preset_combo_->count(); ++i)
+            preset_combo_->setItemText(i, tr(kBlsPresets[i].label));
+    }
     if (series_lbl_)
         series_lbl_->setText(tr("SERIES ID"));
     if (series_input_)

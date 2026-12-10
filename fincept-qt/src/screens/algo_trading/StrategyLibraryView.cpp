@@ -71,16 +71,12 @@ enum SlvCol {
 
 enum SlvPage { kSlvPageTable = 0, kSlvPageState = 1, kSlvPageLoading = 2 };
 
-QString slv_tr(const char* text, const char* disambiguation = nullptr, int n = -1) {
-    return QCoreApplication::translate("fincept::screens::StrategyLibraryView", text, disambiguation, n);
-}
-
 /// CATEGORY: library strategies keep their category in `description`; a user's strategy
 /// keeps a real description there, so it is "Custom".
 QString slv_category(const AlgoStrategy& s) {
     if (s.id.startsWith(QLatin1String("LIB-")))
         return s.description;
-    return slv_tr("Custom");
+    return StrategyLibraryView::tr("Custom");
 }
 
 double slv_num(const QJsonObject& o, const char* key) {
@@ -175,9 +171,9 @@ void StrategyLibraryView::build_ui() {
         show_->addItem(QString(), i);
     count_ = new QLabel(strip);
     count_->setObjectName(QStringLiteral("algoNote"));
-    flow->addWidget(kit::field_group(strip, slv_tr("SEARCH"), {search_}));
-    flow->addWidget(kit::field_group(strip, slv_tr("CATEGORY"), {category_}));
-    flow->addWidget(kit::field_group(strip, slv_tr("SHOW"), {show_}));
+    flow->addWidget(kit::field_group(strip, tr("SEARCH"), {search_}));
+    flow->addWidget(kit::field_group(strip, tr("CATEGORY"), {category_}));
+    flow->addWidget(kit::field_group(strip, tr("SHOW"), {show_}));
     flow->addWidget(count_);
     flow->setAlignment(count_, Qt::AlignVCenter);
     root->addWidget(strip);
@@ -228,8 +224,9 @@ void StrategyLibraryView::build_ui() {
                 case kSlvRules:
                     return r.rules;
                 case kSlvReturn:
-                    return std::isfinite(r.ret) ? fmt::pct(r.ret, 1, true) + (r.net ? QString() : slv_tr(" gross"))
-                                                : slv_tr("not run");
+                    return std::isfinite(r.ret)
+                               ? fmt::pct(r.ret, 1, true) + (r.net ? QString() : StrategyLibraryView::tr(" gross"))
+                               : StrategyLibraryView::tr("not run");
                 case kSlvSharpe:
                     return std::isfinite(r.sharpe) ? fmt::number(r.sharpe, 2) : kit::dash();
                 case kSlvMaxDd:
@@ -295,9 +292,11 @@ void StrategyLibraryView::build_ui() {
                 case kSlvStatus:
                     return r.status_tip;
                 case kSlvReturn:
-                    return r.net ? slv_tr("Net of costs, last backtest") : slv_tr("GROSS — that backtest applied no costs");
+                    return r.net ? StrategyLibraryView::tr("Net of costs, last backtest")
+                                 : StrategyLibraryView::tr("GROSS — that backtest applied no costs");
                 case kSlvTf:
-                    return r.s.entry_side == QLatin1String("SELL") ? slv_tr("Short entries") : slv_tr("Long entries");
+                    return r.s.entry_side == QLatin1String("SELL") ? StrategyLibraryView::tr("Short entries")
+                                                                   : StrategyLibraryView::tr("Long entries");
                 default:
                     break;
             }
@@ -501,75 +500,76 @@ void StrategyLibraryView::install_shortcuts() {
 }
 
 void StrategyLibraryView::retranslate() {
-    bar_->set_action_text(QStringLiteral("open"), slv_tr("OPEN"));
-    bar_->set_action_tooltip(QStringLiteral("open"), slv_tr("Open the selected strategy in the Builder (Enter)"));
-    bar_->set_action_text(QStringLiteral("backtest"), slv_tr("BACKTEST…"));
+    kit::retranslate_tab_bar(bar_);
+    bar_->set_action_text(QStringLiteral("open"), tr("OPEN"));
+    bar_->set_action_tooltip(QStringLiteral("open"), tr("Open the selected strategy in the Builder (Enter)"));
+    bar_->set_action_text(QStringLiteral("backtest"), tr("BACKTEST…"));
     bar_->set_action_tooltip(QStringLiteral("backtest"),
-                             slv_tr("Pick a symbol and a period, then backtest in the Builder (B)"));
-    bar_->set_action_text(QStringLiteral("deploy"), slv_tr("DEPLOY (PAPER)…"));
+                             tr("Pick a symbol and a period, then backtest in the Builder (B)"));
+    bar_->set_action_text(QStringLiteral("deploy"), tr("DEPLOY (PAPER)…"));
     bar_->set_action_tooltip(QStringLiteral("deploy"),
-                             slv_tr("Open the deploy dialog — paper by default; nothing starts until you confirm (D)"));
-    bar_->set_action_text(QStringLiteral("duplicate"), slv_tr("DUPLICATE"));
-    bar_->set_action_tooltip(QStringLiteral("duplicate"), slv_tr("Save a copy of the selected strategy (Ctrl+D)"));
-    bar_->set_action_text(QStringLiteral("export"), slv_tr("EXPORT…"));
-    bar_->set_action_tooltip(QStringLiteral("export"), slv_tr("Save the strategy as a JSON file (Ctrl+E)"));
-    bar_->set_action_text(QStringLiteral("delete"), slv_tr("DELETE…"));
-    bar_->set_action_tooltip(QStringLiteral("delete"), slv_tr("Delete the selected strategy, after a confirmation (Del)"));
+                             tr("Open the deploy dialog — paper by default; nothing starts until you confirm (D)"));
+    bar_->set_action_text(QStringLiteral("duplicate"), tr("DUPLICATE"));
+    bar_->set_action_tooltip(QStringLiteral("duplicate"), tr("Save a copy of the selected strategy (Ctrl+D)"));
+    bar_->set_action_text(QStringLiteral("export"), tr("EXPORT…"));
+    bar_->set_action_tooltip(QStringLiteral("export"), tr("Save the strategy as a JSON file (Ctrl+E)"));
+    bar_->set_action_text(QStringLiteral("delete"), tr("DELETE…"));
+    bar_->set_action_tooltip(QStringLiteral("delete"), tr("Delete the selected strategy, after a confirmation (Del)"));
 
-    search_->setPlaceholderText(slv_tr("Name, rule, symbol or category"));
-    kit::mark_field(search_, slv_tr("Search strategies"), slv_tr("Filters by name, rules, instrument and category"));
-    kit::mark_field(category_, slv_tr("Category"));
-    kit::mark_field(show_, slv_tr("Show"), slv_tr("Only running, backtested or never backtested strategies"));
-    const QStringList shows = {slv_tr("All"), slv_tr("Running"), slv_tr("Backtested"), slv_tr("Not backtested")};
+    search_->setPlaceholderText(tr("Name, rule, symbol or category"));
+    kit::mark_field(search_, tr("Search strategies"), tr("Filters by name, rules, instrument and category"));
+    kit::mark_field(category_, tr("Category"));
+    kit::mark_field(show_, tr("Show"), tr("Only running, backtested or never backtested strategies"));
+    const QStringList shows = {tr("All"), tr("Running"), tr("Backtested"), tr("Not backtested")};
     for (int i = 0; i < shows.size() && i < show_->count(); ++i)
         show_->setItemText(i, shows[i]);
     if (category_->count() > 0)
-        category_->setItemText(0, slv_tr("All"));
+        category_->setItemText(0, tr("All"));
 
-    ribbon_->tile(QStringLiteral("count"))->set_label(slv_tr("STRATEGIES"));
-    ribbon_->tile(QStringLiteral("tested"))->set_label(slv_tr("BACKTESTED"));
-    ribbon_->tile(QStringLiteral("running"))->set_label(slv_tr("RUNNING"));
-    ribbon_->tile(QStringLiteral("best"))->set_label(slv_tr("BEST LAST RETURN"));
+    ribbon_->tile(QStringLiteral("count"))->set_label(tr("STRATEGIES"));
+    ribbon_->tile(QStringLiteral("tested"))->set_label(tr("BACKTESTED"));
+    ribbon_->tile(QStringLiteral("running"))->set_label(tr("RUNNING"));
+    ribbon_->tile(QStringLiteral("best"))->set_label(tr("BEST LAST RETURN"));
     ribbon_->tile(QStringLiteral("best"))
-        ->set_tooltip_text(slv_tr("Highest net return among the strategies' last backtests (different symbols and "
-                                  "periods — a pointer, not a ranking)"));
+        ->set_tooltip_text(tr("Highest net return among the strategies' last backtests (different symbols and "
+                              "periods — a pointer, not a ranking)"));
 
-    list_header_->set_title(slv_tr("Strategies"));
-    detail_header_->set_title(slv_tr("Detail"));
-    detail_empty_->setText(slv_tr("Select a strategy to see its rules in plain language, its last backtest and its "
-                                  "deployments."));
-    d_open_->setText(slv_tr("OPEN"));
-    d_open_->setToolTip(slv_tr("Open in the Builder (Enter)"));
-    d_backtest_->setText(slv_tr("BACKTEST…"));
-    d_backtest_->setToolTip(slv_tr("Pick a symbol and a period, then backtest in the Builder"));
-    d_deploy_->setText(slv_tr("DEPLOY (PAPER)…"));
-    d_deploy_->setToolTip(slv_tr("Open the deploy dialog — nothing starts until you confirm it"));
-    d_duplicate_->setText(slv_tr("DUPLICATE"));
-    d_duplicate_->setToolTip(slv_tr("Save a copy named “… (copy)”"));
-    d_export_->setText(slv_tr("EXPORT…"));
-    d_export_->setToolTip(slv_tr("Save as a JSON file"));
-    d_delete_->setText(slv_tr("DELETE…"));
-    d_delete_->setToolTip(slv_tr("Delete this strategy (asks first)"));
+    list_header_->set_title(tr("Strategies"));
+    detail_header_->set_title(tr("Detail"));
+    detail_empty_->setText(tr("Select a strategy to see its rules in plain language, its last backtest and its "
+                              "deployments."));
+    d_open_->setText(tr("OPEN"));
+    d_open_->setToolTip(tr("Open in the Builder (Enter)"));
+    d_backtest_->setText(tr("BACKTEST…"));
+    d_backtest_->setToolTip(tr("Pick a symbol and a period, then backtest in the Builder"));
+    d_deploy_->setText(tr("DEPLOY (PAPER)…"));
+    d_deploy_->setToolTip(tr("Open the deploy dialog — nothing starts until you confirm it"));
+    d_duplicate_->setText(tr("DUPLICATE"));
+    d_duplicate_->setToolTip(tr("Save a copy named “… (copy)”"));
+    d_export_->setText(tr("EXPORT…"));
+    d_export_->setToolTip(tr("Save as a JSON file"));
+    d_delete_->setText(tr("DELETE…"));
+    d_delete_->setToolTip(tr("Delete this strategy (asks first)"));
     for (QPushButton* b : {d_open_, d_backtest_, d_deploy_, d_duplicate_, d_export_, d_delete_}) {
         QString name = b->text();
         name.remove(QStringLiteral("…"));
         b->setAccessibleName(name);
     }
-    d_entry_cap_->setText(slv_tr("ENTRY"));
-    d_exit_cap_->setText(slv_tr("EXIT"));
-    d_risk_cap_->setText(slv_tr("RISK & COSTS"));
-    d_bt_caption_->setText(slv_tr("LAST BACKTEST"));
-    d_dep_cap_->setText(slv_tr("DEPLOYMENTS"));
-    d_tiles_->tile(QStringLiteral("ret"))->set_label(slv_tr("NET RETURN"));
-    d_tiles_->tile(QStringLiteral("sharpe"))->set_label(slv_tr("SHARPE"));
-    d_tiles_->tile(QStringLiteral("mdd"))->set_label(slv_tr("MAX DD"));
-    d_tiles_->tile(QStringLiteral("trades"))->set_label(slv_tr("TRADES"));
+    d_entry_cap_->setText(tr("ENTRY"));
+    d_exit_cap_->setText(tr("EXIT"));
+    d_risk_cap_->setText(tr("RISK & COSTS"));
+    d_bt_caption_->setText(tr("LAST BACKTEST"));
+    d_dep_cap_->setText(tr("DEPLOYMENTS"));
+    d_tiles_->tile(QStringLiteral("ret"))->set_label(tr("NET RETURN"));
+    d_tiles_->tile(QStringLiteral("sharpe"))->set_label(tr("SHARPE"));
+    d_tiles_->tile(QStringLiteral("mdd"))->set_label(tr("MAX DD"));
+    d_tiles_->tile(QStringLiteral("trades"))->set_label(tr("TRADES"));
 
-    model_->set_headers({slv_tr("NAME"), slv_tr("CATEGORY"), slv_tr("INSTRUMENT"), slv_tr("TF"), slv_tr("ENTRY RULE"),
-                         slv_tr("RETURN"), slv_tr("SHARPE"), slv_tr("MAX DD"), slv_tr("AS OF"), slv_tr("STATUS"),
-                         slv_tr("UPDATED")});
-    status_->set_text(QStringLiteral("data"), slv_tr("LIBRARY · this computer"));
-    status_->set_tooltip(QStringLiteral("data"), slv_tr("Saved strategies and the curated library, stored locally"));
+    model_->set_headers({tr("NAME"), tr("CATEGORY"), tr("INSTRUMENT"), tr("TF"), tr("ENTRY RULE"),
+                         tr("RETURN"), tr("SHARPE"), tr("MAX DD"), tr("AS OF"), tr("STATUS"),
+                         tr("UPDATED")});
+    status_->set_text(QStringLiteral("data"), tr("LIBRARY · this computer"));
+    status_->set_tooltip(QStringLiteral("data"), tr("Saved strategies and the curated library, stored locally"));
 }
 
 void StrategyLibraryView::changeEvent(QEvent* event) {
@@ -599,7 +599,7 @@ void StrategyLibraryView::set_strategies(const QVector<AlgoStrategy>& strategies
     fill_categories();
     rebuild_rows();
     status_->set_text(QStringLiteral("asof"),
-                      slv_tr("loaded %1").arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm"))));
+                      tr("loaded %1").arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm"))));
     kit::set_state(status_, kit::RunState::Ready);
 }
 
@@ -629,14 +629,14 @@ void StrategyLibraryView::set_last_backtest(const QString& strategy_id, const QJ
 void StrategyLibraryView::show_loading() {
     loaded_ = false;
     stack_->setCurrentIndex(kSlvPageLoading);
-    kit::set_state(status_, kit::RunState::Running, slv_tr("LOADING"));
+    kit::set_state(status_, kit::RunState::Running, tr("LOADING"));
     update_detail();
     update_actions();
 }
 
 void StrategyLibraryView::show_error(const QString& message) {
     state_kind_ = QStringLiteral("error");
-    state_->apply(ui::EmptyState::error_spec(message, slv_tr("Could not load your strategies")));
+    state_->apply(ui::EmptyState::error_spec(message, tr("Could not load your strategies")));
     stack_->setCurrentIndex(kSlvPageState);
     kit::set_state(status_, kit::RunState::Failed);
 }
@@ -658,7 +658,7 @@ void StrategyLibraryView::fill_categories() {
     cats.sort(Qt::CaseInsensitive);
     QSignalBlocker block(category_);
     category_->clear();
-    category_->addItem(slv_tr("All"));
+    category_->addItem(tr("All"));
     category_->addItems(cats);
     const int idx = keep.isEmpty() ? 0 : category_->findText(keep);
     category_->setCurrentIndex(idx >= 0 ? idx : 0);
@@ -675,15 +675,15 @@ void StrategyLibraryView::rebuild_rows() {
         const QJsonObject& b = s.last_backtest;
         const QString bt_symbol = b.value(QStringLiteral("symbol")).toString();
         if (s.instrument_type == QLatin1String("option")) {
-            r.instrument = slv_tr("OPTIONS");
-            r.instrument_tip = slv_tr("Option legs on an underlying (deploy from the Builder)");
+            r.instrument = tr("OPTIONS");
+            r.instrument_tip = tr("Option legs on an underlying (deploy from the Builder)");
         } else if (s.instrument_type == QLatin1String("future")) {
-            r.instrument = slv_tr("FUTURES");
-            r.instrument_tip = slv_tr("Futures legs on an underlying (deploy from the Builder)");
+            r.instrument = tr("FUTURES");
+            r.instrument_tip = tr("Futures legs on an underlying (deploy from the Builder)");
         } else {
             r.instrument = bt_symbol.isEmpty() ? kit::dash() : bt_symbol;
-            r.instrument_tip = bt_symbol.isEmpty() ? slv_tr("Not backtested yet — any symbol")
-                                                   : slv_tr("Last backtested on %1").arg(bt_symbol);
+            r.instrument_tip = bt_symbol.isEmpty() ? tr("Not backtested yet — any symbol")
+                                                   : tr("Last backtested on %1").arg(bt_symbol);
         }
         r.tf = s.timeframe.toUpper() + (s.entry_side == QLatin1String("SELL") ? QStringLiteral(" ↓") : QString());
         r.rules = rules::rules_sentence(s.entry_conditions, s.entry_logic, rules::Side::Entry);
@@ -702,27 +702,27 @@ void StrategyLibraryView::rebuild_rows() {
         if (it == deployments_.constEnd() || it->total == 0) {
             r.status = kit::dash();
             r.status_tone = kit::Tone::Dim;
-            r.status_tip = slv_tr("Never deployed");
+            r.status_tip = tr("Never deployed");
         } else {
             QStringList pnl;
             for (auto p = it->pnl_by_ccy.constBegin(); p != it->pnl_by_ccy.constEnd(); ++p)
                 pnl << fmt::money_in_column(p.value(), p.key(), live_mixed_, fmt::Compact::None, -1, true);
             if (it->live_running > 0) {
-                r.status = slv_tr("▶ %1 LIVE").arg(it->live_running);
+                r.status = tr("▶ %1 LIVE").arg(it->live_running);
                 if (it->running > it->live_running)
-                    r.status += slv_tr(" · %1 PAPER").arg(it->running - it->live_running);
+                    r.status += tr(" · %1 PAPER").arg(it->running - it->live_running);
                 r.status_tone = kit::Tone::Danger; // real money
                 r.status_rank = 3;
             } else if (it->running > 0) {
-                r.status = slv_tr("▶ %1 PAPER").arg(it->running);
+                r.status = tr("▶ %1 PAPER").arg(it->running);
                 r.status_tone = kit::Tone::Ok;
                 r.status_rank = 2;
             } else {
-                r.status = slv_tr("■ STOPPED");
+                r.status = tr("■ STOPPED");
                 r.status_tone = kit::Tone::Dim;
                 r.status_rank = 1;
             }
-            r.status_tip = slv_tr("%1 deployment(s), %2 running, %3 trades — net P&L (realised + unrealised): %4")
+            r.status_tip = tr("%1 deployment(s), %2 running, %3 trades — net P&L (realised + unrealised): %4")
                                .arg(it->total)
                                .arg(it->running)
                                .arg(it->trades)
@@ -753,7 +753,7 @@ void StrategyLibraryView::update_page() {
         return;
     const int shown = proxy_->rowCount();
     const int total = model_->rowCount();
-    count_->setText(slv_tr("%1 of %2").arg(shown).arg(total));
+    count_->setText(tr("%1 of %2").arg(shown).arg(total));
     list_header_->set_badge(QString::number(shown));
     if (state_kind_ == QLatin1String("error"))
         return;
@@ -761,10 +761,10 @@ void StrategyLibraryView::update_page() {
         if (state_kind_ != QLatin1String("empty")) {
             state_kind_ = QStringLiteral("empty");
             auto spec = ui::EmptyState::no_data_spec(
-                slv_tr("No strategies yet"),
-                slv_tr("Build one in the Builder and press SAVE — it is listed here with its last backtest and its "
-                       "deployments."),
-                slv_tr("OPEN BUILDER"));
+                tr("No strategies yet"),
+                tr("Build one in the Builder and press SAVE — it is listed here with its last backtest and its "
+                   "deployments."),
+                tr("OPEN BUILDER"));
             spec.illustration = true;
             spec.illustration_shape = ui::LoadingSkeleton::Shape::Table;
             state_->apply(spec);
@@ -774,10 +774,10 @@ void StrategyLibraryView::update_page() {
         state_kind_ = QStringLiteral("nomatch");
         const QString text = search_->text().trimmed();
         state_->apply(ui::EmptyState::no_data_spec(
-            slv_tr("No strategy matches"),
-            text.isEmpty() ? slv_tr("Nothing matches these filters.")
-                           : slv_tr("Nothing matches “%1” with these filters.").arg(text),
-            slv_tr("CLEAR FILTERS")));
+            tr("No strategy matches"),
+            text.isEmpty() ? tr("Nothing matches these filters.")
+                           : tr("Nothing matches “%1” with these filters.").arg(text),
+            tr("CLEAR FILTERS")));
         stack_->setCurrentIndex(kSlvPageState);
     } else {
         state_kind_.clear();
@@ -788,7 +788,7 @@ void StrategyLibraryView::update_page() {
         tested += std::isfinite(r.ret) ? 1 : 0;
         running += r.status_rank >= 2 ? 1 : 0;
     }
-    status_->set_text(QStringLiteral("info"), slv_tr("%1 strategies · %2 backtested · %3 deployed and running")
+    status_->set_text(QStringLiteral("info"), tr("%1 strategies · %2 backtested · %3 deployed and running")
                                                    .arg(total)
                                                    .arg(tested)
                                                    .arg(running));
@@ -812,13 +812,13 @@ void StrategyLibraryView::update_ribbon() {
     }
     ui::StatTile* t = ribbon_->tile(QStringLiteral("count"));
     t->set_value(QString::number(rows.size()));
-    t->set_sub_label(slv_tr("%1 yours · %2 library").arg(custom).arg(rows.size() - custom));
+    t->set_sub_label(tr("%1 yours · %2 library").arg(custom).arg(rows.size() - custom));
     t = ribbon_->tile(QStringLiteral("tested"));
     t->set_value(QString::number(tested));
-    t->set_sub_label(slv_tr("%1 never run").arg(rows.size() - tested));
+    t->set_sub_label(tr("%1 never run").arg(rows.size() - tested));
     t = ribbon_->tile(QStringLiteral("running"));
     t->set_value(QString::number(running));
-    t->set_sub_label(live > 0 ? slv_tr("%1 live — real money").arg(live) : slv_tr("paper only"));
+    t->set_sub_label(live > 0 ? tr("%1 live — real money").arg(live) : tr("paper only"));
     t->set_tone(live > 0 ? ui::StatTile::Tone::Warning : ui::StatTile::Tone::Neutral);
     t = ribbon_->tile(QStringLiteral("best"));
     if (best) {
@@ -835,7 +835,7 @@ void StrategyLibraryView::update_ribbon() {
             t->clear_sparkline();
     } else {
         t->set_value(kit::dash());
-        t->set_sub_label(slv_tr("no backtest yet"));
+        t->set_sub_label(tr("no backtest yet"));
         t->set_tone(ui::StatTile::Tone::Neutral);
         t->clear_sparkline();
     }
@@ -850,20 +850,26 @@ void StrategyLibraryView::update_detail() {
     if (!have)
         return;
     d_name_->setText(s.name);
+    const QString inst_type =
+        s.instrument_type == QLatin1String("option")
+            ? tr("option")
+            : (s.instrument_type == QLatin1String("future")
+                   ? tr("future")
+                   : (s.instrument_type.isEmpty() || s.instrument_type == QLatin1String("equity") ? tr("equity")
+                                                                                                : s.instrument_type));
     QStringList meta = {slv_category(s), s.timeframe.toUpper(),
-                        s.entry_side == QLatin1String("SELL") ? slv_tr("short") : slv_tr("long"),
-                        s.instrument_type.isEmpty() ? slv_tr("equity") : s.instrument_type};
+                        s.entry_side == QLatin1String("SELL") ? tr("short") : tr("long"), inst_type};
     if (!s.id.startsWith(QLatin1String("LIB-")) && !s.description.isEmpty())
         meta.prepend(s.description);
     d_meta_->setText(meta.join(QStringLiteral(" · ")));
     d_meta_->setToolTip(s.id);
     d_entry_->setText(rules::rules_sentence(s.entry_conditions, s.entry_logic, rules::Side::Entry));
     d_exit_->setText(rules::rules_sentence(s.exit_conditions, s.exit_logic, rules::Side::Exit));
-    auto pct_or_off = [](double v) { return v > 0 ? fmt::pct(v, 2, false) : slv_tr("off"); };
+    auto pct_or_off = [](double v) { return v > 0 ? fmt::pct(v, 2, false) : StrategyLibraryView::tr("off"); };
     QString costs = s.cost_model.value(QStringLiteral("preset")).toString();
     if (costs.isEmpty())
-        costs = slv_tr("venue default");
-    d_risk_->setText(slv_tr("Stop-loss %1 · take-profit %2 · trailing %3 · size %4 of capital · costs: %5")
+        costs = tr("venue default");
+    d_risk_->setText(tr("Stop-loss %1 · take-profit %2 · trailing %3 · size %4 of capital · costs: %5")
                          .arg(pct_or_off(s.stop_loss), pct_or_off(s.take_profit), pct_or_off(s.trailing_stop),
                               fmt::pct(s.position_size_pct > 0 ? s.position_size_pct : 100.0, 0, false), costs));
 
@@ -871,17 +877,17 @@ void StrategyLibraryView::update_detail() {
     const bool tested = b.contains(QStringLiteral("total_return"));
     d_tiles_->setVisible(tested);
     if (!tested) {
-        d_bt_note_->setText(slv_tr("Not backtested yet — BACKTEST picks a symbol and a period and runs it in the Builder."));
+        d_bt_note_->setText(tr("Not backtested yet — BACKTEST picks a symbol and a period and runs it in the Builder."));
     } else {
         const QDateTime at = slv_parse_time(b.value(QStringLiteral("run_at")).toString());
         const QString ccy = b.value(QStringLiteral("currency")).toString();
-        d_bt_note_->setText(slv_tr("%1 · %2 · as of %3 · %4 · buy & hold %5")
+        d_bt_note_->setText(tr("%1 · %2 · as of %3 · %4 · buy & hold %5")
                                 .arg(b.value(QStringLiteral("symbol")).toString(),
                                      b.value(QStringLiteral("timeframe")).toString(),
                                      at.isValid() ? fmt::calendar_date(at.date(), fmt::DateStyle::Medium) : kit::dash(),
                                      b.value(QStringLiteral("costs_applied")).toBool(true)
-                                         ? slv_tr("net of costs (%1)").arg(b.value(QStringLiteral("cost_preset")).toString())
-                                         : slv_tr("GROSS — no costs"),
+                                         ? tr("net of costs (%1)").arg(b.value(QStringLiteral("cost_preset")).toString())
+                                         : tr("GROSS — no costs"),
                                      std::isfinite(slv_num(b, "benchmark_return"))
                                          ? fmt::pct(slv_num(b, "benchmark_return"), 1, true)
                                          : kit::dash()));
@@ -900,7 +906,7 @@ void StrategyLibraryView::update_detail() {
             t->clear_sparkline();
         t->set_sub_label(ccy.isEmpty() || !std::isfinite(slv_num(b, "final_value"))
                              ? QString()
-                             : slv_tr("final %1").arg(fmt::money(slv_num(b, "final_value"), ccy)));
+                             : tr("final %1").arg(fmt::money(slv_num(b, "final_value"), ccy)));
         const double sharpe = slv_num(b, "sharpe_ratio");
         t = d_tiles_->tile(QStringLiteral("sharpe"));
         t->set_value(std::isfinite(sharpe) ? fmt::number(sharpe, 2) : kit::dash());
@@ -913,19 +919,19 @@ void StrategyLibraryView::update_detail() {
         t = d_tiles_->tile(QStringLiteral("trades"));
         t->set_value(QString::number(b.value(QStringLiteral("total_trades")).toInt()));
         const double wr = slv_num(b, "win_rate");
-        t->set_sub_label(std::isfinite(wr) ? slv_tr("win rate %1").arg(fmt::pct(wr, 0, false)) : QString());
+        t->set_sub_label(std::isfinite(wr) ? tr("win rate %1").arg(fmt::pct(wr, 0, false)) : QString());
     }
 
     const auto it = deployments_.constFind(s.id);
     if (it == deployments_.constEnd() || it->total == 0) {
-        d_dep_->setText(slv_tr("Never deployed. DEPLOY (PAPER) opens the deploy dialog; nothing starts until you "
-                               "confirm it there."));
+        d_dep_->setText(tr("Never deployed. DEPLOY (PAPER) opens the deploy dialog; nothing starts until you "
+                           "confirm it there."));
         kit::set_tone(d_dep_, kit::Tone::Dim);
     } else {
         QStringList pnl;
         for (auto p = it->pnl_by_ccy.constBegin(); p != it->pnl_by_ccy.constEnd(); ++p)
             pnl << fmt::money_in_column(p.value(), p.key(), live_mixed_, fmt::Compact::None, -1, true);
-        d_dep_->setText(slv_tr("%1 deployment(s): %2 running (%3 live), %4 trades · net P&L %5 — see DASHBOARD (Alt+5)")
+        d_dep_->setText(tr("%1 deployment(s): %2 running (%3 live), %4 trades · net P&L %5 — see DASHBOARD (Alt+5)")
                             .arg(it->total)
                             .arg(it->running)
                             .arg(it->live_running)

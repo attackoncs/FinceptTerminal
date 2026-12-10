@@ -18,7 +18,7 @@ class LoadingOverlay : public QWidget {
   public:
     explicit LoadingOverlay(QWidget* parent = nullptr);
 
-    void show_loading(const QString& message = "LOADING\xe2\x80\xa6");
+    void show_loading(const QString& message = tr("LOADING…"));
     void hide_loading();
 
   protected:

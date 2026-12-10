@@ -60,8 +60,8 @@ RmValue rm_in_limits_ccy(double value, const QString& price_ccy, const QString& 
 }
 
 QString rm_missing_rate(const QString& from, const QString& to) {
-    return QStringLiteral("no %1 to %2 exchange rate is available yet (it is being fetched) — order refused; try "
-                          "again in a few seconds")
+    return RiskManager::tr("no %1 to %2 exchange rate is available yet (it is being fetched) — order refused; try "
+                           "again in a few seconds")
         .arg(from, to);
 }
 
@@ -91,11 +91,11 @@ QVector<RiskCheckResult> RiskManager::validate_order(const QString& symbol, cons
     auto value_text = [&]() {
         QString t = rm_money(order_value, value_ccy);
         if (!v.note.isEmpty())
-            t += QStringLiteral(" (%1 at %2)").arg(rm_money(raw_value, price_ccy), v.note);
+            t += RiskManager::tr(" (%1 at %2)").arg(rm_money(raw_value, price_ccy), v.note);
         return t;
     };
     auto unconvertible = [&](const QString& limit_name, double limit) {
-        return QString("%1 %2 is set but the order value %3 cannot be converted: %4")
+        return RiskManager::tr("%1 %2 is set but the order value %3 cannot be converted: %4")
             .arg(limit_name, rm_money(limit, limits_ccy), rm_money(raw_value, price_ccy),
                  rm_missing_rate(price_ccy, limits_ccy));
     };
@@ -116,77 +116,77 @@ QVector<RiskCheckResult> RiskManager::validate_order(const QString& symbol, cons
     // Position size check
     if (limits_.max_position_size > 0 && quantity > limits_.max_position_size) {
         results.append({false, RiskSeverity::Error, "position_size",
-                        QString("Quantity %1 exceeds max %2").arg(quantity).arg(limits_.max_position_size)});
+                        tr("Quantity %1 exceeds max %2").arg(quantity).arg(limits_.max_position_size)});
     } else {
-        results.append({true, RiskSeverity::Info, "position_size", "OK"});
+        results.append({true, RiskSeverity::Info, "position_size", tr("OK")});
     }
 
     // Position value check (a set limit that cannot be evaluated is not a pass)
     if (limits_.max_position_value > 0 && !v.ok) {
         results.append({false, RiskSeverity::Error, "position_value",
-                        unconvertible(QStringLiteral("Max position value"), limits_.max_position_value)});
+                        unconvertible(tr("Max position value"), limits_.max_position_value)});
     } else if (limits_.max_position_value > 0 && order_value > limits_.max_position_value) {
         results.append({false, RiskSeverity::Error, "position_value",
-                        QString("Value %1 exceeds max %2")
+                        tr("Value %1 exceeds max %2")
                             .arg(value_text(), rm_money(limits_.max_position_value, limit_unit))});
     } else {
-        results.append({true, RiskSeverity::Info, "position_value", "OK"});
+        results.append({true, RiskSeverity::Info, "position_value", tr("OK")});
     }
 
     // Single order value check
     if (limits_.max_single_order_value > 0 && !v.ok) {
         results.append({false, RiskSeverity::Error, "order_value",
-                        unconvertible(QStringLiteral("Single order limit"), limits_.max_single_order_value)});
+                        unconvertible(tr("Single order limit"), limits_.max_single_order_value)});
     } else if (limits_.max_single_order_value > 0 && order_value > limits_.max_single_order_value) {
         results.append({false, RiskSeverity::Error, "order_value",
-                        QString("Order value %1 exceeds single order limit %2")
+                        tr("Order value %1 exceeds single order limit %2")
                             .arg(value_text(), rm_money(limits_.max_single_order_value, limit_unit))});
     } else {
-        results.append({true, RiskSeverity::Info, "order_value", "OK"});
+        results.append({true, RiskSeverity::Info, "order_value", tr("OK")});
     }
 
     // Daily trade count check
     if (limits_.max_daily_trades > 0 && eff_trade_count >= limits_.max_daily_trades) {
         results.append(
             {false, RiskSeverity::Warning, "daily_trades",
-             QString("Daily trade count %1 at limit %2").arg(eff_trade_count).arg(limits_.max_daily_trades)});
+             tr("Daily trade count %1 at limit %2").arg(eff_trade_count).arg(limits_.max_daily_trades)});
     } else {
-        results.append({true, RiskSeverity::Info, "daily_trades", "OK"});
+        results.append({true, RiskSeverity::Info, "daily_trades", tr("OK")});
     }
 
     // Daily volume check (the day's volume is recorded in the limits' currency)
     if (limits_.max_daily_volume > 0 && !v.ok) {
         results.append({false, RiskSeverity::Warning, "daily_volume",
-                        unconvertible(QStringLiteral("Daily volume limit"), limits_.max_daily_volume)});
+                        unconvertible(tr("Daily volume limit"), limits_.max_daily_volume)});
     } else if (limits_.max_daily_volume > 0 && eff_volume + order_value > limits_.max_daily_volume) {
         results.append({false, RiskSeverity::Warning, "daily_volume",
-                        QString("Daily volume would exceed the %1 limit")
+                        tr("Daily volume would exceed the %1 limit")
                             .arg(rm_money(limits_.max_daily_volume, limit_unit))});
     } else {
-        results.append({true, RiskSeverity::Info, "daily_volume", "OK"});
+        results.append({true, RiskSeverity::Info, "daily_volume", tr("OK")});
     }
 
     // Daily loss limit check (realized P&L is recorded in the limits' currency)
     if (limits_.daily_loss_limit > 0 && eff_realized_pnl < -limits_.daily_loss_limit) {
         results.append({false, RiskSeverity::Critical, "daily_loss",
-                        QString("Daily loss %1 exceeds limit %2")
+                        tr("Daily loss %1 exceeds limit %2")
                             .arg(rm_money(-eff_realized_pnl, limits_ccy), rm_money(limits_.daily_loss_limit, limits_ccy))});
     } else {
-        results.append({true, RiskSeverity::Info, "daily_loss", "OK"});
+        results.append({true, RiskSeverity::Info, "daily_loss", tr("OK")});
     }
 
     // Blocked symbol check
     if (limits_.blocked_symbols.contains(symbol, Qt::CaseInsensitive)) {
-        results.append({false, RiskSeverity::Critical, "blocked_symbol", QString("Symbol %1 is blocked").arg(symbol)});
+        results.append({false, RiskSeverity::Critical, "blocked_symbol", tr("Symbol %1 is blocked").arg(symbol)});
     } else {
-        results.append({true, RiskSeverity::Info, "blocked_symbol", "OK"});
+        results.append({true, RiskSeverity::Info, "blocked_symbol", tr("OK")});
     }
 
     // Short selling check
     if (side == "sell" && !limits_.allow_short_selling) {
-        results.append({false, RiskSeverity::Error, "short_selling", "Short selling is not allowed"});
+        results.append({false, RiskSeverity::Error, "short_selling", tr("Short selling is not allowed")});
     } else {
-        results.append({true, RiskSeverity::Info, "short_selling", "OK"});
+        results.append({true, RiskSeverity::Info, "short_selling", tr("OK")});
     }
 
     return results;
@@ -237,7 +237,7 @@ void RiskManager::record_trade(double pnl, double volume) {
         breach.severity = level;
         breach.check_name = "daily_stats";
         const QString ccy = limits_.limits_currency.trimmed().toUpper();
-        breach.message = QString("PnL: %1, Trades: %2, Volume: %3")
+        breach.message = tr("PnL: %1, Trades: %2, Volume: %3")
                              .arg(rm_money(daily_stats_.realized_pnl, ccy))
                              .arg(daily_stats_.trade_count)
                              .arg(rm_money(daily_stats_.volume, ccy));

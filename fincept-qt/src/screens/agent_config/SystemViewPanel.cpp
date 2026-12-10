@@ -393,8 +393,8 @@ void SystemViewPanel::setup_connections() {
             err->setStyleSheet(QString("color:%1;font-size:" + fincept::ui::fonts::px(-3) + "px;").arg(ui::colors::DANGER()));
             tools_list_layout_->addWidget(err);
         } else if (ctx == QLatin1String("system_info")) {
-            version_label_->setText("N/A");
-            framework_label_->setText("N/A");
+            version_label_->setText(tr("N/A"));
+            framework_label_->setText(tr("N/A"));
             // Keep the info grid at index 0; replace any feature badges with the error.
             while (features_layout_->count() > 1) {
                 auto* item = features_layout_->takeAt(1);

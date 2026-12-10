@@ -1559,12 +1559,12 @@ void StrategyBuilderPanel::on_deploy() {
                     deployment.symbol,
                     ui::algo::algo_currency_for(deployment.symbol, deployment.exchange, deployment.broker_id));
                 QStringList warns;
-                scan_unreachable(strat.entry_conditions, tr("Entry"), cur_price, inst, warns);
-                scan_unreachable(strat.exit_conditions, tr("Exit"), cur_price, inst, warns);
+                scan_unreachable(strat.entry_conditions, StrategyBuilderPanel::tr("Entry"), cur_price, inst, warns);
+                scan_unreachable(strat.exit_conditions, StrategyBuilderPanel::tr("Exit"), cur_price, inst, warns);
                 if (!warns.isEmpty()) {
                     const auto btn = QMessageBox::warning(
-                        self.data(), tr("Deploy — check conditions"),
-                        tr("%1 is at %2, but some rules may never trigger:\n\n%3\n\nDeploy anyway?")
+                        self.data(), StrategyBuilderPanel::tr("Deploy — check conditions"),
+                        StrategyBuilderPanel::tr("%1 is at %2, but some rules may never trigger:\n\n%3\n\nDeploy anyway?")
                             .arg(deployment.symbol, fmt::price_with_symbol(cur_price, inst), warns.join("\n\n")),
                         QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
                     if (!self || btn != QMessageBox::Yes)
@@ -1576,9 +1576,9 @@ void StrategyBuilderPanel::on_deploy() {
             if (algo_ns::AlgoEngine::instance().has_active_duplicate(deployment.strategy_id, deployment.symbol,
                                                                      deployment.mode, deployment.entry_side)) {
                 const auto btn =
-                    QMessageBox::question(self.data(), tr("Already deployed"),
-                                          tr("An identical deployment is already running:\n\n%1 · %2 · %3 · %4\n\n"
-                                             "Deploy another copy anyway?")
+                    QMessageBox::question(self.data(), StrategyBuilderPanel::tr("Already deployed"),
+                                          StrategyBuilderPanel::tr("An identical deployment is already running:\n\n%1 · %2 · %3 · %4\n\n"
+                                                                   "Deploy another copy anyway?")
                                               .arg(deployment.strategy_name, deployment.symbol,
                                                    deployment.mode.toUpper(), deployment.entry_side),
                                           QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);

@@ -155,8 +155,9 @@ void ExcelScreen::build_ui() {
                                    .arg(colors::TEXT_PRIMARY()));
 
     // Add initial sheet
-    auto* sheet1 = new SpreadsheetWidget("Sheet1", 100, 26, sheet_tabs_);
-    sheet_tabs_->addTab(sheet1, "Sheet1");
+    const QString initial_sheet = tr("Sheet1");
+    auto* sheet1 = new SpreadsheetWidget(initial_sheet, 100, 26, sheet_tabs_);
+    sheet_tabs_->addTab(sheet1, initial_sheet);
     watch_sheet(sheet1);
 
     connect(sheet_tabs_, &QTabWidget::currentChanged, this, &ExcelScreen::on_tab_changed);
@@ -1173,11 +1174,11 @@ QString ExcelScreen::generate_sheet_name() const {
         return false;
     };
     for (int n = sheet_tabs_->count() + 1; n <= 999; ++n) {
-        const QString name = QString("Sheet%1").arg(n);
+        const QString name = tr("Sheet%1").arg(n);
         if (!taken(name))
             return name;
     }
-    return QString("Sheet%1").arg(QDateTime::currentMSecsSinceEpoch());
+    return tr("Sheet%1").arg(QDateTime::currentMSecsSinceEpoch());
 }
 
 void ExcelScreen::update_status() {

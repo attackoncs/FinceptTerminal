@@ -4,6 +4,7 @@
 
 #include "services/harness/parsers/GeminiStreamParser.h"
 
+#include <QCoreApplication>
 #include <QJsonObject>
 #include <QJsonValue>
 
@@ -57,21 +58,24 @@ QVector<gsp_cad::AgentEvent> GeminiStreamParser::parse_line(const QString& line)
             facts_.model = model.left(200);
         QStringList lines;
         if (!model.isEmpty())
-            lines << QStringLiteral("model: ") + model;
+            lines << QCoreApplication::translate("GeminiStreamParser", "model: %1").arg(model);
         if (!sid.isEmpty())
-            lines << QStringLiteral("session: ") + sid;
-        out.append(gsp_sps::make_event(gsp_cad::EventKind::Status,
-                                       model.isEmpty() ? QStringLiteral("Session started")
-                                                       : QStringLiteral("Session started · ") + model,
-                                       lines.join(QLatin1Char('\n')), false, {}, trimmed));
+            lines << QCoreApplication::translate("GeminiStreamParser", "session: %1").arg(sid);
+        out.append(gsp_sps::make_event(
+            gsp_cad::EventKind::Status,
+            model.isEmpty() ? QCoreApplication::translate("GeminiStreamParser", "Session started")
+                            : QCoreApplication::translate("GeminiStreamParser", "Session started · %1").arg(model),
+            lines.join(QLatin1Char('\n')), false, {}, trimmed));
     } else if (type == QLatin1String("tool_use")) {
         const QString id = o.value(QStringLiteral("tool_id")).toString().left(200);
         const QString name = o.value(QStringLiteral("tool_name")).toString();
         if (!id.isEmpty())
             tool_names_.insert(id, name);
         ++facts_.tool_calls;
-        out.append(gsp_sps::make_event(gsp_cad::EventKind::ToolCall, name.isEmpty() ? QStringLiteral("Tool call") : name,
-                                       gsp_sps::compact_json(o.value(QStringLiteral("parameters"))), false, id));
+        out.append(gsp_sps::make_event(
+            gsp_cad::EventKind::ToolCall,
+            name.isEmpty() ? QCoreApplication::translate("GeminiStreamParser", "Tool call") : name,
+            gsp_sps::compact_json(o.value(QStringLiteral("parameters"))), false, id));
     } else if (type == QLatin1String("tool_result")) {
         const QString id = o.value(QStringLiteral("tool_id")).toString().left(200);
         const bool failed = o.value(QStringLiteral("status")).toString() == QLatin1String("error");
@@ -79,25 +83,30 @@ QVector<gsp_cad::AgentEvent> GeminiStreamParser::parse_line(const QString& line)
         if (body.isEmpty() && gsp_sps::has_json_value(o.value(QStringLiteral("error"))))
             body = error_text(o.value(QStringLiteral("error")));
         if (body.isEmpty())
-            body = failed ? QStringLiteral("(failed)") : QStringLiteral("(no output)");
+            body = failed ? QCoreApplication::translate("GeminiStreamParser", "(failed)")
+                          : QCoreApplication::translate("GeminiStreamParser", "(no output)");
         const QString name = tool_names_.value(id);
-        out.append(gsp_sps::make_event(gsp_cad::EventKind::ToolResult,
-                                       name.isEmpty() ? QStringLiteral("Tool result") : name, body, failed, id));
+        out.append(gsp_sps::make_event(
+            gsp_cad::EventKind::ToolResult,
+            name.isEmpty() ? QCoreApplication::translate("GeminiStreamParser", "Tool result") : name, body, failed,
+            id));
     } else if (type == QLatin1String("error")) {
         const QString message = o.value(QStringLiteral("message")).toString();
         const bool warning = o.value(QStringLiteral("severity")).toString() == QLatin1String("warning");
         if (!warning)
             facts_.last_error = message.left(2000);
-        out.append(gsp_sps::make_event(warning ? gsp_cad::EventKind::Status : gsp_cad::EventKind::Error,
-                                       warning ? QStringLiteral("Warning") : QStringLiteral("Error"), message, !warning, {},
-                                       trimmed));
+        out.append(gsp_sps::make_event(
+            warning ? gsp_cad::EventKind::Status : gsp_cad::EventKind::Error,
+            warning ? QCoreApplication::translate("GeminiStreamParser", "Warning")
+                    : QCoreApplication::translate("GeminiStreamParser", "Error"),
+            message, !warning, {}, trimmed));
     } else if (type == QLatin1String("result")) {
         on_result(o, trimmed, out);
     } else {
-        out.append(gsp_sps::make_event(gsp_cad::EventKind::Status,
-                                       type.isEmpty() ? QStringLiteral("Event") : type.left(60),
-                                       gsp_sps::json_summary(o, {QStringLiteral("type"), QStringLiteral("timestamp")}, 4096),
-                                       false, {}, trimmed));
+        out.append(gsp_sps::make_event(
+            gsp_cad::EventKind::Status,
+            type.isEmpty() ? QCoreApplication::translate("GeminiStreamParser", "Event") : type.left(60),
+            gsp_sps::json_summary(o, {QStringLiteral("type"), QStringLiteral("timestamp")}, 4096), false, {}, trimmed));
     }
     return out;
 }
@@ -117,14 +126,15 @@ void GeminiStreamParser::on_message(const QJsonObject& o, const QString& raw, QV
     }
     if (role != QLatin1String("assistant")) {
         flush(out);
-        out.append(gsp_sps::make_event(gsp_cad::EventKind::Status, QStringLiteral("Message · ") + role.left(40), content,
-                                       false, {}, raw));
+        out.append(gsp_sps::make_event(gsp_cad::EventKind::Status,
+                                       QCoreApplication::translate("GeminiStreamParser", "Message · %1").arg(role.left(40)),
+                                       content, false, {}, raw));
         return;
     }
     if (o.value(QStringLiteral("delta")).toBool(false)) {
         if (!acc_.active())
             acc_.start(gsp_cad::EventKind::Text, QStringLiteral("msg-%1").arg(++message_counter_),
-                       QStringLiteral("Assistant"));
+                       QCoreApplication::translate("GeminiStreamParser", "Assistant"));
         if (auto ev = acc_.append(content))
             out.append(*ev);
         return;
@@ -145,7 +155,8 @@ void GeminiStreamParser::on_message(const QJsonObject& o, const QString& raw, QV
     if (content.trimmed().isEmpty())
         return;
     facts_.final_text = content;
-    out.append(gsp_sps::make_event(gsp_cad::EventKind::Text, QStringLiteral("Assistant"), content, false, key));
+    out.append(gsp_sps::make_event(gsp_cad::EventKind::Text,
+                                   QCoreApplication::translate("GeminiStreamParser", "Assistant"), content, false, key));
 }
 
 void GeminiStreamParser::on_result(const QJsonObject& o, const QString& raw, QVector<gsp_cad::AgentEvent>& out) {
@@ -155,14 +166,17 @@ void GeminiStreamParser::on_result(const QJsonObject& o, const QString& raw, QVe
     facts_.result_is_error = !ok;
     if (ok) {
         if (!facts_.final_text.trimmed().isEmpty())
-            out.append(gsp_sps::make_event(gsp_cad::EventKind::Final, QStringLiteral("Result"), facts_.final_text));
+            out.append(gsp_sps::make_event(gsp_cad::EventKind::Final,
+                                           QCoreApplication::translate("GeminiStreamParser", "Result"), facts_.final_text));
     } else {
         QString message = error_text(o.value(QStringLiteral("error")));
         if (message.trimmed().isEmpty())
-            message = QStringLiteral("Gemini CLI reported status “%1”.").arg(status.isEmpty() ? QStringLiteral("?") : status.left(40));
+            message = QCoreApplication::translate("GeminiStreamParser", "Gemini CLI reported status “%1”.")
+                          .arg(status.isEmpty() ? QStringLiteral("?") : status.left(40));
         facts_.result_error = message.left(4000);
-        out.append(gsp_sps::make_event(gsp_cad::EventKind::Error, QStringLiteral("Run ended — error"), message, true, {},
-                                       raw));
+        out.append(gsp_sps::make_event(gsp_cad::EventKind::Error,
+                                       QCoreApplication::translate("GeminiStreamParser", "Run ended — error"), message,
+                                       true, {}, raw));
     }
 
     const QJsonObject stats = o.value(QStringLiteral("stats")).toObject();
@@ -173,18 +187,23 @@ void GeminiStreamParser::on_result(const QJsonObject& o, const QString& raw, QVe
     facts_.output_tokens = gsp_sps::json_count(stats, {"output_tokens"});
     facts_.cached_tokens = gsp_sps::json_count(stats, {"cached"});
     QStringList parts;
-    parts << QStringLiteral("input %1 tok").arg(gsp_sps::grouped_number(facts_.input_tokens));
+    parts << QCoreApplication::translate("GeminiStreamParser", "input %1 tok")
+                 .arg(gsp_sps::grouped_number(facts_.input_tokens));
     if (facts_.cached_tokens > 0)
-        parts << QStringLiteral("cached %1").arg(gsp_sps::grouped_number(facts_.cached_tokens));
-    parts << QStringLiteral("output %1 tok").arg(gsp_sps::grouped_number(facts_.output_tokens));
+        parts << QCoreApplication::translate("GeminiStreamParser", "cached %1")
+                     .arg(gsp_sps::grouped_number(facts_.cached_tokens));
+    parts << QCoreApplication::translate("GeminiStreamParser", "output %1 tok")
+                 .arg(gsp_sps::grouped_number(facts_.output_tokens));
     const qint64 calls = gsp_sps::json_count(stats, {"tool_calls"});
     if (calls > 0)
-        parts << QStringLiteral("%1 tool calls").arg(calls);
+        parts << QCoreApplication::translate("GeminiStreamParser", "%1 tool calls").arg(calls);
     const qint64 duration_ms = gsp_sps::json_count(stats, {"duration_ms"});
     if (duration_ms > 0)
-        parts << QStringLiteral("%1 s").arg(static_cast<double>(duration_ms) / 1000.0, 0, 'f', 1);
-    out.append(gsp_sps::make_event(gsp_cad::EventKind::Usage, QStringLiteral("Usage"), parts.join(QStringLiteral(" · ")),
-                                   false, {}, gsp_sps::compact_json(stats)));
+        parts << QCoreApplication::translate("GeminiStreamParser", "%1 s")
+                     .arg(static_cast<double>(duration_ms) / 1000.0, 0, 'f', 1);
+    out.append(gsp_sps::make_event(gsp_cad::EventKind::Usage,
+                                   QCoreApplication::translate("GeminiStreamParser", "Usage"),
+                                   parts.join(QStringLiteral(" · ")), false, {}, gsp_sps::compact_json(stats)));
 }
 
 void GeminiStreamParser::flush(QVector<gsp_cad::AgentEvent>& out) {

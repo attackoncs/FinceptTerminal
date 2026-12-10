@@ -25,7 +25,7 @@ void TradingNotificationBridge::install() {
 
     sub_placed_ = bus.subscribe(this, events::kOrderPlaced, [](const QVariantMap& d) {
         NotificationRequest req;
-        req.title = "Order Placed";
+        req.title = TradingNotificationBridge::tr("Order Placed");
         req.message = QString("%1 %2 %3 %4 (%5) — %6")
                           .arg(d.value("action").toString(), QString::number(d.value("quantity").toDouble()),
                                d.value("symbol").toString(), d.value("exchange").toString(),
@@ -37,7 +37,7 @@ void TradingNotificationBridge::install() {
 
     sub_failed_ = bus.subscribe(this, events::kOrderFailed, [](const QVariantMap& d) {
         NotificationRequest req;
-        req.title = "Order Failed";
+        req.title = TradingNotificationBridge::tr("Order Failed");
         req.message =
             QString("%1 %2 — %3")
                 .arg(d.value("order_type").toString(), d.value("symbol").toString(), d.value("error").toString());
@@ -48,8 +48,8 @@ void TradingNotificationBridge::install() {
 
     sub_cancelled_ = bus.subscribe(this, events::kAllOrdersCancelled, [](const QVariantMap& d) {
         NotificationRequest req;
-        req.title = "All Orders Cancelled";
-        req.message = QString("%1 cancelled, %2 failed (%3)")
+        req.title = TradingNotificationBridge::tr("All Orders Cancelled");
+        req.message = TradingNotificationBridge::tr("%1 cancelled, %2 failed (%3)")
                           .arg(d.value("canceled_count").toInt())
                           .arg(d.value("failed_count").toInt())
                           .arg(d.value("mode").toString());
@@ -60,8 +60,8 @@ void TradingNotificationBridge::install() {
 
     sub_closed_ = bus.subscribe(this, events::kAllPositionsClosed, [](const QVariantMap& d) {
         NotificationRequest req;
-        req.title = "All Positions Squared Off";
-        req.message = QString("%1 closed, %2 failed (%3)")
+        req.title = TradingNotificationBridge::tr("All Positions Squared Off");
+        req.message = TradingNotificationBridge::tr("%1 closed, %2 failed (%3)")
                           .arg(d.value("closed_count").toInt())
                           .arg(d.value("failed_count").toInt())
                           .arg(d.value("mode").toString());
@@ -72,8 +72,8 @@ void TradingNotificationBridge::install() {
 
     sub_basket_ = bus.subscribe(this, events::kBasketCompleted, [](const QVariantMap& d) {
         NotificationRequest req;
-        req.title = "Basket Order Completed";
-        req.message = QString("%1: %2/%3 placed (%4 failed)")
+        req.title = TradingNotificationBridge::tr("Basket Order Completed");
+        req.message = TradingNotificationBridge::tr("%1: %2/%3 placed (%4 failed)")
                           .arg(d.value("strategy").toString())
                           .arg(d.value("successful").toInt())
                           .arg(d.value("total").toInt())

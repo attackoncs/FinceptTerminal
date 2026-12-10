@@ -23,10 +23,6 @@ QColor ncp_token(const fincept::ui::ColorToken& t) {
     return QColor(t.get());
 }
 
-QString ncp_tr(const char* text) {
-    return QCoreApplication::translate("NotesBoard", text);
-}
-
 /// Up to `max_lines` lines of `text` within `width`: each but the last broken at
 /// a space, the last elided.
 QStringList ncp_wrap(const QString& text, const QFontMetrics& fm, int width, int max_lines) {
@@ -98,30 +94,30 @@ QColor status_color(const QString& status) {
 QString status_label(const QString& status) {
     namespace nb = fincept::notes_board;
     if (status == nb::kStatusIdea)
-        return ncp_tr("IDEA");
+        return QCoreApplication::translate("NotesBoard", "IDEA");
     if (status == nb::kStatusResearching)
-        return ncp_tr("RESEARCHING");
+        return QCoreApplication::translate("NotesBoard", "RESEARCHING");
     if (status == nb::kStatusActive)
-        return ncp_tr("ACTIVE / IN POSITION");
+        return QCoreApplication::translate("NotesBoard", "ACTIVE / IN POSITION");
     if (status == nb::kStatusReview)
-        return ncp_tr("REVIEW");
+        return QCoreApplication::translate("NotesBoard", "REVIEW");
     if (status == nb::kStatusClosed)
-        return ncp_tr("CLOSED");
+        return QCoreApplication::translate("NotesBoard", "CLOSED");
     if (status == QLatin1String("ARCHIVED"))
-        return ncp_tr("ARCHIVED");
+        return QCoreApplication::translate("NotesBoard", "ARCHIVED");
     return status.toUpper();
 }
 
 QString priority_label(const QString& code) {
     if (code == QLatin1String("CRITICAL"))
-        return ncp_tr("CRITICAL");
+        return QCoreApplication::translate("NotesBoard", "CRITICAL");
     if (code == QLatin1String("HIGH"))
-        return ncp_tr("HIGH");
+        return QCoreApplication::translate("NotesBoard", "HIGH");
     if (code == QLatin1String("MEDIUM"))
-        return ncp_tr("MEDIUM");
+        return QCoreApplication::translate("NotesBoard", "MEDIUM");
     if (code == QLatin1String("LOW"))
-        return ncp_tr("LOW");
-    return ncp_tr("NO PRIORITY");
+        return QCoreApplication::translate("NotesBoard", "LOW");
+    return QCoreApplication::translate("NotesBoard", "NO PRIORITY");
 }
 
 // ── Metrics ──────────────────────────────────────────────────────────────────
@@ -336,7 +332,8 @@ void paint_card(QPainter* p, const QRect& r, const NoteEntry& e, const CardMetri
         p->drawText(QRect(tx, y, w, ft.height()), Qt::AlignLeft | Qt::AlignVCenter, star);
         tx += w + std::max(3, ft.averageCharWidth() / 2);
     }
-    const QString title = e.note.title.isEmpty() ? ncp_tr("Untitled note") : e.note.title;
+    const QString title =
+        e.note.title.isEmpty() ? QCoreApplication::translate("NotesBoard", "Untitled note") : e.note.title;
     paint_highlighted(p, QRect(tx, y, std::max(0, title_right - tx), ft.height()), m.title,
                       e.note.title.isEmpty() ? ncp_token(colors::TEXT_TERTIARY) : ncp_token(colors::TEXT_PRIMARY), title,
                       highlight);
@@ -356,7 +353,8 @@ void paint_card(QPainter* p, const QRect& r, const NoteEntry& e, const CardMetri
     if (e.preview.isEmpty()) {
         p->setFont(m.preview);
         p->setPen(ncp_token(colors::TEXT_TERTIARY));
-        p->drawText(QRect(left, y, text_w, fp.height()), Qt::AlignLeft | Qt::AlignVCenter, ncp_tr("No text"));
+        p->drawText(QRect(left, y, text_w, fp.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                    QCoreApplication::translate("NotesBoard", "No text"));
     } else {
         const QStringList lines = ncp_wrap(e.preview, fp, text_w, preview_lines);
         for (int i = 0; i < lines.size() && i < preview_lines; ++i)
@@ -435,16 +433,19 @@ void paint_card(QPainter* p, const QRect& r, const NoteEntry& e, const CardMetri
         QVector<Badge> badges; // right to left
         const QString sent = e.note.sentiment.trimmed().toUpper();
         if (sent == QLatin1String("BULLISH"))
-            badges << Badge{QStringLiteral("▲ ") + ncp_tr("BULL"), ncp_token(colors::POSITIVE)};
+            badges << Badge{QStringLiteral("▲ ") + QCoreApplication::translate("NotesBoard", "BULL"),
+                            ncp_token(colors::POSITIVE)};
         else if (sent == QLatin1String("BEARISH"))
-            badges << Badge{QStringLiteral("▼ ") + ncp_tr("BEAR"), ncp_token(colors::NEGATIVE)};
+            badges << Badge{QStringLiteral("▼ ") + QCoreApplication::translate("NotesBoard", "BEAR"),
+                            ncp_token(colors::NEGATIVE)};
         if (e.linked)
-            badges << Badge{QStringLiteral("⇄ ") + ncp_tr("CHAT"), ncp_token(colors::CYAN)};
+            badges << Badge{QStringLiteral("⇄ ") + QCoreApplication::translate("NotesBoard", "CHAT"),
+                            ncp_token(colors::CYAN)};
         if (e.review.isValid() && is_open(e)) {
             if (e.review < today)
-                badges << Badge{ncp_tr("OVERDUE"), ncp_token(colors::DANGER), true};
+                badges << Badge{QCoreApplication::translate("NotesBoard", "OVERDUE"), ncp_token(colors::DANGER), true};
             else if (e.review == today)
-                badges << Badge{ncp_tr("DUE"), ncp_token(colors::WARNING), true};
+                badges << Badge{QCoreApplication::translate("NotesBoard", "DUE"), ncp_token(colors::WARNING), true};
             else
                 badges << Badge{QStringLiteral("◷ ") + e.review.toString(QStringLiteral("MMM d")),
                                 ncp_token(colors::TEXT_TERTIARY)};
@@ -452,7 +453,7 @@ void paint_card(QPainter* p, const QRect& r, const NoteEntry& e, const CardMetri
         if (st.show_status && !e.note.is_archived)
             badges << Badge{status_label(e.meta.status).section(QLatin1Char(' '), 0, 0), status_color(e.meta.status)};
         if (e.note.is_archived)
-            badges << Badge{ncp_tr("ARCHIVED"), ncp_token(colors::TEXT_TERTIARY)};
+            badges << Badge{QCoreApplication::translate("NotesBoard", "ARCHIVED"), ncp_token(colors::TEXT_TERTIARY)};
         p->setFont(m.meta);
         int bx = right + 1;
         const int line_h = fm.height();

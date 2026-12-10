@@ -391,8 +391,9 @@ static constexpr const char* kPyRunnerCancelledProp = "fincept_cancelled";
 static constexpr const char* kPyRunnerOutputCappedProp = "fincept_output_capped";
 
 static QString pyrunner_output_capped_message() {
-    return QStringLiteral("The script printed more output than allowed and was stopped. Ask it for less data "
-                          "(fewer symbols, a shorter period, a summary option).");
+    return PythonRunner::tr(
+        "The script printed more output than allowed and was stopped. Ask it for less data "
+        "(fewer symbols, a shorter period, a summary option).");
 }
 
 static int default_timeout_for_script(const QString& script) {
@@ -448,7 +449,7 @@ static bool extract_error_envelope(const QJsonDocument& doc, QString* out) {
             return false;
         msg = obj.value(QLatin1String("message")).toString().trimmed();
         if (msg.isEmpty())
-            msg = QStringLiteral("Script reported an error");
+            msg = PythonRunner::tr("Script reported an error");
     } else if (err.isString())
         msg = err.toString();
     else if (err.isObject()) {
@@ -943,7 +944,7 @@ void PythonRunner::run_with_options(const QString& script, const QStringList& ar
 
     QString script_path = scripts_dir_ + "/" + script;
     if (!QFileInfo::exists(script_path)) {
-        cb({false, {}, "Script not found: " + script_path, -1});
+        cb({false, {}, tr("Script not found: %1").arg(script_path), -1});
         return;
     }
 
@@ -1007,7 +1008,7 @@ void PythonRunner::run_code(const QString& code, Callback cb) {
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         LOG_ERROR("Python", QString("Temp script file could not be created path=%1 error=\"%2\"")
                                 .arg(privacy::redact_home(temp_path), file.errorString()));
-        cb({false, {}, "Failed to create temp script file", -1});
+        cb({false, {}, tr("Failed to create temp script file"), -1});
         return;
     }
     file.write(code.toUtf8());

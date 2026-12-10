@@ -7,6 +7,7 @@
 #include "services/workflow/NodeRegistry.h"
 #include "storage/repositories/DataSourceRepository.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QProcess>
@@ -71,7 +72,7 @@ void register_datasource_nodes(NodeRegistry& registry) {
         QVector<ParamDef> parameters;
         // First parameter: Saved Connection selector
         parameters.append({.key = "connection_id",
-                           .label = "Saved Connection",
+                           .label = QCoreApplication::translate("WorkflowNodes", "Saved Connection"),
                            .type = "datasource_connection_select",
                            .default_value = "",
                            .options = {},
@@ -81,14 +82,14 @@ void register_datasource_nodes(NodeRegistry& registry) {
         if (live) {
             // What to fetch: the catalogue connector's commands, with the default preselected.
             parameters.append({.key = "command",
-                               .label = "Command",
+                               .label = QCoreApplication::translate("WorkflowNodes", "Command"),
                                .type = "select",
                                .default_value = live->default_command,
                                .options = live->command_names(),
                                .placeholder = "",
                                .required = false});
             parameters.append({.key = "args",
-                               .label = "Arguments (space-separated)",
+                               .label = QCoreApplication::translate("WorkflowNodes", "Arguments (space-separated)"),
                                .type = "string",
                                .default_value = live->default_args.join(QLatin1Char(' ')),
                                .options = {},
@@ -131,23 +132,29 @@ void register_datasource_nodes(NodeRegistry& registry) {
 
         QString description = c.description;
         if (live)
-            description += QStringLiteral(" Fetches live data through the %1 connector; the API key comes from "
-                                          "Settings › Credentials (saving a connection stores its key there).")
+            description += QCoreApplication::translate(
+                               "WorkflowNodes",
+                               " Fetches live data through the %1 connector; the API key comes from "
+                               "Settings › Credentials (saving a connection stores its key there).")
                                .arg(live->name);
         else
-            description += QStringLiteral(" (No live data connector behind this node yet.)");
+            description +=
+                QCoreApplication::translate("WorkflowNodes", " (No live data connector behind this node yet.)");
 
         // Register the dynamic node type
         registry.register_type(
             {.type_id = "datasource." + c.id,
              .display_name = c.name,
-             .category = "Data Source: " + fincept::screens::datasources::category_label(c.category),
+             .category = QCoreApplication::translate("WorkflowNodes", "Data Source: %1")
+                             .arg(fincept::screens::datasources::category_label(c.category)),
              .description = description,
              .icon_text = c.icon.isEmpty() ? "DS" : c.icon,
              .accent_color = c.color.isEmpty() ? "#10b981" : c.color,
              .version = 1,
-             .inputs = {{"input_trigger", "Trigger In", PortDirection::Input, ConnectionType::Main, false}},
-             .outputs = {{"output_main", "Data Out", PortDirection::Output, ConnectionType::Main}},
+             .inputs = {{"input_trigger", QCoreApplication::translate("WorkflowNodes", "Trigger In"),
+                         PortDirection::Input, ConnectionType::Main, false}},
+             .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Data Out"),
+                          PortDirection::Output, ConnectionType::Main}},
              .parameters = std::move(parameters),
              .execute = [connector_name = c.name, live_name](const QJsonObject& params, const QVector<QJsonValue>&,
                                                              std::function<void(bool, QJsonValue, QString)> cb) {
@@ -156,14 +163,18 @@ void register_datasource_nodes(NodeRegistry& registry) {
                      // This used to answer {"status": "mocked"} as a SUCCESS with no data, so a
                      // workflow silently carried on with nothing. Fail loudly instead.
                      cb(false, {},
-                        QStringLiteral("No live connector for %1 yet — use a node backed by the Data Sources › "
-                                       "Catalog connectors (or a Python node) to fetch this data.")
+                        QCoreApplication::translate(
+                            "WorkflowNodes",
+                            "No live connector for %1 yet — use a node backed by the Data Sources › "
+                            "Catalog connectors (or a Python node) to fetch this data.")
                             .arg(connector_name));
                      return;
                  }
                  const conn::ConnectorInfo* info = conn::ConnectorCatalog::instance().find(live_name);
                  if (!info) {
-                     cb(false, {}, QStringLiteral("Connector %1 is missing from the catalogue").arg(live_name));
+                     cb(false, {},
+                        QCoreApplication::translate("WorkflowNodes", "Connector %1 is missing from the catalogue")
+                            .arg(live_name));
                      return;
                  }
 
@@ -208,8 +219,10 @@ void register_datasource_nodes(NodeRegistry& registry) {
              // one still load, and the executor above reports the missing connector.
              .unavailable_reason =
                  live ? QString()
-                      : QStringLiteral("no live data connector for %1 yet. Use one of the Data Source nodes backed "
-                                       "by the Data Sources › Catalog connectors, or a Code node.")
+                      : QCoreApplication::translate(
+                            "WorkflowNodes",
+                            "no live data connector for %1 yet. Use one of the Data Source nodes backed "
+                            "by the Data Sources › Catalog connectors, or a Code node.")
                             .arg(c.name)});
     }
 }

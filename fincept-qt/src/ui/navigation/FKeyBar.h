@@ -14,9 +14,9 @@ namespace fincept::ui {
 /// Tabs: Dashboard, Markets, Portfolio, News, Report Builder,
 ///       Settings, Profile, About, Support
 ///
-/// Internationalised: tab labels retranslate via tr() on
-/// QEvent::LanguageChange. Tab IDs stay stable (Latin keys) so screen
-/// routing isn't affected by language switching.
+/// Internationalised: tab ids/msgids from TabBarCatalog (C++), labels via
+/// translate(fincept::ui::TabBar). Retranslates on LanguageChange.
+/// Tab IDs stay Latin so routing is language-independent.
 class TabBar : public QWidget {
     Q_OBJECT
   public:

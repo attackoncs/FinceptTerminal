@@ -229,6 +229,7 @@ jobs:
             -DOPENSSL_ROOT_DIR=/usr \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DFINCEPT_DOWNLOAD_YTDLP=ON \
             -DFINCEPT_REQUIRE_BUNDLED_YTDLP=ON \
             ${{ matrix.cmake_extra }}
 
@@ -252,6 +253,7 @@ jobs:
             -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR}" \
             ${OPENSSL_ARG} \
             ${ZLIB_ARG} \
+            -DFINCEPT_DOWNLOAD_YTDLP=ON \
             -DFINCEPT_REQUIRE_BUNDLED_YTDLP=ON \
             ${{ runner.os == 'macOS' && '-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache' || '' }} \
             ${{ matrix.cmake_extra }}
@@ -277,6 +279,7 @@ jobs:
             -T ClangCL \
             ${OPENSSL_ARG} \
             ${ZLIB_ARG} \
+            -DFINCEPT_DOWNLOAD_YTDLP=ON \
             -DFINCEPT_REQUIRE_BUNDLED_YTDLP=ON \
             ${{ matrix.cmake_extra }}
 

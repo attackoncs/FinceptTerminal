@@ -1,6 +1,7 @@
 // src/services/geopolitics/GeopoliticsTypes.h
 #pragma once
 #include <QColor>
+#include <QCoreApplication>
 #include <QJsonObject>
 #include <QString>
 #include <QVector>
@@ -23,6 +24,10 @@ struct NewsEvent {
     QString created_at;
 };
 
+inline QString geo_tr(const char* source) {
+    return QCoreApplication::translate("GeopoliticsTypes", source);
+}
+
 /// Convert an API category id ("armed_conflict_unclassified") into a display
 /// label ("Armed Conflict (Unclassified)"). Used everywhere the category is
 /// shown to the user — table cells, detail panel, legend, dropdown.
@@ -33,13 +38,50 @@ inline QString pretty_category(const QString& cat) {
         base.chop(13);
         unclassified = true;
     }
-    QStringList parts = base.split(QLatin1Char('_'), Qt::SkipEmptyParts);
-    for (auto& p : parts)
-        if (!p.isEmpty())
-            p[0] = p[0].toUpper();
-    QString out = parts.join(QLatin1Char(' '));
+    QString out;
+    if (base == QLatin1String("armed_conflict"))
+        out = geo_tr("Armed Conflict");
+    else if (base == QLatin1String("terrorism"))
+        out = geo_tr("Terrorism");
+    else if (base == QLatin1String("protests"))
+        out = geo_tr("Protests");
+    else if (base == QLatin1String("civilian_violence"))
+        out = geo_tr("Civilian Violence");
+    else if (base == QLatin1String("riots"))
+        out = geo_tr("Riots");
+    else if (base == QLatin1String("political_violence"))
+        out = geo_tr("Political Violence");
+    else if (base == QLatin1String("crisis"))
+        out = geo_tr("Crisis");
+    else if (base == QLatin1String("explosions"))
+        out = geo_tr("Explosions");
+    else if (base == QLatin1String("strategic"))
+        out = geo_tr("Strategic");
+    else if (base == QLatin1String("diplomacy"))
+        out = geo_tr("Diplomacy");
+    else if (base == QLatin1String("diplomatic"))
+        out = geo_tr("Diplomatic");
+    else if (base == QLatin1String("maritime"))
+        out = geo_tr("Maritime");
+    else if (base == QLatin1String("elections"))
+        out = geo_tr("Elections");
+    else if (base == QLatin1String("sanctions"))
+        out = geo_tr("Sanctions");
+    else if (base == QLatin1String("nuclear"))
+        out = geo_tr("Nuclear");
+    else if (base == QLatin1String("cyber"))
+        out = geo_tr("Cyber");
+    else if (base == QLatin1String("not_geopol"))
+        out = geo_tr("Not Geopol");
+    else {
+        QStringList parts = base.split(QLatin1Char('_'), Qt::SkipEmptyParts);
+        for (auto& p : parts)
+            if (!p.isEmpty())
+                p[0] = p[0].toUpper();
+        out = parts.join(QLatin1Char(' '));
+    }
     if (unclassified)
-        out += QStringLiteral(" (Unclassified)");
+        out = geo_tr("%1 (Unclassified)").arg(out);
     return out;
 }
 

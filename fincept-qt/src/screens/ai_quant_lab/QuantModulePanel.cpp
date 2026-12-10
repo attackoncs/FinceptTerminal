@@ -909,6 +909,14 @@ void QuantModulePanel::hideEvent(QHideEvent* event) {
 }
 
 void QuantModulePanel::retranslateUi() {
+    if (header_title_)
+        header_title_->setText(quant_tr(module_.label).toUpper());
+    if (header_cat_) {
+        QString cat_label = quant_tr(module_.category);
+        cat_label.replace('_', '/');
+        header_cat_->setText(cat_label);
+    }
+
     // deep_agent / rd_agent persistent output surfaces
     if (agent_output_)
         agent_output_->setPlaceholderText(tr("Analysis results will appear here..."));
@@ -967,7 +975,7 @@ void QuantModulePanel::build_ui() {
     hhl->setContentsMargins(16, 0, 16, 0);
     hhl->setSpacing(8);
 
-    header_title_ = new QLabel(module_.label.toUpper(), panel_header_);
+    header_title_ = new QLabel(quant_tr(module_.label).toUpper(), panel_header_);
     hhl->addWidget(header_title_);
 
     auto* div = new QWidget(panel_header_);
@@ -975,7 +983,7 @@ void QuantModulePanel::build_ui() {
     div->setFixedSize(1, 14);
     hhl->addWidget(div);
 
-    QString cat_label = module_.category;
+    QString cat_label = quant_tr(module_.category);
     cat_label.replace('_', '/');
     header_cat_ = new QLabel(cat_label, panel_header_);
     hhl->addWidget(header_cat_);

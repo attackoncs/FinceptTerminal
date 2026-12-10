@@ -41222,4 +41222,67 @@ to edit properties</source>
         <translation>搜尋國家…</translation>
     </message>
 </context>
+    <context>
+        <name>fincept::ui::TabBar</name>
+    <message>
+        <source>DASHBOARD</source>
+        <translation>儀表板</translation>
+    </message>
+    <message>
+        <source>MARKETS</source>
+        <translation>市場</translation>
+    </message>
+    <message>
+        <source>CRYPTO</source>
+        <translation>加密貨幣</translation>
+    </message>
+    <message>
+        <source>EQUITY</source>
+        <translation>股票交易</translation>
+    </message>
+    <message>
+        <source>PORTFOLIO</source>
+        <translation>投資組合</translation>
+    </message>
+    <message>
+        <source>NEWS</source>
+        <translation>新聞</translation>
+    </message>
+    <message>
+        <source>AI CHAT</source>
+        <translation>AI 聊天</translation>
+    </message>
+    <message>
+        <source>BACKTEST</source>
+        <translation>回測</translation>
+    </message>
+    <message>
+        <source>ALGO</source>
+        <translation>演算法交易</translation>
+    </message>
+    <message>
+        <source>NODES</source>
+        <translation>節點編輯</translation>
+    </message>
+    <message>
+        <source>CODE</source>
+        <translation>程式碼</translation>
+    </message>
+    <message>
+        <source>QUANT LAB</source>
+        <translation>量化實驗室</translation>
+    </message>
+    <message>
+        <source>QUANTLIB</source>
+        <translation>QuantLib</translation>
+    </message>
+    <message>
+        <source>SETTINGS</source>
+        <translation>設定</translation>
+    </message>
+    <message>
+        <source>PROFILE</source>
+        <translation>個人資料</translation>
+    </message>
+    </context>
 </TS>

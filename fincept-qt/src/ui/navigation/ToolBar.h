@@ -17,9 +17,7 @@ class PushpinBar;
 /// Combined toolbar: File/Navigate/View/Help menus + branding + clock + user
 /// info (credits, plan badge → Plans & Pricing) + ENTERPRISE + chat + logout.
 ///
-/// Internationalised: all menus and labels flow through tr(). Menus are
-/// rebuilt on QEvent::LanguageChange so action labels pick up the new
-/// translator; static labels and buttons retranslate via setText().
+/// Internationalised: menu labels use tr(); menus rebuild on LanguageChange.
 class ToolBar : public QWidget {
     Q_OBJECT
   public:
@@ -110,6 +108,10 @@ class ToolBar : public QWidget {
     QMenu* build_navigate_menu();
     QMenu* build_view_menu();
     QMenu* build_help_menu();
+
+    void add_nav_action(QMenu* menu, const QString& label, const QString& screen_id);
+    void add_act_action(QMenu* menu, const QString& label, const QString& action,
+                        const char* agent_risk = nullptr);
 };
 
 } // namespace fincept::ui

@@ -30,10 +30,10 @@ constexpr qsizetype kMaxRowsRendered = 5000; // safety cap for very large tables
 
 QString scraper_size_text(qint64 bytes) {
     if (bytes >= 1024 * 1024)
-        return QStringLiteral("%1 MB").arg(static_cast<double>(bytes) / (1024.0 * 1024.0), 0, 'f', 1);
+        return WebScraperWidget::tr("%1 MB").arg(static_cast<double>(bytes) / (1024.0 * 1024.0), 0, 'f', 1);
     if (bytes >= 1024)
-        return QStringLiteral("%1 KB").arg(bytes / 1024);
-    return QStringLiteral("%1 B").arg(bytes);
+        return WebScraperWidget::tr("%1 KB").arg(bytes / 1024);
+    return WebScraperWidget::tr("%1 B").arg(bytes);
 }
 
 } // namespace

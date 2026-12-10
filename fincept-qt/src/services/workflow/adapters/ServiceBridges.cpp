@@ -28,6 +28,7 @@
 #include "trading/UnifiedTrading.h"
 #include "ui/formatting/NumberFormat.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -1851,7 +1852,7 @@ void wire_trading_bridges(NodeRegistry& registry) {
             }
 
             NotificationRequest req;
-            req.title = "Trading Alert";
+            req.title = QCoreApplication::translate("ServiceBridges", "Trading Alert");
             req.message = message;
             req.level = NotifLevel::Alert;
             req.trigger = NotifTrigger::WorkflowNode;
@@ -2750,8 +2751,10 @@ static void wire_utility_bridges(NodeRegistry& registry) {
             QFont sub_font("Segoe UI", 9);
             painter.setFont(sub_font);
             painter.setPen(QColor(100, 100, 100));
-            painter.drawText(margin, y + painter.fontMetrics().ascent(),
-                             QString("Generated: %1").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm")));
+            painter.drawText(
+                margin, y + painter.fontMetrics().ascent(),
+                QCoreApplication::translate("ServiceBridges", "Generated: %1")
+                    .arg(QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm")));
             y += painter.fontMetrics().height() + dpi / 6;
             painter.setPen(Qt::black);
 

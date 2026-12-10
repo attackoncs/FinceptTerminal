@@ -67,9 +67,9 @@ void DebugOverlay::refresh() {
         const int frame_panels = fincept::PanelRegistry::instance().find_by_frame(frame_uuid).size();
         const bool active = frame->is_active_for_work();
         frame_info =
-            QString("frame %1  panels:%2  active:%3").arg(uuid_short).arg(frame_panels).arg(active ? "yes" : "no");
+            tr("frame %1  panels:%2  active:%3").arg(uuid_short).arg(frame_panels).arg(active ? tr("yes") : tr("no"));
     } else {
-        frame_info = "frame ?";
+        frame_info = tr("frame ?");
     }
 
     const int total_panels = fincept::PanelRegistry::instance().size();
@@ -92,9 +92,9 @@ void DebugOverlay::refresh() {
     last_msgs_count_ = total_publishes;
     last_msgs_sample_ms_ = now_ms;
 
-    const QString hub_info = QString("hub topics:%1  rate:%2/s").arg(topic_count).arg(QString::number(rate, 'f', 1));
+    const QString hub_info = tr("hub topics:%1  rate:%2/s").arg(topic_count).arg(QString::number(rate, 'f', 1));
 
-    label_->setText(QString("%1\nall panels:%2  %3").arg(frame_info).arg(total_panels).arg(hub_info));
+    label_->setText(tr("%1\nall panels:%2  %3").arg(frame_info).arg(total_panels).arg(hub_info));
     adjustSize();
     reposition();
 }

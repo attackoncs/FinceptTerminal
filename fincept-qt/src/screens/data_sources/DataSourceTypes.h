@@ -1,6 +1,7 @@
 #pragma once
 // Data Sources Screen — shared types for connector configs, connections, and UI state.
 
+#include <QCoreApplication>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -73,29 +74,29 @@ inline QString category_str(Category c) {
 inline QString category_label(Category c) {
     switch (c) {
         case Category::Database:
-            return "Databases";
+            return QCoreApplication::translate("DataSourceTypes", "Databases");
         case Category::Api:
-            return "APIs";
+            return QCoreApplication::translate("DataSourceTypes", "APIs");
         case Category::File:
-            return "File Sources";
+            return QCoreApplication::translate("DataSourceTypes", "File Sources");
         case Category::Streaming:
-            return "Streaming";
+            return QCoreApplication::translate("DataSourceTypes", "Streaming");
         case Category::Cloud:
-            return "Cloud Storage";
+            return QCoreApplication::translate("DataSourceTypes", "Cloud Storage");
         case Category::TimeSeries:
-            return "Time Series";
+            return QCoreApplication::translate("DataSourceTypes", "Time Series");
         case Category::MarketData:
-            return "Market Data";
+            return QCoreApplication::translate("DataSourceTypes", "Market Data");
         case Category::SearchAnalytics:
-            return "Search & Analytics";
+            return QCoreApplication::translate("DataSourceTypes", "Search & Analytics");
         case Category::DataWarehouse:
-            return "Data Warehouses";
+            return QCoreApplication::translate("DataSourceTypes", "Data Warehouses");
         case Category::AlternativeData:
-            return "Alternative Data";
+            return QCoreApplication::translate("DataSourceTypes", "Alternative Data");
         case Category::OpenBanking:
-            return "Open Banking";
+            return QCoreApplication::translate("DataSourceTypes", "Open Banking");
     }
-    return "Other";
+    return QCoreApplication::translate("DataSourceTypes", "Other");
 }
 
 struct ConnectorConfig {

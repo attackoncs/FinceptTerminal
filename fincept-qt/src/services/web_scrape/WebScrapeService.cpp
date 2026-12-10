@@ -192,7 +192,7 @@ QVector<ScrapedTable> parse_html_tables(const QString& html) {
                 tbl.label = c.left(60);
         }
         if (tbl.label.isEmpty())
-            tbl.label = QStringLiteral("Table %1").arg(table_idx);
+            tbl.label = WebScrapeService::tr("Table %1").arg(table_idx);
 
         QVector<QStringList> rows;
         qsizetype max_cols = 0;
@@ -236,7 +236,7 @@ QVector<ScrapedTable> parse_html_tables(const QString& html) {
         } else {
             tbl.headers.reserve(max_cols);
             for (qsizetype i = 0; i < max_cols; ++i)
-                tbl.headers.append(QStringLiteral("Col %1").arg(i + 1));
+                tbl.headers.append(WebScrapeService::tr("Col %1").arg(i + 1));
         }
         // Pad ragged rows to max_cols.
         for (QStringList& r : rows) {
@@ -244,7 +244,7 @@ QVector<ScrapedTable> parse_html_tables(const QString& html) {
                 r.append(QString());
         }
         while (tbl.headers.size() < max_cols)
-            tbl.headers.append(QStringLiteral("Col %1").arg(tbl.headers.size() + 1));
+            tbl.headers.append(WebScrapeService::tr("Col %1").arg(tbl.headers.size() + 1));
 
         tbl.rows = rows;
         out.append(std::move(tbl));
@@ -299,7 +299,7 @@ QVector<ScrapedTable> parse_json_tables(const QByteArray& body, const QString& j
             for (const auto& v : arr)
                 max_cols = std::max<qsizetype>(max_cols, v.toArray().size());
             for (qsizetype i = 0; i < max_cols; ++i)
-                t.headers.append(QStringLiteral("Col %1").arg(i + 1));
+                t.headers.append(WebScrapeService::tr("Col %1").arg(i + 1));
             for (const auto& v : arr) {
                 const QJsonArray inner = v.toArray();
                 QStringList row;
@@ -403,7 +403,7 @@ QVector<ScrapedTable> parse_csv_tables(const QString& text, QChar delim) {
     t.label = delim == '\t' ? QStringLiteral("TSV") : QStringLiteral("CSV");
     t.headers = rows.takeFirst();
     while (t.headers.size() < max_cols)
-        t.headers.append(QStringLiteral("Col %1").arg(t.headers.size() + 1));
+        t.headers.append(WebScrapeService::tr("Col %1").arg(t.headers.size() + 1));
     for (QStringList& r : rows) {
         while (r.size() < max_cols)
             r.append(QString());

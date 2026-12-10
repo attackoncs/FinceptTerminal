@@ -9,6 +9,7 @@
 #include "services/workflow/NodeRegistry.h"
 #include "services/workflow/nodes/UtilityNodes.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QJsonArray>
@@ -53,18 +54,22 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── DateTime ───────────────────────────────────────────────────
     registry.register_type({
         .type_id = "utility.datetime",
-        .display_name = "Date/Time",
-        .category = "Utilities",
-        .description = "Get current date/time or format a timestamp",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Date/Time"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Get current date/time or format a timestamp"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"format", "Format", "string", "yyyy-MM-dd HH:mm:ss", {}, "Qt date format"},
-                {"timezone", "Timezone", "select", "UTC", {"UTC", "Local"}, ""},
+                {"format", QCoreApplication::translate("WorkflowNodes", "Format"), "string", "yyyy-MM-dd HH:mm:ss", {},
+                 QCoreApplication::translate("WorkflowNodes", "Qt date format")},
+                {"timezone", QCoreApplication::translate("WorkflowNodes", "Timezone"), "select", "UTC",
+                 {"UTC", "Local"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -83,24 +88,28 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── Filter ─────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.filter",
-        .display_name = "Filter",
-        .category = "Data Transform",
-        .description = "Filter items by a field value",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Filter"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Filter items by a field value"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"field", "Field", "string", "", {}, "Field name to filter on", true},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field name to filter on"), true},
                 {"operator",
-                 "Operator",
+                 QCoreApplication::translate("WorkflowNodes", "Operator"),
                  "select",
                  "equals",
                  {"equals", "not_equals", "contains", "greater_than", "less_than"},
                  ""},
-                {"value", "Value", "string", "", {}, "Comparison value", true},
+                {"value", QCoreApplication::translate("WorkflowNodes", "Value"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Comparison value"), true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -161,17 +170,20 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── Map ────────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.map",
-        .display_name = "Map",
-        .category = "Data Transform",
-        .description = "Transform each item in a dataset",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Map"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Transform each item in a dataset"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"expression", "Expression", "expression", "", {}, "={{$input.field}}"},
+                {"expression", QCoreApplication::translate("WorkflowNodes", "Expression"), "expression", "", {},
+                 "={{$input.field}}"},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -209,24 +221,28 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── Aggregate ──────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.aggregate",
-        .display_name = "Aggregate",
-        .category = "Data Transform",
-        .description = "Summarize data (sum, avg, min, max, count)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Aggregate"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Summarize data (sum, avg, min, max, count)"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"field", "Field", "string", "", {}, "Field to aggregate"},
-                {"operation", "Operation", "select", "sum", {"sum", "avg", "min", "max", "count"}, ""},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to aggregate")},
+                {"operation", QCoreApplication::translate("WorkflowNodes", "Operation"), "select", "sum",
+                 {"sum", "avg", "min", "max", "count"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 if (inputs.isEmpty() || !inputs[0].isArray()) {
-                    cb(false, {}, "transform.aggregate requires a JSON array input");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "transform.aggregate requires a JSON array input"));
                     return;
                 }
 
@@ -277,18 +293,22 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── Sort ───────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.sort",
-        .display_name = "Sort",
-        .category = "Data Transform",
-        .description = "Sort data by a field",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Sort"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Sort data by a field"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"field", "Field", "string", "", {}, "Field to sort by"},
-                {"direction", "Direction", "select", "asc", {"asc", "desc"}, ""},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to sort by")},
+                {"direction", QCoreApplication::translate("WorkflowNodes", "Direction"), "select", "asc",
+                 {"asc", "desc"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -334,22 +354,27 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── Join ───────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.join",
-        .display_name = "Join",
-        .category = "Data Transform",
-        .description = "Join two datasets on a common key",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Join"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Join two datasets on a common key"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
         .inputs =
             {
-                {"input_a", "Dataset A", PortDirection::Input, ConnectionType::Main},
-                {"input_b", "Dataset B", PortDirection::Input, ConnectionType::Main},
+                {"input_a", QCoreApplication::translate("WorkflowNodes", "Dataset A"), PortDirection::Input,
+                 ConnectionType::Main},
+                {"input_b", QCoreApplication::translate("WorkflowNodes", "Dataset B"), PortDirection::Input,
+                 ConnectionType::Main},
             },
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"join_key", "Join Key", "string", "id", {}, "Field to join on", true},
-                {"join_type", "Join Type", "select", "inner", {"inner", "left", "right", "outer"}, ""},
+                {"join_key", QCoreApplication::translate("WorkflowNodes", "Join Key"), "string", "id", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to join on"), true},
+                {"join_type", QCoreApplication::translate("WorkflowNodes", "Join Type"), "select", "inner",
+                 {"inner", "left", "right", "outer"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -413,17 +438,20 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── GroupBy ────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.group_by",
-        .display_name = "Group By",
-        .category = "Data Transform",
-        .description = "Group data by a field",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Group By"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Group data by a field"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"field", "Group Field", "string", "", {}, "Field to group by", true},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Group Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to group by"), true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -454,17 +482,20 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── Deduplicate ────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.deduplicate",
-        .display_name = "Deduplicate",
-        .category = "Data Transform",
-        .description = "Remove duplicate items",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Deduplicate"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Remove duplicate items"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"field", "Key Field", "string", "", {}, "Field to check for duplicates"},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Key Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to check for duplicates")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -503,17 +534,20 @@ void register_utility_tier1_core(NodeRegistry& registry) {
     // ── Limit ──────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "utility.limit",
-        .display_name = "Limit",
-        .category = "Utilities",
-        .description = "Limit output to first N items",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Limit"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Limit output to first N items"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"count", "Count", "number", 10, {}, "Max items to output"},
+                {"count", QCoreApplication::translate("WorkflowNodes", "Count"), "number", 10, {},
+                 QCoreApplication::translate("WorkflowNodes", "Max items to output")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,

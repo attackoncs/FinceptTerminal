@@ -801,7 +801,7 @@ void ChatComposer::Impl::update_send() {
         send->setText(ccmp_amp(stop_text.isEmpty() ? ChatComposer::tr("STOP") : stop_text));
         send->setEnabled(can_stop);
         QString tip = stop_tip.isEmpty() ? ChatComposer::tr("Stop this run") : stop_tip;
-        send->setToolTip(tip + QStringLiteral(" (Esc)"));
+        send->setToolTip(ChatComposer::tr("%1 (Esc)").arg(tip));
         send->setAccessibleName(ChatComposer::tr("Stop the run"));
         // STOP commits nothing: no agent-risk marker in this state.
         if (send->property("fincept_agent_risk").isValid())

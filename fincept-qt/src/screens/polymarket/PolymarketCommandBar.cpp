@@ -302,8 +302,26 @@ void PolymarketCommandBar::rebuild_view_pills() {
     }
     view_btns_.clear();
 
+    auto view_label = [this](const QString& id) -> QString {
+        if (id == QLatin1String("TRENDING"))
+            return tr("TRENDING");
+        if (id == QLatin1String("MARKETS"))
+            return tr("MARKETS");
+        if (id == QLatin1String("EVENTS"))
+            return tr("EVENTS");
+        if (id == QLatin1String("SPORTS"))
+            return tr("SPORTS");
+        if (id == QLatin1String("RESOLVED"))
+            return tr("RESOLVED");
+        if (id == QLatin1String("SETTLED"))
+            return tr("SETTLED");
+        if (id == QLatin1String("HISTORY"))
+            return tr("HISTORY");
+        return id;
+    };
     for (const QString& name : presentation_.view_names) {
-        auto* btn = new QPushButton(name);
+        // view_names stay English ids for routing; labels go through tr().
+        auto* btn = new QPushButton(view_label(name));
         btn->setObjectName("polyViewBtn");
         btn->setCursor(Qt::PointingHandCursor);
         btn->setFixedHeight(48); // full bar height for flush underline

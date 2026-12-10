@@ -34,10 +34,6 @@ constexpr int kRlMaxHeatmapEdge = 60;
 constexpr double kRlLineMagnitudeRatio = 50.0;
 constexpr double kRlBarMagnitudeRatio = 10.0;
 
-QString rl_tr(const char* text) {
-    return QCoreApplication::translate("ResultView", text);
-}
-
 // ── Key words ────────────────────────────────────────────────────────────────
 
 QStringList rl_tokens(const QString& key) {
@@ -463,27 +459,31 @@ std::optional<Block> rl_gauge(const QString& parent_key, const QString& key, dou
     g.key = path;
     g.value = v;
     if ((p.contains(QLatin1String("altman")) && k == QLatin1String("z_score")) || k == QLatin1String("altman_z_score")) {
-        g.title = rl_tr("Altman Z-Score");
+        g.title = QCoreApplication::translate("ResultView", "Altman Z-Score");
         g.gauge_min = 0;
         g.gauge_max = 5;
-        g.bands = {{0, 1.81, -1, rl_tr("Distress")}, {1.81, 2.99, 0, rl_tr("Grey zone")}, {2.99, 5, 1, rl_tr("Safe")}};
+        g.bands = {{0, 1.81, -1, QCoreApplication::translate("ResultView", "Distress")},
+                   {1.81, 2.99, 0, QCoreApplication::translate("ResultView", "Grey zone")},
+                   {2.99, 5, 1, QCoreApplication::translate("ResultView", "Safe")}};
         return g;
     }
     if ((p.contains(QLatin1String("piotroski")) && k == QLatin1String("f_score")) ||
         k == QLatin1String("piotroski_f_score")) {
-        g.title = rl_tr("Piotroski F-Score");
+        g.title = QCoreApplication::translate("ResultView", "Piotroski F-Score");
         g.gauge_min = 0;
         g.gauge_max = 9;
-        g.bands = {{0, 3.5, -1, rl_tr("Weak")}, {3.5, 6.5, 0, rl_tr("Average")}, {6.5, 9, 1, rl_tr("Strong")}};
+        g.bands = {{0, 3.5, -1, QCoreApplication::translate("ResultView", "Weak")},
+                   {3.5, 6.5, 0, QCoreApplication::translate("ResultView", "Average")},
+                   {6.5, 9, 1, QCoreApplication::translate("ResultView", "Strong")}};
         return g;
     }
     if ((p.contains(QLatin1String("beneish")) && k == QLatin1String("m_score")) || k == QLatin1String("beneish_m_score")) {
-        g.title = rl_tr("Beneish M-Score");
+        g.title = QCoreApplication::translate("ResultView", "Beneish M-Score");
         g.gauge_min = -4;
         g.gauge_max = 0;
-        g.bands = {{-4, -2.22, 1, rl_tr("Unlikely manipulator")},
-                   {-2.22, -1.78, 0, rl_tr("Grey zone")},
-                   {-1.78, 0, -1, rl_tr("Likely manipulator")}};
+        g.bands = {{-4, -2.22, 1, QCoreApplication::translate("ResultView", "Unlikely manipulator")},
+                   {-2.22, -1.78, 0, QCoreApplication::translate("ResultView", "Grey zone")},
+                   {-1.78, 0, -1, QCoreApplication::translate("ResultView", "Likely manipulator")}};
         return g;
     }
     if (k.endsWith(QLatin1String("quality_score")) && !k.startsWith(QLatin1String("average")) &&
@@ -491,7 +491,9 @@ std::optional<Block> rl_gauge(const QString& parent_key, const QString& key, dou
         g.title = humanize(key);
         g.gauge_min = 0;
         g.gauge_max = 100;
-        g.bands = {{0, 40, -1, rl_tr("Weak")}, {40, 70, 0, rl_tr("Fair")}, {70, 100, 1, rl_tr("Strong")}};
+        g.bands = {{0, 40, -1, QCoreApplication::translate("ResultView", "Weak")},
+                   {40, 70, 0, QCoreApplication::translate("ResultView", "Fair")},
+                   {70, 100, 1, QCoreApplication::translate("ResultView", "Strong")}};
         return g;
     }
     return std::nullopt;
@@ -687,7 +689,8 @@ void Builder::plan_series_group(QVector<NumArr*> ys, const QString& x_key, const
         Block b;
         b.kind = bars ? Kind::Bars : Kind::Line;
         b.key = rl_join(path, g.first()->key);
-        b.x_title = x_key.isEmpty() ? (bars ? QString() : rl_tr("Index")) : humanize(x_key);
+        b.x_title = x_key.isEmpty() ? (bars ? QString() : QCoreApplication::translate("ResultView", "Index"))
+                                    : humanize(x_key);
         b.x_dates = dates;
         b.xs = xs;
         b.categories = labels;
@@ -729,7 +732,9 @@ void Builder::plan_rows(const QVector<QJsonObject>& rows, const QStringList& row
         }
     };
     if (!row_keys.isEmpty())
-        add_col(QStringLiteral("\x1f" "key"), rl_is_numeric_key(row_keys.value(0)) ? QStringLiteral("#") : rl_tr("Item"));
+        add_col(QStringLiteral("\x1f" "key"),
+                rl_is_numeric_key(row_keys.value(0)) ? QStringLiteral("#")
+                                                     : QCoreApplication::translate("ResultView", "Item"));
     for (int r = 0; r < scan; ++r) {
         const QJsonObject& o = rows.at(r);
         for (auto it = o.constBegin(); it != o.constEnd(); ++it) {
@@ -1013,7 +1018,9 @@ void Builder::plan_rows(const QVector<QJsonObject>& rows, const QStringList& row
             // Four series per chart at most (the largest); every column stays in the table.
             if (made[i].series.size() > 4)
                 made[i].series.resize(4);
-            made[i].x_title = x_col.startsWith(QLatin1Char('\x1f')) ? rl_tr("Period") : humanize(x_col);
+            made[i].x_title = x_col.startsWith(QLatin1Char('\x1f'))
+                                  ? QCoreApplication::translate("ResultView", "Period")
+                                  : humanize(x_col);
             for (Series& s : made[i].series)
                 s.name = col_label.value(s.key, s.name);
             if (made[i].series.size() > 1)
@@ -1179,10 +1186,10 @@ Block Builder::plan_object(const QJsonObject& obj, const QString& path, const QS
             QStringList names;
             for (const QString& m : members)
                 names << humanize(m);
-            t.title = names.join(QStringLiteral(" vs "));
+            t.title = names.join(QCoreApplication::translate("ResultView", " vs "));
             t.depth = depth;
             t.columns << QStringLiteral("\x1f" "key");
-            t.column_labels << rl_tr("Metric");
+            t.column_labels << QCoreApplication::translate("ResultView", "Metric");
             t.column_units << Unit::Text;
             for (const QString& m : members) {
                 t.columns << m;
@@ -1422,7 +1429,7 @@ Block Builder::plan_object(const QJsonObject& obj, const QString& path, const QS
             if (f.xs.isEmpty()) {
                 for (int i = 0; i < C; ++i)
                     f.xs << i;
-                f.x_title = rl_tr("Step");
+                f.x_title = QCoreApplication::translate("ResultView", "Step");
             }
             Series s;
             s.key = m.key;
@@ -1636,7 +1643,7 @@ Block Builder::plan_object(const QJsonObject& obj, const QString& path, const QS
             Block t;
             t.kind = Kind::Table;
             t.key = path;
-            t.title = depth == 0 ? rl_tr("Series") : humanize(key);
+            t.title = depth == 0 ? QCoreApplication::translate("ResultView", "Series") : humanize(key);
             t.total_rows = L;
             const QStringList labels = labels_for(L, strs);
             t.columns << QStringLiteral("#");
@@ -1801,7 +1808,7 @@ Block Builder::plan_object(const QJsonObject& obj, const QString& path, const QS
         Block d;
         d.kind = Kind::Fields;
         d.key = path;
-        d.title = depth == 0 ? rl_tr("Details") : QString();
+        d.title = depth == 0 ? QCoreApplication::translate("ResultView", "Details") : QString();
         d.depth = depth;
         d.fields = details;
         sec.children.push_back(d);
@@ -1814,7 +1821,7 @@ Block Builder::plan_object(const QJsonObject& obj, const QString& path, const QS
         Block in;
         in.kind = Kind::Section;
         in.key = rl_join(path, QStringLiteral("__inputs"));
-        in.title = rl_tr("Inputs");
+        in.title = QCoreApplication::translate("ResultView", "Inputs");
         in.depth = depth + 1;
         in.collapsed = true;
         Block f;
@@ -1889,10 +1896,10 @@ Block Builder::build(const QJsonValue& payload) {
                 f.unit = u;
                 k.fields.append(f);
             };
-            add(rl_tr("Count"), n, Unit::Integer);
-            add(rl_tr("Mean"), n ? sum / n : kRlNaN, Unit::Plain);
-            add(rl_tr("Min"), lo, Unit::Plain);
-            add(rl_tr("Max"), hi, Unit::Plain);
+            add(QCoreApplication::translate("ResultView", "Count"), n, Unit::Integer);
+            add(QCoreApplication::translate("ResultView", "Mean"), n ? sum / n : kRlNaN, Unit::Plain);
+            add(QCoreApplication::translate("ResultView", "Min"), lo, Unit::Plain);
+            add(QCoreApplication::translate("ResultView", "Max"), hi, Unit::Plain);
             root.children.insert(root.children.begin(), k);
         }
         return root;
@@ -1900,7 +1907,7 @@ Block Builder::build(const QJsonValue& payload) {
     // A bare scalar.
     Block k;
     k.kind = Kind::Kpis;
-    const QString key = o_.result_label.isEmpty() ? rl_tr("Result") : o_.result_label;
+    const QString key = o_.result_label.isEmpty() ? QCoreApplication::translate("ResultView", "Result") : o_.result_label;
     Field f = make_field(key, key, payload, QString());
     f.label = key;
     k.fields.append(f);
@@ -2036,15 +2043,16 @@ QString format_value(const QJsonValue& v, Unit unit, const Options& o, bool sign
     if (v.isDouble())
         return format_number(v.toDouble(), unit, o, sign);
     if (v.isBool())
-        return v.toBool() ? rl_tr("Yes") : rl_tr("No");
+        return v.toBool() ? QCoreApplication::translate("ResultView", "Yes")
+                          : QCoreApplication::translate("ResultView", "No");
     if (v.isString())
         return v.toString();
     if (v.isArray())
-        return rl_tr("%1 values").arg(v.toArray().size());
+        return QCoreApplication::translate("ResultView", "%1 values").arg(v.toArray().size());
     if (v.isObject())
-        return rl_tr("%1 fields").arg(v.toObject().size());
+        return QCoreApplication::translate("ResultView", "%1 fields").arg(v.toObject().size());
     if (v.isNull())
-        return rl_tr("not finite");
+        return QCoreApplication::translate("ResultView", "not finite");
     return QString();
 }
 

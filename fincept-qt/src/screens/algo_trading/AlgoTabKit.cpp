@@ -39,10 +39,6 @@ namespace fincept::screens::algo_kit {
 
 namespace {
 
-QString atk_tr(const char* text, const char* disambiguation = nullptr, int n = -1) {
-    return QCoreApplication::translate("fincept::screens::algo_kit", text, disambiguation, n);
-}
-
 const char* const kAtkTabKeys[TabCount] = {"builder", "strategies", "scanner", "alerts", "dashboard", "universe"};
 
 struct AtkTabText {
@@ -53,17 +49,29 @@ struct AtkTabText {
 AtkTabText atk_tab_text(int tab) {
     switch (tab) {
         case TabBuilder:
-            return {atk_tr("BUILDER"), atk_tr("Define entry / exit rules, risk and costs; backtest them (Alt+1)")};
+            return {QCoreApplication::translate("fincept::screens::algo_kit", "BUILDER"),
+                    QCoreApplication::translate("fincept::screens::algo_kit",
+                                                "Define entry / exit rules, risk and costs; backtest them (Alt+1)")};
         case TabStrategies:
-            return {atk_tr("STRATEGIES"), atk_tr("Your saved strategies with their last backtest (Alt+2)")};
+            return {QCoreApplication::translate("fincept::screens::algo_kit", "STRATEGIES"),
+                    QCoreApplication::translate("fincept::screens::algo_kit",
+                                                "Your saved strategies with their last backtest (Alt+2)")};
         case TabScanner:
-            return {atk_tr("SCANNER"), atk_tr("Find the symbols that match a rule set now (Alt+3)")};
+            return {QCoreApplication::translate("fincept::screens::algo_kit", "SCANNER"),
+                    QCoreApplication::translate("fincept::screens::algo_kit",
+                                                "Find the symbols that match a rule set now (Alt+3)")};
         case TabAlerts:
-            return {atk_tr("ALERTS"), atk_tr("Background watches and the alerts they fired (Alt+4)")};
+            return {QCoreApplication::translate("fincept::screens::algo_kit", "ALERTS"),
+                    QCoreApplication::translate("fincept::screens::algo_kit",
+                                                "Background watches and the alerts they fired (Alt+4)")};
         case TabDashboard:
-            return {atk_tr("DASHBOARD"), atk_tr("Paper and live deployments: state, P&L, orders, log (Alt+5)")};
+            return {QCoreApplication::translate("fincept::screens::algo_kit", "DASHBOARD"),
+                    QCoreApplication::translate("fincept::screens::algo_kit",
+                                                "Paper and live deployments: state, P&L, orders, log (Alt+5)")};
         case TabUniverse:
-            return {atk_tr("UNIVERSE"), atk_tr("Run a saved strategy live across an exchange or a list (Alt+6)")};
+            return {QCoreApplication::translate("fincept::screens::algo_kit", "UNIVERSE"),
+                    QCoreApplication::translate("fincept::screens::algo_kit",
+                                                "Run a saved strategy live across an exchange or a list (Alt+6)")};
         default:
             break;
     }
@@ -138,7 +146,7 @@ int tab_from_key(const QString& key) {
 ui::ScreenCommandBar* make_tab_bar(QWidget* panel, Tab active) {
     auto* bar = new ui::ScreenCommandBar(panel);
     bar->setObjectName(QStringLiteral("algoTabBar"));
-    bar->set_title(atk_tr("ALGO"));
+    bar->set_title(QCoreApplication::translate("fincept::screens::algo_kit", "ALGO"));
     QVector<ui::ScreenCommandBar::Segment> segs;
     for (int i = 0; i < TabCount; ++i) {
         const AtkTabText t = atk_tab_text(i);
@@ -146,10 +154,10 @@ ui::ScreenCommandBar* make_tab_bar(QWidget* panel, Tab active) {
     }
     bar->add_segmented(QStringLiteral("tab"), segs, 95);
     bar->set_segment(QStringLiteral("tab"), tab_key(active));
-    bar->set_overflow_text(atk_tr("More"));
+    bar->set_overflow_text(QCoreApplication::translate("fincept::screens::algo_kit", "More"));
     auto* badge = new QLabel(bar->right_area());
     badge->setObjectName(QStringLiteral("algoDeployBadge"));
-    badge->setAccessibleName(atk_tr("Running deployments"));
+    badge->setAccessibleName(QCoreApplication::translate("fincept::screens::algo_kit", "Running deployments"));
     badge->setVisible(false); // AlgoTradingScreen shows it with the count
     if (auto* l = bar->right_area()->layout())
         l->addWidget(badge);
@@ -163,22 +171,26 @@ void retranslate_tab_bar(ui::ScreenCommandBar* bar) {
         const AtkTabText t = atk_tab_text(i);
         bar->set_segment_text(QStringLiteral("tab"), tab_key(i), t.text, t.tooltip);
     }
-    bar->set_title(atk_tr("ALGO"));
-    bar->set_overflow_text(atk_tr("More"));
+    bar->set_title(QCoreApplication::translate("fincept::screens::algo_kit", "ALGO"));
+    bar->set_overflow_text(QCoreApplication::translate("fincept::screens::algo_kit", "More"));
 }
 
 ui::ScreenStatusBar* make_status_bar(QWidget* panel) {
     using SB = ui::ScreenStatusBar;
     auto* sb = new SB(panel);
     sb->setObjectName(QStringLiteral("algoStatusBar"));
-    sb->add_item(QStringLiteral("engine"), SB::Segment::Left, atk_tr("ENGINE · NATIVE C++"), SB::Tone::Accent, 100);
+    sb->add_item(QStringLiteral("engine"), SB::Segment::Left,
+                 QCoreApplication::translate("fincept::screens::algo_kit", "ENGINE · NATIVE C++"), SB::Tone::Accent,
+                 100);
     sb->set_tooltip(QStringLiteral("engine"),
-                    atk_tr("Rules are evaluated by the terminal's own engine (no Python): the same code backtests, "
-                           "paper-trades and trades live."));
+                    QCoreApplication::translate("fincept::screens::algo_kit",
+                                                "Rules are evaluated by the terminal's own engine (no Python): the "
+                                                "same code backtests, paper-trades and trades live."));
     sb->add_item(QStringLiteral("data"), SB::Segment::Left, QString(), SB::Tone::Normal, 80);
     sb->add_item(QStringLiteral("info"), SB::Segment::Centre, QString(), SB::Tone::Dim, 50);
     sb->add_item(QStringLiteral("asof"), SB::Segment::Right, QString(), SB::Tone::Dim, 70);
-    sb->add_item(QStringLiteral("state"), SB::Segment::Right, atk_tr("READY"), SB::Tone::Ok, 90);
+    sb->add_item(QStringLiteral("state"), SB::Segment::Right,
+                 QCoreApplication::translate("fincept::screens::algo_kit", "READY"), SB::Tone::Ok, 90);
     sb->set_chip(QStringLiteral("state"), true);
     sb->add_item(QStringLiteral("deploy"), SB::Segment::Right, QString(), SB::Tone::Normal, 60);
     sb->set_chip(QStringLiteral("deploy"), true);
@@ -197,32 +209,32 @@ void set_state(ui::ScreenStatusBar* bar, RunState state, const QString& text) {
         case RunState::Ready:
             tone = SB::Tone::Ok;
             if (t.isEmpty())
-                t = atk_tr("READY");
+                t = QCoreApplication::translate("fincept::screens::algo_kit", "READY");
             break;
         case RunState::Running:
             tone = SB::Tone::Accent;
             if (t.isEmpty())
-                t = atk_tr("RUNNING");
+                t = QCoreApplication::translate("fincept::screens::algo_kit", "RUNNING");
             break;
         case RunState::Queued:
             tone = SB::Tone::Info;
             if (t.isEmpty())
-                t = atk_tr("QUEUED");
+                t = QCoreApplication::translate("fincept::screens::algo_kit", "QUEUED");
             break;
         case RunState::Failed:
             tone = SB::Tone::Danger;
             if (t.isEmpty())
-                t = atk_tr("FAILED");
+                t = QCoreApplication::translate("fincept::screens::algo_kit", "FAILED");
             break;
         case RunState::Cancelled:
             tone = SB::Tone::Warn;
             if (t.isEmpty())
-                t = atk_tr("CANCELLED");
+                t = QCoreApplication::translate("fincept::screens::algo_kit", "CANCELLED");
             break;
         case RunState::Idle:
             tone = SB::Tone::Dim;
             if (t.isEmpty())
-                t = atk_tr("IDLE");
+                t = QCoreApplication::translate("fincept::screens::algo_kit", "IDLE");
             break;
     }
     bar->set_item(QStringLiteral("state"), t, tone);

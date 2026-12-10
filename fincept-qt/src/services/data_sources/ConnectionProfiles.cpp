@@ -1778,7 +1778,7 @@ PostResult post_process(const HttpCall& call, SourceOp op, const QByteArray& bod
         DataTable t = root.isObject() ? table_from_key_values(o) : table_from_json_array(root.toArray());
         QString summary;
         if (post == QLatin1String("es_root"))
-            summary = QStringLiteral("%1 %2 · cluster %3")
+            summary = cp_tr("%1 %2 · cluster %3")
                           .arg(o.value("version").toObject().value("distribution").toString(QStringLiteral("Elasticsearch")),
                                o.value("version").toObject().value("number").toString(), o.value("cluster_name").toString());
         else if (post == QLatin1String("solr_system"))
@@ -2048,7 +2048,7 @@ PostResult post_process(const HttpCall& call, SourceOp op, const QByteArray& bod
         }
         QString summary;
         if (op == SourceOp::Test && !t.rows.isEmpty())
-            summary = QStringLiteral("ClickHouse %1 · database %2").arg(cell_text(t.rows.first().at(0)), cell_text(t.rows.first().at(1)));
+            summary = cp_tr("ClickHouse %1 · database %2").arg(cell_text(t.rows.first().at(0)), cell_text(t.rows.first().at(1)));
         return cp_table_result(t, summary);
     }
     if (post == QLatin1String("databricks")) {

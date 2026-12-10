@@ -27,6 +27,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -51,14 +52,24 @@ struct WtoIndicator {
     const char* product; // pc filter; nullptr: the indicator has no product/partner dimension
 };
 static const WtoIndicator kWtoIndicators[] = {
-    {"ITS_MTV_AX", "Merchandise exports, total (ITS_MTV_AX)", "TO"},
-    {"ITS_MTV_AM", "Merchandise imports, total (ITS_MTV_AM)", "TO"},
-    {"ITS_CS_AX6", "Commercial services exports (ITS_CS_AX6)", "SOX"},
-    {"ITS_CS_AM6", "Commercial services imports (ITS_CS_AM6)", "SOX"},
-    {"TP_A_0010", "Simple average MFN applied tariff, all products (TP_A_0010)", nullptr},
-    {"TP_A_0160", "Simple average MFN applied tariff, agricultural (TP_A_0160)", nullptr},
-    {"TP_A_0430", "Simple average MFN applied tariff, non-agricultural (TP_A_0430)", nullptr},
-    {"TP_A_0030", "Trade-weighted MFN applied tariff average, all products (TP_A_0030)", nullptr},
+    {"ITS_MTV_AX", QT_TRANSLATE_NOOP("fincept::screens::WtoPanel", "Merchandise exports, total (ITS_MTV_AX)"), "TO"},
+    {"ITS_MTV_AM", QT_TRANSLATE_NOOP("fincept::screens::WtoPanel", "Merchandise imports, total (ITS_MTV_AM)"), "TO"},
+    {"ITS_CS_AX6", QT_TRANSLATE_NOOP("fincept::screens::WtoPanel", "Commercial services exports (ITS_CS_AX6)"), "SOX"},
+    {"ITS_CS_AM6", QT_TRANSLATE_NOOP("fincept::screens::WtoPanel", "Commercial services imports (ITS_CS_AM6)"), "SOX"},
+    {"TP_A_0010",
+     QT_TRANSLATE_NOOP("fincept::screens::WtoPanel", "Simple average MFN applied tariff, all products (TP_A_0010)"),
+     nullptr},
+    {"TP_A_0160",
+     QT_TRANSLATE_NOOP("fincept::screens::WtoPanel", "Simple average MFN applied tariff, agricultural (TP_A_0160)"),
+     nullptr},
+    {"TP_A_0430",
+     QT_TRANSLATE_NOOP("fincept::screens::WtoPanel",
+                       "Simple average MFN applied tariff, non-agricultural (TP_A_0430)"),
+     nullptr},
+    {"TP_A_0030",
+     QT_TRANSLATE_NOOP("fincept::screens::WtoPanel",
+                       "Trade-weighted MFN applied tariff average, all products (TP_A_0030)"),
+     nullptr},
 };
 
 const WtoIndicator* wto_find_indicator(const QString& code) {
@@ -148,7 +159,7 @@ void WtoPanel::build_controls(QHBoxLayout* thl) {
 
     indicator_combo_ = new QComboBox;
     for (const auto& ind : kWtoIndicators)
-        indicator_combo_->addItem(QString::fromLatin1(ind.label), QString::fromLatin1(ind.code));
+        indicator_combo_->addItem(tr(ind.label), QString::fromLatin1(ind.code));
     indicator_combo_->setMinimumHeight(26);
     indicator_combo_->setMinimumWidth(270);
 
@@ -297,7 +308,7 @@ void WtoPanel::on_result(const QString& request_id, const services::EconomicsRes
         meta.units = unit; // "Million US dollar", "Percent"
         set_series_meta(meta);
         const WtoIndicator* ind = wto_find_indicator(req_indicator);
-        display(rows, "WTO Trade Statistics: " + (ind ? QString::fromLatin1(ind->label) : req_indicator));
+        display(rows, tr("WTO Trade Statistics: %1").arg(ind ? tr(ind->label) : req_indicator));
 
     } else if (request_id.startsWith("wto_qrm_")) {
         // QR Members: data is array of { code, name, ... }
@@ -342,6 +353,14 @@ void WtoPanel::retranslateUi() {
         section_combo_->setItemText(0, tr("Trade Statistics"));
         section_combo_->setItemText(1, tr("QR Members"));
         section_combo_->setItemText(2, tr("QR Notifications"));
+    }
+    if (indicator_combo_) {
+        int i = 0;
+        for (const auto& ind : kWtoIndicators) {
+            if (i < indicator_combo_->count())
+                indicator_combo_->setItemText(i, tr(ind.label));
+            ++i;
+        }
     }
     if (years_input_)
         years_input_->setPlaceholderText(tr("Years (e.g. 2015-2023)"));

@@ -20,6 +20,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -33,7 +34,7 @@ static constexpr const char* kNberSourceId = "nber";
 static constexpr const char* kNberColor = "#7C3AED"; // violet
 
 struct NberDataset {
-    QString label;
+    const char* label;
     QString command;
     QString payload_key; // the array key in the response — differs per command
 };
@@ -41,8 +42,8 @@ struct NberDataset {
 } // namespace
 
 static const QList<NberDataset> kNberDatasets = {
-    {"Business Cycles (Peaks & Troughs)", "cycles", "cycles"},
-    {"Recession Indicator (Monthly)", "recession", "data"},
+    {QT_TRANSLATE_NOOP("fincept::screens::NberPanel", "Business Cycles (Peaks & Troughs)"), "cycles", "cycles"},
+    {QT_TRANSLATE_NOOP("fincept::screens::NberPanel", "Recession Indicator (Monthly)"), "recession", "data"},
 };
 
 NberPanel::NberPanel(QWidget* parent) : EconPanelBase(kNberSourceId, kNberColor, parent) {
@@ -69,7 +70,7 @@ void NberPanel::build_controls(QHBoxLayout* thl) {
 
     dataset_combo_ = new QComboBox;
     for (const auto& d : kNberDatasets)
-        dataset_combo_->addItem(d.label, d.command);
+        dataset_combo_->addItem(tr(d.label), d.command);
     dataset_combo_->setMinimumHeight(26);
     dataset_combo_->setMinimumWidth(260);
     dataset_combo_->setAccessibleName(tr("NBER dataset"));
@@ -84,7 +85,7 @@ void NberPanel::on_fetch() {
         return;
     const auto& ds = kNberDatasets[idx];
 
-    show_loading(tr("Fetching NBER: %1…").arg(ds.label));
+    show_loading(tr("Fetching NBER: %1…").arg(tr(ds.label)));
 
     // EconomicsService::execute() prepends `command` to the argv — pass only
     // extra positional args here (these two commands take none). Getting this
@@ -128,7 +129,7 @@ void NberPanel::on_result(const QString& request_id, const services::EconomicsRe
         return;
     }
 
-    QString title = QStringLiteral("NBER: ") + ds.label;
+    QString title = tr("NBER: %1").arg(tr(ds.label));
     // The cycles response carries useful context the table itself cannot show.
     const QString status = result.data["current_status"].toString();
     const QString latest_trough = result.data["latest_trough"].toString();
@@ -155,7 +156,7 @@ void NberPanel::retranslateUi() {
     if (dataset_combo_) {
         const int cur = dataset_combo_->currentIndex();
         for (int i = 0; i < kNberDatasets.size() && i < dataset_combo_->count(); ++i)
-            dataset_combo_->setItemText(i, kNberDatasets[i].label);
+            dataset_combo_->setItemText(i, tr(kNberDatasets[i].label));
         dataset_combo_->setCurrentIndex(cur);
         dataset_combo_->setAccessibleName(tr("NBER dataset"));
     }

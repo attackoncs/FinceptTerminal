@@ -302,8 +302,8 @@ void EquitySentimentService::finalize() {
         bool include;
     };
     const Contrib contribs[] = {
-        {QStringLiteral("news"), QStringLiteral("News Sentiment"), &news_, kBaseWeightNews, true},
-        {QStringLiteral("price"), QStringLiteral("Price Momentum"), &price_, kBaseWeightPrice, true},
+        {QStringLiteral("news"), tr("News Sentiment"), &news_, kBaseWeightNews, true},
+        {QStringLiteral("price"), tr("Price Momentum"), &price_, kBaseWeightPrice, true},
         // Adanos row only shown/blended when a key is configured.
         {QStringLiteral("adanos"), QStringLiteral("Adanos"), &adanos_, kBaseWeightAdanos, need_adanos_},
     };
@@ -354,7 +354,7 @@ void EquitySentimentService::finalize() {
         snap.status = QStringLiteral("unavailable");
         snap.label = QStringLiteral("NEUTRAL");
         snap.message =
-            QStringLiteral("No sentiment signal yet — news and price momentum are unavailable for this symbol.");
+            tr("No sentiment signal yet — news and price momentum are unavailable for this symbol.");
         if (!failures_.isEmpty()) // the real reason(s), e.g. "News: rate limited"
             snap.message += QStringLiteral("\n") + failures_.join(QStringLiteral("\n"));
     }

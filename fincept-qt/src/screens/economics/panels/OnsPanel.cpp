@@ -8,6 +8,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -22,23 +23,23 @@ static constexpr const char* kOnsColor = "#005EB8"; // ONS blue
 } // namespace
 
 struct OnsSeries {
-    QString label;
+    const char* label;
     QString command;
 };
 
 // D7G7 / L55O / CZBH are the 12-month inflation RATES (%), not the index levels — the labels used to
 // say "CPI All Items", inviting a reader to take 3.1 for an index value.
 static const QList<OnsSeries> kOnsSeries = {
-    {"GDP (Chained Volume, SA)", "gdp"},
-    {"CPI Inflation (12-month rate, %)", "cpi"},
-    {"CPIH Inflation (12-month rate, %)", "cpih"},
-    {"RPI Inflation (12-month rate, %)", "rpi"},
-    {"Unemployment Rate (%)", "unemployment"},
-    {"Employment Rate (%)", "employment"},
-    {"Trade Balance (BoP)", "trade_balance"},
-    {"House Prices (UK HPI average price)", "house_prices"},
-    {"Average Weekly Earnings", "avg_earnings"},
-    {"Public Sector Net Debt (% of GDP)", "public_debt"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "GDP (Chained Volume, SA)"), "gdp"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "CPI Inflation (12-month rate, %)"), "cpi"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "CPIH Inflation (12-month rate, %)"), "cpih"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "RPI Inflation (12-month rate, %)"), "rpi"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "Unemployment Rate (%)"), "unemployment"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "Employment Rate (%)"), "employment"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "Trade Balance (BoP)"), "trade_balance"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "House Prices (UK HPI average price)"), "house_prices"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "Average Weekly Earnings"), "avg_earnings"},
+    {QT_TRANSLATE_NOOP("fincept::screens::OnsPanel", "Public Sector Net Debt (% of GDP)"), "public_debt"},
 };
 
 OnsPanel::OnsPanel(QWidget* parent) : EconPanelBase(kOnsSourceId, kOnsColor, parent) {
@@ -57,7 +58,7 @@ void OnsPanel::build_controls(QHBoxLayout* thl) {
 
     series_combo_ = new QComboBox;
     for (const auto& s : kOnsSeries)
-        series_combo_->addItem(s.label, s.command);
+        series_combo_->addItem(tr(s.label), s.command);
     series_combo_->setMinimumHeight(26);
     series_combo_->setMinimumWidth(240);
 
@@ -69,7 +70,7 @@ void OnsPanel::on_fetch() {
     const int idx = series_combo_->currentIndex();
     const auto& series = kOnsSeries[idx];
 
-    show_loading(tr("Fetching ONS: %1…").arg(series.label));
+    show_loading(tr("Fetching ONS: %1…").arg(tr(series.label)));
     execute_query(kOnsSourceId, kOnsScript, series.command, {},
                   "ons_" + series.command);
 }
@@ -104,10 +105,10 @@ void OnsPanel::on_result(const QString& request_id, const services::EconomicsRes
     QString fallback = cmd;
     for (const auto& s : kOnsSeries)
         if (s.command == cmd)
-            fallback = s.label;
+            fallback = tr(s.label);
     const QString label = result.data["label"].toString();
     const QString unit = result.data["unit"].toString();
-    const QString title = "ONS: " + (label.isEmpty() ? fallback : label);
+    const QString title = tr("ONS: %1").arg(label.isEmpty() ? fallback : label);
 
     SeriesMeta meta;
     meta.units = unit;
@@ -132,6 +133,10 @@ void OnsPanel::changeEvent(QEvent* event) {
 void OnsPanel::retranslateUi() {
     if (series_lbl_)
         series_lbl_->setText(tr("SERIES"));
+    if (series_combo_) {
+        for (int i = 0; i < kOnsSeries.size() && i < series_combo_->count(); ++i)
+            series_combo_->setItemText(i, tr(kOnsSeries[i].label));
+    }
     EconPanelBase::retranslateUi();
 }
 

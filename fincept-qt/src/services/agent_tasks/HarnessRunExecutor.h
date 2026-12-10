@@ -34,6 +34,7 @@
 #include "services/coding_agents/CodingAgentTypes.h"
 #include "services/harness/HarnessChatTypes.h"
 
+#include <QCoreApplication>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -54,6 +55,10 @@ inline constexpr const char* kExecutorHarness = "harness";
 namespace harness_run_mapping {
 
 namespace hrm_cad = fincept::services::coding_agents;
+
+inline QString hrm_tr(const char* text) {
+    return QCoreApplication::translate("fincept::agent_tasks::HarnessRunExecutor", text);
+}
 
 /// One entry of a todo list the harness reported.
 struct TodoItem {
@@ -246,7 +251,7 @@ inline Mapped map_event(const hrm_cad::AgentEvent& ev, DeltaTracker& text) {
             break;
         case K::Thinking:
             if (!ev.partial && !ev.body.trimmed().isEmpty())
-                m.events << make_event(RunEventKind::Thinking, QStringLiteral("Thinking"), ev.body.left(kHrmPreviewChars));
+                m.events << make_event(RunEventKind::Thinking, hrm_tr("Thinking"), ev.body.left(kHrmPreviewChars));
             break;
         case K::ToolCall: {
             const QString tool = tool_of(ev);
@@ -294,7 +299,7 @@ inline Mapped map_event(const hrm_cad::AgentEvent& ev, DeltaTracker& text) {
             break;
         }
         case K::Usage:
-            m.events << make_event(RunEventKind::Usage, QStringLiteral("Usage"), ev.body.left(kHrmPreviewChars), {}, true);
+            m.events << make_event(RunEventKind::Usage, hrm_tr("Usage"), ev.body.left(kHrmPreviewChars), {}, true);
             break;
         case K::Error: {
             RunEvent e = make_event(RunEventKind::Error, ev.title.left(200), ev.body.left(kHrmPreviewChars),
@@ -317,15 +322,15 @@ inline Mapped map_event(const hrm_cad::AgentEvent& ev, DeltaTracker& text) {
 inline RunEvent usage_event(qint64 input_tokens, qint64 output_tokens, const QString& vendor,
                             std::optional<double> cost_usd) {
     const qint64 total = qMax<qint64>(0, input_tokens) + qMax<qint64>(0, output_tokens);
-    const QString billing = QStringLiteral("0 credits · billed to your %1 API key").arg(vendor);
+    const QString billing = hrm_tr("0 credits · billed to your %1 API key").arg(vendor);
     QJsonObject d{{QStringLiteral("turn_end"), true},
                   {QStringLiteral("tokens_total"), static_cast<double>(total)},
                   {QStringLiteral("credits_charged"), 0.0},
                   {QStringLiteral("billing"), billing}};
-    QString title = QStringLiteral("%1 · %2 tokens").arg(billing).arg(total);
+    QString title = hrm_tr("%1 · %2 tokens").arg(billing).arg(total);
     if (cost_usd.has_value() && *cost_usd >= 0) {
         d.insert(QStringLiteral("cost_usd"), *cost_usd);
-        title += QStringLiteral(" · about $%1").arg(*cost_usd, 0, 'f', 4);
+        title += hrm_tr(" · about $%1").arg(*cost_usd, 0, 'f', 4);
     }
     return make_event(RunEventKind::Usage, title, {}, d);
 }

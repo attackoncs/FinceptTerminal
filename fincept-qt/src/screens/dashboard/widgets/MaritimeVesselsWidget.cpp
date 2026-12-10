@@ -191,8 +191,8 @@ void MaritimeVesselsWidget::build_rows() {
         Row r;
         r.container = row;
 
-        r.name = new QLabel(QStringLiteral("IMO ") + imo);
-        r.name->setToolTip(QStringLiteral("IMO ") + imo);
+        r.name = new QLabel(tr("IMO %1").arg(imo));
+        r.name->setToolTip(tr("IMO %1").arg(imo));
         r.name->setStyleSheet(QString("color:%1;font-size:" + fincept::ui::fonts::px(-4) + "px;font-weight:bold;background:transparent;")
                                   .arg(ui::colors::TEXT_PRIMARY()));
         rl->addWidget(r.name, 3);
@@ -339,10 +339,12 @@ void MaritimeVesselsWidget::on_vessel(const QString& imo, const QVariant& v) {
     if (it == rows_.end())
         return;
 
-    const QString display_name = vd.name.isEmpty() ? (QStringLiteral("IMO ") + imo) : vd.name;
+    const QString imo_label = tr("IMO %1").arg(imo);
+    const QString display_name = vd.name.isEmpty() ? imo_label : vd.name;
     it->name->setText(display_name);
-    it->name->setToolTip(QStringLiteral("IMO ") + imo +
-                         (vd.last_updated.isEmpty() ? QString() : QStringLiteral("\nUpdated: ") + vd.last_updated));
+    it->name->setToolTip(vd.last_updated.isEmpty()
+                             ? imo_label
+                             : imo_label + QLatin1Char('\n') + tr("Updated: %1").arg(vd.last_updated));
 
     QString from = vd.from_port.isEmpty() ? QStringLiteral("?") : vd.from_port;
     QString to = vd.to_port.isEmpty() ? QStringLiteral("?") : vd.to_port;

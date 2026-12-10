@@ -15,6 +15,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -32,31 +33,48 @@ static constexpr const char* kFredAnalyticsColor = "#F97316"; // orange (distinc
 } // namespace
 
 struct FredAnalDataset {
-    QString label;
+    const char* label;
     QString command;
     QStringList args;
     // Single-series datasets: what the numbers are (FRED series metadata). Empty for the multi-series
     // groups, whose rows mix units.
-    QString units;
-    QString frequency;
-    QString seasonal;
+    const char* units;
+    const char* frequency;
+    const char* seasonal;
 };
 
 // "M3 Money Supply" was removed: the Fed discontinued M3 in March 2006, FRED has no current M3
 // series, and the request ("m3") always failed.
 static const QList<FredAnalDataset> kFredAnalDatasets = {
-    {"Yield Curve (Treasury Rates)", "yield_curve", {}, "", "", ""},
-    {"M1 Money Supply (M1SL)", "money_supply", {"m1"}, "Billions of Dollars", "Monthly", "Seasonally Adjusted"},
-    {"M2 Money Supply (M2SL)", "money_supply", {"m2"}, "Billions of Dollars", "Monthly", "Seasonally Adjusted"},
-    {"Monetary Base (BOGMBASE)", "money_supply", {"monetary_base"}, "Millions of Dollars", "Monthly",
-     "Not Seasonally Adjusted"},
-    {"M2 Velocity (M2V)", "money_supply", {"m2_velocity"}, "Ratio", "Quarterly", "Seasonally Adjusted"},
-    {"Fed Funds Rate, effective (FEDFUNDS)", "credit", {"fed_funds_rate"}, "Percent", "Monthly",
-     "Not Seasonally Adjusted"},
-    {"Bank Prime Loan Rate (DPRIME)", "credit", {"prime_rate"}, "Percent", "Daily", "Not Seasonally Adjusted"},
-    {"Financial Stress Index", "stress", {}, "", "", ""},
-    {"Consumer Sentiment", "sentiment", {}, "", "", ""},
-    {"PCE Price Index", "pce", {}, "", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Yield Curve (Treasury Rates)"), "yield_curve", {}, "",
+     "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "M1 Money Supply (M1SL)"), "money_supply", {"m1"},
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Billions of Dollars"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Monthly"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Seasonally Adjusted")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "M2 Money Supply (M2SL)"), "money_supply", {"m2"},
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Billions of Dollars"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Monthly"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Seasonally Adjusted")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Monetary Base (BOGMBASE)"), "money_supply",
+     {"monetary_base"}, QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Millions of Dollars"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Monthly"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Not Seasonally Adjusted")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "M2 Velocity (M2V)"), "money_supply", {"m2_velocity"},
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Ratio"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Quarterly"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Seasonally Adjusted")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Fed Funds Rate, effective (FEDFUNDS)"), "credit",
+     {"fed_funds_rate"}, QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Percent"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Monthly"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Not Seasonally Adjusted")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Bank Prime Loan Rate (DPRIME)"), "credit",
+     {"prime_rate"}, QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Percent"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Daily"),
+     QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Not Seasonally Adjusted")},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Financial Stress Index"), "stress", {}, "", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "Consumer Sentiment"), "sentiment", {}, "", "", ""},
+    {QT_TRANSLATE_NOOP("fincept::screens::FredAnalyticsPanel", "PCE Price Index"), "pce", {}, "", "", ""},
 };
 
 FredAnalyticsPanel::FredAnalyticsPanel(QWidget* parent)
@@ -81,7 +99,7 @@ void FredAnalyticsPanel::build_controls(QHBoxLayout* thl) {
 
     dataset_combo_ = new QComboBox;
     for (const auto& d : kFredAnalDatasets)
-        dataset_combo_->addItem(d.label, d.command);
+        dataset_combo_->addItem(tr(d.label), d.command);
     dataset_combo_->setMinimumHeight(26);
     dataset_combo_->setMinimumWidth(240);
 
@@ -93,7 +111,7 @@ void FredAnalyticsPanel::on_fetch() {
     const int idx = dataset_combo_->currentIndex();
     const auto& dataset = kFredAnalDatasets[idx];
 
-    show_loading(tr("Fetching FRED Analytics: %1…").arg(dataset.label));
+    show_loading(tr("Fetching FRED Analytics: %1…").arg(tr(dataset.label)));
 
     // EconomicsService::execute() prepends `command` to the argv. Repeating it
     // here shifted the parameters by one: `money_supply money_supply m1` was
@@ -231,16 +249,16 @@ void FredAnalyticsPanel::on_result(const QString& request_id, const services::Ec
             break;
         }
     }
-    const QString title = "FRED Analytics: " + (ds ? ds->label : request_id.mid(7));
+    const QString title = tr("FRED Analytics: %1").arg(ds ? tr(ds->label) : request_id.mid(7));
 
     // A flattened table mixes series on different scales, so LATEST/CHANGE/MIN/MAX/AVG would
     // be meaningless (same call as ImfPanel's cross-section view). Single series get them back.
     set_stats_visible(!flattened);
     if (ds && !flattened) {
         SeriesMeta meta;
-        meta.units = ds->units;
-        meta.frequency = ds->frequency;
-        meta.seasonal_adj = ds->seasonal;
+        meta.units = ds->units[0] ? tr(ds->units) : QString();
+        meta.frequency = ds->frequency[0] ? tr(ds->frequency) : QString();
+        meta.seasonal_adj = ds->seasonal[0] ? tr(ds->seasonal) : QString();
         set_series_meta(meta);
     }
     display(rows, title);
@@ -263,6 +281,10 @@ void FredAnalyticsPanel::changeEvent(QEvent* event) {
 void FredAnalyticsPanel::retranslateUi() {
     if (dataset_lbl_)
         dataset_lbl_->setText(tr("DATASET"));
+    if (dataset_combo_) {
+        for (int i = 0; i < kFredAnalDatasets.size() && i < dataset_combo_->count(); ++i)
+            dataset_combo_->setItemText(i, tr(kFredAnalDatasets[i].label));
+    }
     EconPanelBase::retranslateUi();
 }
 

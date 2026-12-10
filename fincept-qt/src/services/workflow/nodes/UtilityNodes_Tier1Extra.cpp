@@ -8,6 +8,7 @@
 #include "services/workflow/NodeRegistry.h"
 #include "services/workflow/nodes/UtilityNodes.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QJsonArray>
@@ -24,23 +25,27 @@ void register_utility_tier1_extra(NodeRegistry& registry) {
     // ── Item Lists ────────────────────────────────────────────────
     registry.register_type({
         .type_id = "utility.item_lists",
-        .display_name = "Item Lists",
-        .category = "Utilities",
-        .description = "Array operations: split, concatenate, flatten, unique",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Item Lists"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Array operations: split, concatenate, flatten, unique"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 {"operation",
-                 "Operation",
+                 QCoreApplication::translate("WorkflowNodes", "Operation"),
                  "select",
                  "split",
                  {"split", "concatenate", "flatten", "unique", "reverse", "shuffle"},
                  ""},
-                {"field", "Field", "string", "", {}, "Field to operate on"},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to operate on")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -130,18 +135,22 @@ void register_utility_tier1_extra(NodeRegistry& registry) {
     // ── RSS Read ──────────────────────────────────────────────────
     registry.register_type({
         .type_id = "utility.rss_read",
-        .display_name = "RSS Read",
-        .category = "Utilities",
-        .description = "Parse an RSS/Atom feed",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "RSS Read"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Parse an RSS/Atom feed"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"url", "Feed URL", "string", "", {}, "RSS/Atom feed URL", true},
-                {"limit", "Limit", "number", 20, {}, "Max items"},
+                {"url", QCoreApplication::translate("WorkflowNodes", "Feed URL"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "RSS/Atom feed URL"), true},
+                {"limit", QCoreApplication::translate("WorkflowNodes", "Limit"), "number", 20, {},
+                 QCoreApplication::translate("WorkflowNodes", "Max items")},
             },
         .execute = nullptr,
     });
@@ -149,23 +158,26 @@ void register_utility_tier1_extra(NodeRegistry& registry) {
     // ── Crypto/Hash ───────────────────────────────────────────────
     registry.register_type({
         .type_id = "utility.crypto",
-        .display_name = "Crypto/Hash",
-        .category = "Utilities",
-        .description = "Encrypt, decrypt, hash, or encode data",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Crypto/Hash"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Encrypt, decrypt, hash, or encode data"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 {"operation",
-                 "Operation",
+                 QCoreApplication::translate("WorkflowNodes", "Operation"),
                  "select",
                  "sha256",
                  {"sha256", "md5", "base64_encode", "base64_decode", "hmac_sha256"},
                  ""},
-                {"key", "Key", "string", "", {}, "Key for HMAC operations"},
+                {"key", QCoreApplication::translate("WorkflowNodes", "Key"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Key for HMAC operations")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -207,22 +219,28 @@ void register_utility_tier1_extra(NodeRegistry& registry) {
     // ── Database ──────────────────────────────────────────────────
     registry.register_type({
         .type_id = "utility.database",
-        .display_name = "Database",
-        .category = "Utilities",
-        .description = "Execute SQL queries against a database",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Database"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Execute SQL queries against a database"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"operation", "Operation", "select", "select", {"select", "insert", "update", "delete", "raw"}, ""},
-                {"query", "Query", "code", "", {}, "SQL query"},
-                {"database", "Database", "select", "local", {"local", "custom"}, ""},
+                {"operation", QCoreApplication::translate("WorkflowNodes", "Operation"), "select", "select",
+                 {"select", "insert", "update", "delete", "raw"}, ""},
+                {"query", QCoreApplication::translate("WorkflowNodes", "Query"), "code", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "SQL query")},
+                {"database", QCoreApplication::translate("WorkflowNodes", "Database"), "select", "local",
+                 {"local", "custom"}, ""},
                 // "custom" had no field for its file — the path was taken from an upstream
                 // {"database_path"} or, failing that, from the SQL text itself.
-                {"database_path", "Database File (custom)", "file_managed", "", {}, "db,sqlite,sqlite3"},
+                {"database_path", QCoreApplication::translate("WorkflowNodes", "Database File (custom)"),
+                 "file_managed", "", {}, "db,sqlite,sqlite3"},
             },
         .execute = nullptr,
     });
@@ -230,17 +248,20 @@ void register_utility_tier1_extra(NodeRegistry& registry) {
     // ── Execute Workflow ──────────────────────────────────────────
     registry.register_type({
         .type_id = "control.execute_workflow",
-        .display_name = "Execute Workflow",
-        .category = "Control Flow",
-        .description = "Execute another workflow as a sub-workflow",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Execute Workflow"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Execute another workflow as a sub-workflow"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"workflow_id", "Workflow", "workflow_select", "", {}, "Saved workflow to run", true},
+                {"workflow_id", QCoreApplication::translate("WorkflowNodes", "Workflow"), "workflow_select", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Saved workflow to run"), true},
             },
         .execute = nullptr,
     });
@@ -251,18 +272,21 @@ void register_utility_tier1_extra(NodeRegistry& registry) {
     // ── Reshape ────────────────────────────────────────────────────
     registry.register_type({
         .type_id = "transform.reshape",
-        .display_name = "Reshape",
-        .category = "Data Transform",
-        .description = "Restructure data (pivot, unpivot, flatten, nest)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Reshape"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Restructure data (pivot, unpivot, flatten, nest)"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"operation", "Operation", "select", "flatten", {"flatten", "nest", "pivot", "unpivot"}, ""},
-                {"key", "Key Field", "string", "", {}, ""},
+                {"operation", QCoreApplication::translate("WorkflowNodes", "Operation"), "select", "flatten",
+                 {"flatten", "nest", "pivot", "unpivot"}, ""},
+                {"key", QCoreApplication::translate("WorkflowNodes", "Key Field"), "string", "", {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -314,7 +338,9 @@ void register_utility_tier1_extra(NodeRegistry& registry) {
                     return;
                 }
                 if (op == "pivot") {
-                    cb(false, {}, "Reshape cannot pivot — use the Pivot Table node (Index / Columns / Values)");
+                    cb(false, {},
+                       QCoreApplication::translate(
+                           "WorkflowNodes", "Reshape cannot pivot — use the Pivot Table node (Index / Columns / Values)"));
                     return;
                 }
                 cb(true, data, {});

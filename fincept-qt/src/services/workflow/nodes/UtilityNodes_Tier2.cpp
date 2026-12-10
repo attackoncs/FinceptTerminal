@@ -10,6 +10,7 @@
 #include "services/workflow/WorkflowCache.h"
 #include "services/workflow/nodes/UtilityNodes.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDate>
 #include <QDateTime>
@@ -157,20 +158,26 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "transform.pivot",
-        .display_name = "Pivot Table",
-        .category = "Data Transform",
-        .description = "Pivot rows to columns",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Pivot Table"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Pivot rows to columns"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"index", "Index Field", "string", "", {}, "Row identifier field", true},
-                {"columns", "Column Field", "string", "", {}, "Field to pivot into columns", true},
-                {"values", "Values Field", "string", "", {}, "Field for cell values", true},
-                {"agg", "Aggregation", "select", "sum", {"sum", "mean", "count", "first", "last"}, ""},
+                {"index", QCoreApplication::translate("WorkflowNodes", "Index Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Row identifier field"), true},
+                {"columns", QCoreApplication::translate("WorkflowNodes", "Column Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to pivot into columns"), true},
+                {"values", QCoreApplication::translate("WorkflowNodes", "Values Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field for cell values"), true},
+                {"agg", QCoreApplication::translate("WorkflowNodes", "Aggregation"), "select", "sum",
+                 {"sum", "mean", "count", "first", "last"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -185,11 +192,14 @@ void register_utility_tier2(NodeRegistry& registry) {
                 const QJsonValue data = inputs.isEmpty() ? QJsonValue{} : inputs[0];
 
                 if (!data.isArray()) {
-                    cb(false, {}, "transform.pivot needs an array of records as input");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "transform.pivot needs an array of records as input"));
                     return;
                 }
                 if (index_field.isEmpty() || column_field.isEmpty() || value_field.isEmpty()) {
-                    cb(false, {}, "transform.pivot needs the Index, Column and Values fields");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes",
+                                                   "transform.pivot needs the Index, Column and Values fields"));
                     return;
                 }
 
@@ -256,18 +266,22 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "transform.normalize",
-        .display_name = "Normalize",
-        .category = "Data Transform",
-        .description = "Min-max or z-score normalization",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Normalize"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Min-max or z-score normalization"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"method", "Method", "select", "min_max", {"min_max", "z_score", "robust", "log"}, ""},
-                {"field", "Field", "string", "", {}, "Field to normalize"},
+                {"method", QCoreApplication::translate("WorkflowNodes", "Method"), "select", "min_max",
+                 {"min_max", "z_score", "robust", "log"}, ""},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to normalize")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -307,8 +321,11 @@ void register_utility_tier2(NodeRegistry& registry) {
                 }
                 if (present.isEmpty()) {
                     cb(false, {},
-                       field.isEmpty() ? QStringLiteral("Normalize found no numeric values — set the Field to normalize")
-                                       : QString("Field '%1' not found in the input rows").arg(field));
+                       field.isEmpty()
+                           ? QCoreApplication::translate("WorkflowNodes",
+                                                         "Normalize found no numeric values — set the Field to normalize")
+                           : QCoreApplication::translate("WorkflowNodes", "Field '%1' not found in the input rows")
+                                 .arg(field));
                     return;
                 }
 
@@ -364,19 +381,24 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "transform.rolling_window",
-        .display_name = "Rolling Window",
-        .category = "Data Transform",
-        .description = "Rolling calculations (MA, sum, std, etc.)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Rolling Window"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Rolling calculations (MA, sum, std, etc.)"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"window", "Window Size", "number", 20, {}, "Number of periods"},
-                {"operation", "Operation", "select", "mean", {"mean", "sum", "std", "min", "max", "median"}, ""},
-                {"field", "Field", "string", "close", {}, "Field to compute on"},
+                {"window", QCoreApplication::translate("WorkflowNodes", "Window Size"), "number", 20, {},
+                 QCoreApplication::translate("WorkflowNodes", "Number of periods")},
+                {"operation", QCoreApplication::translate("WorkflowNodes", "Operation"), "select", "mean",
+                 {"mean", "sum", "std", "min", "max", "median"}, ""},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "close", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to compute on")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -470,19 +492,24 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "transform.lag",
-        .display_name = "Lag / Lead",
-        .category = "Data Transform",
-        .description = "Time-shift data by N periods",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Lag / Lead"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Time-shift data by N periods"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"periods", "Periods", "number", 1, {}, "Positive=lag, negative=lead"},
-                {"field", "Field", "string", "", {}, "Field to shift"},
-                {"fill", "Fill Value", "select", "null", {"null", "zero", "forward_fill", "backward_fill"}, ""},
+                {"periods", QCoreApplication::translate("WorkflowNodes", "Periods"), "number", 1, {},
+                 QCoreApplication::translate("WorkflowNodes", "Positive=lag, negative=lead")},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Field"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to shift")},
+                {"fill", QCoreApplication::translate("WorkflowNodes", "Fill Value"), "select", "null",
+                 {"null", "zero", "forward_fill", "backward_fill"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -541,23 +568,26 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "transform.resample",
-        .display_name = "Resample",
-        .category = "Data Transform",
-        .description = "Change time frequency (1min→1h, daily→weekly)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Resample"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Transform"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Change time frequency (1min→1h, daily→weekly)"),
         .icon_text = "~",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 {"target_freq",
-                 "Target Frequency",
+                 QCoreApplication::translate("WorkflowNodes", "Target Frequency"),
                  "select",
                  "1h",
                  {"1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M"},
                  ""},
-                {"ohlc_mode", "OHLC Mode", "boolean", true, {}, "Use OHLC resampling for price data"},
+                {"ohlc_mode", QCoreApplication::translate("WorkflowNodes", "OHLC Mode"), "boolean", true, {},
+                 QCoreApplication::translate("WorkflowNodes", "Use OHLC resampling for price data")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -572,12 +602,13 @@ void register_utility_tier2(NodeRegistry& registry) {
                     return;
                 }
                 if (t2_bucket(0, freq) < 0) {
-                    cb(false, {}, QString("Unknown target frequency '%1'").arg(freq));
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Unknown target frequency '%1'").arg(freq));
                     return;
                 }
                 const QJsonArray out = t2_resample(data.toArray(), freq, ohlc_mode);
                 if (out.isEmpty() && !data.toArray().isEmpty()) {
-                    cb(false, {}, "Resample needs rows with a timestamp / date field");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Resample needs rows with a timestamp / date field"));
                     return;
                 }
                 cb(true, out, {});
@@ -588,22 +619,27 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "utility.cache_node",
-        .display_name = "Cache",
-        .category = "Utilities",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Cache"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
         // The node runs after the node that produced its input, so it cannot skip that work: what
         // it does is hold the first value seen under a key and hand it back for TTL seconds. The
         // old auto-generated key was a hash of the input itself, i.e. it always returned exactly
         // what it was given, so the key is now required.
-        .description = "Hold the first value seen under a Cache Key for TTL seconds (later runs get it back)",
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Hold the first value seen under a Cache Key for TTL seconds (later runs get it back)"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"ttl_seconds", "TTL (sec)", "number", 300, {}, "How long the held value is returned"},
-                {"cache_key", "Cache Key", "string", "", {}, "Name the held value is stored under", true},
+                {"ttl_seconds", QCoreApplication::translate("WorkflowNodes", "TTL (sec)"), "number", 300, {},
+                 QCoreApplication::translate("WorkflowNodes", "How long the held value is returned")},
+                {"cache_key", QCoreApplication::translate("WorkflowNodes", "Cache Key"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Name the held value is stored under"), true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -613,7 +649,9 @@ void register_utility_tier2(NodeRegistry& registry) {
                 const int ttl_ms = static_cast<int>(qBound(1.0, params.value("ttl_seconds").toDouble(300), 2000000.0) * 1000.0);
                 const QString key = params.value("cache_key").toString().trimmed();
                 if (key.isEmpty()) {
-                    cb(false, {}, "Cache needs a Cache Key — the name the held value is stored under");
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes",
+                                                   "Cache needs a Cache Key — the name the held value is stored under"));
                     return;
                 }
                 // The shared, bounded, TTL-aware WorkflowCache (CacheManager) replaces a private
@@ -631,17 +669,20 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "utility.delay_node",
-        .display_name = "Delay",
-        .category = "Utilities",
-        .description = "Configurable delay between nodes",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Delay"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Configurable delay between nodes"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"delay_ms", "Delay (ms)", "number", 1000, {}, "Milliseconds to wait"},
+                {"delay_ms", QCoreApplication::translate("WorkflowNodes", "Delay (ms)"), "number", 1000, {},
+                 QCoreApplication::translate("WorkflowNodes", "Milliseconds to wait")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -656,18 +697,22 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "utility.log_node",
-        .display_name = "Log",
-        .category = "Utilities",
-        .description = "Log data to console/file for debugging",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Log"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Log data to console/file for debugging"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"label", "Label", "string", "DEBUG", {}, "Log prefix label"},
-                {"level", "Level", "select", "info", {"debug", "info", "warn", "error"}, ""},
+                {"label", QCoreApplication::translate("WorkflowNodes", "Label"), "string", "DEBUG", {},
+                 QCoreApplication::translate("WorkflowNodes", "Log prefix label")},
+                {"level", QCoreApplication::translate("WorkflowNodes", "Level"), "select", "info",
+                 {"debug", "info", "warn", "error"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -698,18 +743,22 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "utility.assert_node",
-        .display_name = "Assert",
-        .category = "Utilities",
-        .description = "Assert a condition — fail workflow if false",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Assert"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Assert a condition — fail workflow if false"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"condition", "Condition", "expression", "", {}, "={{$input.value > 0}}"},
-                {"message", "Fail Message", "string", "Assertion failed", {}, ""},
+                {"condition", QCoreApplication::translate("WorkflowNodes", "Condition"), "expression", "", {},
+                 "={{$input.value > 0}}"},
+                {"message", QCoreApplication::translate("WorkflowNodes", "Fail Message"), "string", "Assertion failed",
+                 {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -741,18 +790,23 @@ void register_utility_tier2(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "utility.template_render",
-        .display_name = "Template",
-        .category = "Utilities",
-        .description = "Render string template with {{variable}} substitution",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Template"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Render string template with {{variable}} substitution"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"template", "Template", "code", "", {}, "Hello {{name}}, price is {{price}}"},
-                {"output_key", "Output Key", "string", "rendered", {}, "Key to store result"},
+                {"template", QCoreApplication::translate("WorkflowNodes", "Template"), "code", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Hello {{name}}, price is {{price}}")},
+                {"output_key", QCoreApplication::translate("WorkflowNodes", "Output Key"), "string", "rendered", {},
+                 QCoreApplication::translate("WorkflowNodes", "Key to store result")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,

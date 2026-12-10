@@ -59,16 +59,16 @@ QVector<QPair<QString, int>> scan_range_options_for(const QString& tf) {
     if (tf == QStringLiteral("live"))
         return {};
     const int cap = fincept::services::algo::algo_default_lookback_days(tf);
-    const QVector<QPair<QString, int>> ladder = {{QStringLiteral("Today"), 1},
-                                                 {QStringLiteral("5D"), 5},
-                                                 {QStringLiteral("1M"), 30},
-                                                 {QStringLiteral("6M"), 180},
-                                                 {QStringLiteral("1Y"), 365}};
+    const QVector<QPair<QString, int>> ladder = {{ScannerPanel::tr("Today"), 1},
+                                                 {ScannerPanel::tr("5D"), 5},
+                                                 {ScannerPanel::tr("1M"), 30},
+                                                 {ScannerPanel::tr("6M"), 180},
+                                                 {ScannerPanel::tr("1Y"), 365}};
     QVector<QPair<QString, int>> out;
     for (const auto& o : ladder)
         if (o.second < cap)
             out.append(o);
-    out.append({QStringLiteral("Max"), cap});
+    out.append({ScannerPanel::tr("Max"), cap});
     return out;
 }
 
@@ -212,12 +212,12 @@ void ScannerPanel::rebuild_range_options() {
     if (live)
         return;
     QComboBox* range = view_->range_combo();
-    const QString prev = range->currentText();
+    const QVariant prev = range->currentData();
     QSignalBlocker block(range);
     range->clear();
     for (const auto& o : opts)
         range->addItem(o.first, o.second);
-    const int idx = range->findText(prev);
+    const int idx = prev.isValid() ? range->findData(prev) : -1;
     range->setCurrentIndex(idx >= 0 ? idx : 0);
 }
 
@@ -602,7 +602,7 @@ void ScannerPanel::fetch_detail(const QString& symbol) {
             self->detail_inflight_ = 0;
             if (!ok || candles.isEmpty()) {
                 self->view_->set_detail_chart_state(fincept::ui::CandleChart::State::Error,
-                                                    err.isEmpty() ? tr("No bars for %1").arg(symbol) : err);
+                                                    err.isEmpty() ? ScannerPanel::tr("No bars for %1").arg(symbol) : err);
                 return;
             }
             QVector<fincept::ui::CandleChart::Bar> bars;
@@ -650,6 +650,7 @@ void ScannerPanel::hideEvent(QHideEvent* event) {
 void ScannerPanel::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) {
         retranslate_inputs();
+        rebuild_range_options();
         fill_universes();
     }
     QWidget::changeEvent(event);

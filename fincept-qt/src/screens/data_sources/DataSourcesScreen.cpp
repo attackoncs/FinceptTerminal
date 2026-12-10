@@ -18,6 +18,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -485,7 +486,9 @@ void DataSourcesScreen::reload(bool with_sources) {
                         while (self->category_filter_->count() > 1)
                             self->category_filter_->removeItem(1);
                         for (const QString& c : self->sources_model_->categories())
-                            self->category_filter_->addItem(c, c);
+                            self->category_filter_->addItem(
+                                c.isEmpty() ? c : QCoreApplication::translate("ConnectorCatalog", c.toUtf8().constData()),
+                                c);
                         self->category_filter_->setCurrentIndex(std::max(0, self->category_filter_->findData(cur)));
                     }
                     self->sources_stack_->setCurrentWidget(self->sources_proxy_->rowCount() > 0

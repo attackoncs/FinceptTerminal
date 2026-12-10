@@ -521,15 +521,15 @@ void EconomicCalendarWidget::populate(const QJsonArray& events) {
         QStringList tip_lines;
         tip_lines << event_name;
         if (!category.isEmpty())
-            tip_lines << QStringLiteral("Category: %1").arg(category);
+            tip_lines << tr("Category: %1").arg(category);
         if (!symbol.isEmpty())
-            tip_lines << QStringLiteral("Symbol: %1").arg(symbol);
+            tip_lines << tr("Symbol: %1").arg(symbol);
         if (!reference_period.isEmpty())
-            tip_lines << QStringLiteral("Period: %1").arg(reference_period);
+            tip_lines << tr("Period: %1").arg(reference_period);
         if (!sentiment.isEmpty())
-            tip_lines << QStringLiteral("Sentiment: %1").arg(sentiment);
+            tip_lines << tr("Sentiment: %1").arg(sentiment);
         if (!revised_from.isEmpty())
-            tip_lines << QStringLiteral("Revised from: %1").arg(revised_from);
+            tip_lines << tr("Revised from: %1").arg(revised_from);
         if (release.isValid())
             tip_lines << tr("Release: %1 %2 (source time read as UTC)")
                              .arg(ui::formatting::date_time(release, ui::formatting::DateStyle::Medium),

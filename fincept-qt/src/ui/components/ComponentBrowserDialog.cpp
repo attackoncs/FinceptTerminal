@@ -6,6 +6,7 @@
 #include "ui/theme/Theme.h"
 #include "ui/widgets/ThemeHelpers.h"
 
+#include <QCoreApplication>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -22,13 +23,17 @@ namespace {
 
 constexpr int kCardsPerRow = 3;
 
+QString cbd_tr_catalog(const QString& text) {
+    return text.isEmpty() ? text : QCoreApplication::translate("ComponentCatalog", text.toUtf8().constData());
+}
+
 bool matches_query(const ComponentMeta& m, const QString& query) {
     if (query.isEmpty())
         return true;
     const QString q = query.toLower();
-    if (m.title.toLower().contains(q))
+    if (m.title.toLower().contains(q) || cbd_tr_catalog(m.title).toLower().contains(q))
         return true;
-    if (m.description.toLower().contains(q))
+    if (m.description.toLower().contains(q) || cbd_tr_catalog(m.description).toLower().contains(q))
         return true;
     if (m.id.toLower().contains(q))
         return true;
@@ -119,7 +124,7 @@ void ComponentBrowserDialog::build_ui() {
     auto* all_item = new QListWidgetItem(tr("All"), category_list_);
     all_item->setData(Qt::UserRole, QString());
     for (const QString& c : ComponentCatalog::instance().categories()) {
-        auto* item = new QListWidgetItem(c, category_list_);
+        auto* item = new QListWidgetItem(cbd_tr_catalog(c), category_list_);
         item->setData(Qt::UserRole, c);
     }
     category_list_->setCurrentRow(0);
@@ -211,10 +216,15 @@ void ComponentBrowserDialog::retranslateUi() {
         title_label_->setText(tr("COMPONENT BROWSER"));
     if (search_)
         search_->setPlaceholderText(tr("Search components…"));
-    // Row 0 is the "All" sentinel — only its display text is translatable.
-    // Category-id rows carry data values (their UserRole id) and are left as-is.
-    if (category_list_ && category_list_->count() > 0)
+    // Row 0 is the "All" sentinel; category-id rows carry the stable raw
+    // category id in UserRole and re-translate their display text here.
+    if (category_list_ && category_list_->count() > 0) {
         category_list_->item(0)->setText(tr("All"));
+        for (int i = 1; i < category_list_->count(); ++i) {
+            auto* item = category_list_->item(i);
+            item->setText(cbd_tr_catalog(item->data(Qt::UserRole).toString()));
+        }
+    }
     // The count label embeds the live result count — rebuild_cards() re-applies
     // it with the active translator.
     rebuild_cards();

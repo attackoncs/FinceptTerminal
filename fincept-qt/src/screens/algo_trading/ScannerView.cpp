@@ -50,10 +50,6 @@ constexpr double kScvNaN = std::numeric_limits<double>::quiet_NaN();
 
 enum ScvCol { kScvSymbol, kScvPrice, kScvChange, kScvSignal, kScvMatch, kScvFixed };
 
-QString scv_tr(const char* text, const char* disambiguation = nullptr, int n = -1) {
-    return QCoreApplication::translate("fincept::screens::ScannerView", text, disambiguation, n);
-}
-
 /// "RSI < 30", "MACD.histogram > 0" — the rule as the scan reports it.
 QString scv_rule_text(const QJsonObject& c) {
     const QString fld = c.value(QStringLiteral("field")).toString();
@@ -144,12 +140,12 @@ void ScannerView::build_ui() {
     account_ = combo();
     account_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     account_->setMinimumContentsLength(14);
-    QWidget* g_preset = kit::field_group(strip, scv_tr("PRESET"), {preset_});
-    QWidget* g_universe = kit::field_group(strip, scv_tr("UNIVERSE"), {universe_, load_universe_, save_universe_});
-    QWidget* g_tf = kit::field_group(strip, scv_tr("BARS"), {timeframe_});
-    range_group_ = kit::field_group(strip, scv_tr("RANGE"), {range_});
-    QWidget* g_source = kit::field_group(strip, scv_tr("SOURCE"), {source_});
-    account_group_ = kit::field_group(strip, scv_tr("ACCOUNT"), {account_});
+    QWidget* g_preset = kit::field_group(strip, tr("PRESET"), {preset_});
+    QWidget* g_universe = kit::field_group(strip, tr("UNIVERSE"), {universe_, load_universe_, save_universe_});
+    QWidget* g_tf = kit::field_group(strip, tr("BARS"), {timeframe_});
+    range_group_ = kit::field_group(strip, tr("RANGE"), {range_});
+    QWidget* g_source = kit::field_group(strip, tr("SOURCE"), {source_});
+    account_group_ = kit::field_group(strip, tr("ACCOUNT"), {account_});
     preset_cap_ = g_preset->findChild<QLabel*>();
     universe_cap_ = g_universe->findChild<QLabel*>();
     tf_cap_ = g_tf->findChild<QLabel*>();
@@ -274,7 +270,7 @@ void ScannerView::build_ui() {
     status_ = kit::make_status_bar(this);
     root->addWidget(status_);
 
-    chart_->set_state(ui::CandleChart::State::Empty, scv_tr("Select a result to see its chart"));
+    chart_->set_state(ui::CandleChart::State::Empty, tr("Select a result to see its chart"));
     update_detail_values();
 }
 
@@ -303,7 +299,8 @@ QWidget* ScannerView::build_results_content(QWidget* parent) {
                 case kScvChange:
                     return std::isfinite(r.change) ? fmt::pct(r.change, 2, true) : fmt::placeholder();
                 case kScvSignal:
-                    return r.bias > 0 ? scv_tr("▲ BULLISH") : (r.bias < 0 ? scv_tr("▼ BEARISH") : scv_tr("NEUTRAL"));
+                    return r.bias > 0 ? ScannerView::tr("▲ BULLISH")
+                                      : (r.bias < 0 ? ScannerView::tr("▼ BEARISH") : ScannerView::tr("NEUTRAL"));
                 case kScvMatch:
                     return QStringLiteral("%1/%2").arg(r.matched).arg(r.total);
                 default:
@@ -349,9 +346,9 @@ QWidget* ScannerView::build_results_content(QWidget* parent) {
             if (col == kScvSignal)
                 return r.reasons;
             if (col == kScvChange)
-                return scv_tr("Change against the previous session's close");
+                return ScannerView::tr("Change against the previous session's close");
             if (col == kScvMatch)
-                return scv_tr("%1 of %2 rules hold on the last bar").arg(r.matched).arg(r.total);
+                return ScannerView::tr("%1 of %2 rules hold on the last bar").arg(r.matched).arg(r.total);
             if (rule >= 0 && rule < r.rules.size())
                 return r.rules[rule].reason.isEmpty() ? r.rules[rule].text
                                                       : r.rules[rule].text + QStringLiteral("\n") + r.rules[rule].reason;
@@ -364,8 +361,8 @@ QWidget* ScannerView::build_results_content(QWidget* parent) {
     proxy_->setSortRole(ui::LiveTableModel<Row>::SortRole);
     table_->setModel(proxy_);
     kit::setup_table(table_, QStringLiteral("scan_results"));
-    table_->setToolTip(scv_tr("Double-click a row (or Enter) to backtest the symbol in the Builder"));
-    model_->set_headers({scv_tr("SYMBOL"), scv_tr("PRICE"), scv_tr("CHG %"), scv_tr("SIGNAL"), scv_tr("MATCH")});
+    table_->setToolTip(tr("Double-click a row (or Enter) to backtest the symbol in the Builder"));
+    model_->set_headers({tr("SYMBOL"), tr("PRICE"), tr("CHG %"), tr("SIGNAL"), tr("MATCH")});
     kit::set_column_chars(table_, {11, 13, 8, 10, 7});
     results_stack_->addWidget(table_);
     connect(table_, &QTableView::doubleClicked, this, [this](const QModelIndex&) {
@@ -406,53 +403,54 @@ void ScannerView::install_shortcuts() {
 }
 
 void ScannerView::retranslate() {
-    bar_->set_action_text(QStringLiteral("run"), running_ ? scv_tr("SCANNING…") : scv_tr("RUN SCAN"));
-    bar_->set_action_tooltip(QStringLiteral("run"), scv_tr("Scan the symbols with these rules now (Ctrl+Enter)"));
-    bar_->set_action_text(QStringLiteral("alert"), scv_tr("CREATE ALERT"));
+    kit::retranslate_tab_bar(bar_);
+    bar_->set_action_text(QStringLiteral("run"), running_ ? tr("SCANNING…") : tr("RUN SCAN"));
+    bar_->set_action_tooltip(QStringLiteral("run"), tr("Scan the symbols with these rules now (Ctrl+Enter)"));
+    bar_->set_action_text(QStringLiteral("alert"), tr("CREATE ALERT"));
     bar_->set_action_tooltip(QStringLiteral("alert"),
-                             scv_tr("Watch these rules in the background: opens ALERTS pre-filled (nothing starts "
-                                    "until you save the watch there)"));
-    bar_->set_action_text(QStringLiteral("builder"), scv_tr("OPEN IN BUILDER"));
+                             tr("Watch these rules in the background: opens ALERTS pre-filled (nothing starts "
+                                "until you save the watch there)"));
+    bar_->set_action_text(QStringLiteral("builder"), tr("OPEN IN BUILDER"));
     bar_->set_action_tooltip(QStringLiteral("builder"),
-                             scv_tr("Backtest the selected result's symbol in the Builder (Ctrl+B)"));
-    bar_->set_action_text(QStringLiteral("export"), scv_tr("EXPORT CSV…"));
+                             tr("Backtest the selected result's symbol in the Builder (Ctrl+B)"));
+    bar_->set_action_text(QStringLiteral("export"), tr("EXPORT CSV…"));
     bar_->set_action_tooltip(QStringLiteral("export"),
-                             scv_tr("The results as CSV: plain numbers and a currency column (Ctrl+E)"));
+                             tr("The results as CSV: plain numbers and a currency column (Ctrl+E)"));
     if (preset_cap_)
-        preset_cap_->setText(scv_tr("PRESET"));
+        preset_cap_->setText(tr("PRESET"));
     if (universe_cap_)
-        universe_cap_->setText(scv_tr("UNIVERSE"));
+        universe_cap_->setText(tr("UNIVERSE"));
     if (tf_cap_)
-        tf_cap_->setText(scv_tr("BARS"));
+        tf_cap_->setText(tr("BARS"));
     if (range_cap_)
-        range_cap_->setText(scv_tr("RANGE"));
+        range_cap_->setText(tr("RANGE"));
     if (source_cap_)
-        source_cap_->setText(scv_tr("SOURCE"));
+        source_cap_->setText(tr("SOURCE"));
     if (account_cap_)
-        account_cap_->setText(scv_tr("ACCOUNT"));
-    kit::mark_field(preset_, scv_tr("Preset rule set"), scv_tr("A ready-made condition set; edit it in RULES"));
-    kit::mark_field(universe_, scv_tr("Universe"),
-                    scv_tr("Symbol lists: region large caps, your saved lists, NSE lists — LOAD puts them in SYMBOLS"));
-    kit::mark_field(timeframe_, scv_tr("Bar size"), scv_tr("The rules are evaluated on the last bar of this size"));
-    kit::mark_field(range_, scv_tr("History range"), scv_tr("How much history is fetched for the indicators"));
-    kit::mark_field(source_, scv_tr("Data source"));
-    kit::mark_field(account_, scv_tr("Broker account"), scv_tr("The broker the bars come from (Auto / Broker only)"));
-    load_universe_->setText(scv_tr("LOAD"));
-    load_universe_->setToolTip(scv_tr("Replace SYMBOLS with the chosen list"));
-    load_universe_->setAccessibleName(scv_tr("Load list"));
-    save_universe_->setText(scv_tr("SAVE LIST…"));
-    save_universe_->setToolTip(scv_tr("Save SYMBOLS as a named list (Universe tab and here)"));
-    save_universe_->setAccessibleName(scv_tr("Save list"));
-    rules_header_->set_title(scv_tr("Rules"));
-    symbols_header_->set_title(scv_tr("Symbols"));
-    results_header_->set_title(scv_tr("Results"));
-    detail_header_->set_title(scv_tr("Detail"));
-    errors_btn_->setToolTip(scv_tr("Symbols the scan could not evaluate, and why"));
-    detail_empty_->setText(scv_tr("Select a result: its candles and the value each rule was evaluated on appear "
-                                  "here."));
-    status_->set_text(QStringLiteral("data"), scv_tr("BARS · broker or Yahoo Finance"));
+        account_cap_->setText(tr("ACCOUNT"));
+    kit::mark_field(preset_, tr("Preset rule set"), tr("A ready-made condition set; edit it in RULES"));
+    kit::mark_field(universe_, tr("Universe"),
+                    tr("Symbol lists: region large caps, your saved lists, NSE lists — LOAD puts them in SYMBOLS"));
+    kit::mark_field(timeframe_, tr("Bar size"), tr("The rules are evaluated on the last bar of this size"));
+    kit::mark_field(range_, tr("History range"), tr("How much history is fetched for the indicators"));
+    kit::mark_field(source_, tr("Data source"));
+    kit::mark_field(account_, tr("Broker account"), tr("The broker the bars come from (Auto / Broker only)"));
+    load_universe_->setText(tr("LOAD"));
+    load_universe_->setToolTip(tr("Replace SYMBOLS with the chosen list"));
+    load_universe_->setAccessibleName(tr("Load list"));
+    save_universe_->setText(tr("SAVE LIST…"));
+    save_universe_->setToolTip(tr("Save SYMBOLS as a named list (Universe tab and here)"));
+    save_universe_->setAccessibleName(tr("Save list"));
+    rules_header_->set_title(tr("Rules"));
+    symbols_header_->set_title(tr("Symbols"));
+    results_header_->set_title(tr("Results"));
+    detail_header_->set_title(tr("Detail"));
+    errors_btn_->setToolTip(tr("Symbols the scan could not evaluate, and why"));
+    detail_empty_->setText(tr("Select a result: its candles and the value each rule was evaluated on appear "
+                              "here."));
+    status_->set_text(QStringLiteral("data"), tr("BARS · broker or Yahoo Finance"));
     if (model_ && model_->columnCount() >= kScvFixed) {
-        QStringList headers = {scv_tr("SYMBOL"), scv_tr("PRICE"), scv_tr("CHG %"), scv_tr("SIGNAL"), scv_tr("MATCH")};
+        QStringList headers = {tr("SYMBOL"), tr("PRICE"), tr("CHG %"), tr("SIGNAL"), tr("MATCH")};
         headers += rule_headers_;
         model_->set_headers(headers);
     }
@@ -542,7 +540,7 @@ void ScannerView::set_scan(const QJsonObject& payload, const std::function<QStri
     }
 
     const QString keep = selected_symbol();
-    QStringList headers = {scv_tr("SYMBOL"), scv_tr("PRICE"), scv_tr("CHG %"), scv_tr("SIGNAL"), scv_tr("MATCH")};
+    QStringList headers = {tr("SYMBOL"), tr("PRICE"), tr("CHG %"), tr("SIGNAL"), tr("MATCH")};
     headers += rule_headers_;
     model_->set_headers(headers);
     model_->upsert(rows);
@@ -573,7 +571,7 @@ void ScannerView::show_no_match(const ui::EmptyState::Spec& spec) {
 
 void ScannerView::set_unevaluated(const QStringList& lines) {
     errors_->setText(lines.join(QLatin1Char('\n')));
-    errors_btn_->setText(scv_tr("! %n NOT EVALUATED", nullptr, static_cast<int>(lines.size())));
+    errors_btn_->setText(tr("! %n NOT EVALUATED", nullptr, static_cast<int>(lines.size())));
     errors_btn_->setAccessibleName(errors_btn_->text());
     errors_btn_->setVisible(!lines.isEmpty());
     if (lines.isEmpty())
@@ -582,10 +580,10 @@ void ScannerView::set_unevaluated(const QStringList& lines) {
 
 void ScannerView::set_running(bool running) {
     running_ = running;
-    bar_->set_action_text(QStringLiteral("run"), running ? scv_tr("SCANNING…") : scv_tr("RUN SCAN"));
+    bar_->set_action_text(QStringLiteral("run"), running ? tr("SCANNING…") : tr("RUN SCAN"));
     bar_->set_action_enabled(QStringLiteral("run"), !running);
     kit::set_state(status_, running ? kit::RunState::Running : kit::RunState::Ready,
-                   running ? scv_tr("SCANNING") : QString());
+                   running ? tr("SCANNING") : QString());
 }
 
 int ScannerView::result_count() const {
@@ -603,9 +601,9 @@ QString ScannerView::selected_symbol() const {
 
 void ScannerView::update_summary() {
     const int n = result_count();
-    results_header_->set_badge(total_scanned_ > 0 ? scv_tr("%1 of %2").arg(n).arg(total_scanned_) : QString());
+    results_header_->set_badge(total_scanned_ > 0 ? tr("%1 of %2").arg(n).arg(total_scanned_) : QString());
     status_->set_text(QStringLiteral("info"), total_scanned_ > 0
-                                                  ? scv_tr("%1 match(es) · %2 symbols evaluated").arg(n).arg(total_scanned_)
+                                                  ? tr("%1 match(es) · %2 symbols evaluated").arg(n).arg(total_scanned_)
                                                   : QString());
     bar_->set_action_enabled(QStringLiteral("export"), n > 0);
     bar_->set_action_enabled(QStringLiteral("builder"), !selected_symbol().isEmpty());
@@ -630,10 +628,10 @@ void ScannerView::update_detail_values() {
         bar_->set_action_enabled(QStringLiteral("builder"), r != nullptr);
     if (!r)
         return;
-    values_->setText(scv_tr("%1 of %2 rules hold on the last bar · %3")
+    values_->setText(tr("%1 of %2 rules hold on the last bar · %3")
                          .arg(r->matched)
                          .arg(r->total)
-                         .arg(r->bias > 0 ? scv_tr("▲ bullish") : (r->bias < 0 ? scv_tr("▼ bearish") : scv_tr("neutral"))));
+                         .arg(r->bias > 0 ? tr("▲ bullish") : (r->bias < 0 ? tr("▼ bearish") : tr("neutral"))));
     auto* layout = static_cast<QVBoxLayout*>(values_box_->layout());
     int at = layout->indexOf(detail_empty_);
     for (const auto& rule : r->rules) {
@@ -642,7 +640,7 @@ void ScannerView::update_detail_values() {
         auto* h = new QHBoxLayout(line);
         h->setContentsMargins(0, 0, 0, 0);
         h->setSpacing(6);
-        auto* mark = kit::make_chip(rule.met ? scv_tr("✓ MET") : scv_tr("✗ NOT"), rule.met ? kit::Tone::Ok : kit::Tone::Dim,
+        auto* mark = kit::make_chip(rule.met ? tr("✓ MET") : tr("✗ NOT"), rule.met ? kit::Tone::Ok : kit::Tone::Dim,
                                     line);
         auto* text = new QLabel(rule.text, line);
         text->setObjectName(QStringLiteral("algoKey"));
@@ -653,7 +651,7 @@ void ScannerView::update_detail_values() {
                                  line);
         value->setObjectName(QStringLiteral("algoValue"));
         value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        value->setToolTip(scv_tr("The value the rule was evaluated on"));
+        value->setToolTip(tr("The value the rule was evaluated on"));
         h->addWidget(mark, 0, Qt::AlignLeft | Qt::AlignVCenter);
         h->addWidget(text, 1);
         h->addWidget(value, 0, Qt::AlignRight | Qt::AlignVCenter);
@@ -666,7 +664,7 @@ void ScannerView::set_detail_bars(const QString& symbol, const QVector<ui::Candl
     chart_symbol_ = symbol;
     chart_->clear();
     if (bars.isEmpty()) {
-        chart_->set_state(ui::CandleChart::State::Empty, scv_tr("No bars for %1").arg(symbol));
+        chart_->set_state(ui::CandleChart::State::Empty, tr("No bars for %1").arg(symbol));
         return;
     }
     chart_->set_state(ui::CandleChart::State::Ready);

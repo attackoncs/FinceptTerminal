@@ -22,6 +22,7 @@
 #include "ui/widgets/LoadingSkeleton.h"
 #include "ui/widgets/StatTile.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QJsonArray>
@@ -95,10 +96,6 @@ namespace sv {
 
 namespace fmtx = fincept::ui::formatting;
 using Tone = ui::StatTile::Tone;
-
-QString tr_sv(const char* text) {
-    return QCoreApplication::translate("fincept::screens::AgentsViewPanel", text);
-}
 
 /// The field as a number, NaN when missing / null / not a number.
 double num(const QJsonObject& o, const char* key) {
@@ -271,8 +268,8 @@ struct Builder {
             }
         } else if (data.isObject()) {
             const QJsonObject o = data.toObject();
-            const QString k = key_header.isEmpty() ? tr_sv("Item") : key_header;
-            const QString v = value_header.isEmpty() ? tr_sv("Value") : value_header;
+            const QString k = key_header.isEmpty() ? AgentsViewPanel::tr("Item") : key_header;
+            const QString v = value_header.isEmpty() ? AgentsViewPanel::tr("Value") : value_header;
             cols << k << v;
             for (auto it = o.begin(); it != o.end(); ++it)
                 rows << QJsonObject{{k, humanize(it.key())}, {v, it.value()}};
@@ -313,7 +310,7 @@ struct Builder {
                     if (ok)
                         item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
                 } else if (v.isBool()) {
-                    item = new QTableWidgetItem(v.toBool() ? tr_sv("Yes") : tr_sv("No"));
+                    item = new QTableWidgetItem(v.toBool() ? AgentsViewPanel::tr("Yes") : AgentsViewPanel::tr("No"));
                 } else if (v.isNull() || v.isUndefined()) {
                     item = new QTableWidgetItem(fmtx::placeholder());
                 } else {
@@ -355,26 +352,26 @@ struct Builder {
 
 QWidget* build_trade_signal(const QJsonObject& d, QWidget* parent) {
     Builder b(parent);
-    b.title(str(d, "symbol"), tr_sv("Trade signal"));
+    b.title(str(d, "symbol"), AgentsViewPanel::tr("Trade signal"));
     const QString action = str(d, "action");
     const double entry = num(d, "entry_price");
     const double stop = num(d, "stop_loss");
     const double target = num(d, "take_profit");
     auto* s = b.strip();
-    Builder::tile(s, tr_sv("ACTION"), enum_text(action), tone_of_word(action));
-    Builder::tile(s, tr_sv("CONFIDENCE"), fmtx::fraction_pct(num(d, "confidence"), 0, false));
-    Builder::tile(s, tr_sv("ENTRY"), fmtx::price(entry));
+    Builder::tile(s, AgentsViewPanel::tr("ACTION"), enum_text(action), tone_of_word(action));
+    Builder::tile(s, AgentsViewPanel::tr("CONFIDENCE"), fmtx::fraction_pct(num(d, "confidence"), 0, false));
+    Builder::tile(s, AgentsViewPanel::tr("ENTRY"), fmtx::price(entry));
     auto from_entry = [entry](double px) {
         return std::isfinite(entry) && entry > 0 && std::isfinite(px)
-                   ? tr_sv("%1 from entry").arg(fmtx::pct((px - entry) / entry * 100.0, 2, true))
+                   ? AgentsViewPanel::tr("%1 from entry").arg(fmtx::pct((px - entry) / entry * 100.0, 2, true))
                    : QString();
     };
-    Builder::tile(s, tr_sv("STOP LOSS"), fmtx::price(stop), Tone::Negative, from_entry(stop));
-    Builder::tile(s, tr_sv("TAKE PROFIT"), fmtx::price(target), Tone::Positive, from_entry(target));
-    Builder::tile(s, tr_sv("QTY"), fmtx::quantity(num(d, "quantity")));
-    Builder::tile(s, tr_sv("HORIZON"), enum_text(str(d, "time_horizon")));
-    Builder::tile(s, tr_sv("RISK"), enum_text(str(d, "risk_level")), tone_of_risk(str(d, "risk_level")));
-    b.markdown(tr_sv("REASONING"), str(d, "reasoning"));
+    Builder::tile(s, AgentsViewPanel::tr("STOP LOSS"), fmtx::price(stop), Tone::Negative, from_entry(stop));
+    Builder::tile(s, AgentsViewPanel::tr("TAKE PROFIT"), fmtx::price(target), Tone::Positive, from_entry(target));
+    Builder::tile(s, AgentsViewPanel::tr("QTY"), fmtx::quantity(num(d, "quantity")));
+    Builder::tile(s, AgentsViewPanel::tr("HORIZON"), enum_text(str(d, "time_horizon")));
+    Builder::tile(s, AgentsViewPanel::tr("RISK"), enum_text(str(d, "risk_level")), tone_of_risk(str(d, "risk_level")));
+    b.markdown(AgentsViewPanel::tr("REASONING"), str(d, "reasoning"));
     b.lay->addStretch();
     return b.root;
 }
@@ -385,40 +382,40 @@ QWidget* build_stock_analysis(const QJsonObject& d, QWidget* parent) {
     const QString rec = str(d, "recommendation");
     const double upside = num(d, "upside_potential");
     auto* s1 = b.strip();
-    Builder::tile(s1, tr_sv("CURRENT PRICE"), fmtx::price(num(d, "current_price")));
-    Builder::tile(s1, tr_sv("TARGET PRICE"), fmtx::price(num(d, "target_price")));
-    Builder::tile(s1, tr_sv("UPSIDE"), pct_signed(upside), tone_of_sign(upside));
-    Builder::tile(s1, tr_sv("RECOMMENDATION"), enum_text(rec), tone_of_word(rec), str(d, "analyst_rating"));
-    Builder::tile(s1, tr_sv("SENTIMENT"), enum_text(str(d, "sentiment")), tone_of_word(str(d, "sentiment")));
+    Builder::tile(s1, AgentsViewPanel::tr("CURRENT PRICE"), fmtx::price(num(d, "current_price")));
+    Builder::tile(s1, AgentsViewPanel::tr("TARGET PRICE"), fmtx::price(num(d, "target_price")));
+    Builder::tile(s1, AgentsViewPanel::tr("UPSIDE"), pct_signed(upside), tone_of_sign(upside));
+    Builder::tile(s1, AgentsViewPanel::tr("RECOMMENDATION"), enum_text(rec), tone_of_word(rec), str(d, "analyst_rating"));
+    Builder::tile(s1, AgentsViewPanel::tr("SENTIMENT"), enum_text(str(d, "sentiment")), tone_of_word(str(d, "sentiment")));
     auto* s2 = b.strip();
-    Builder::tile(s2, tr_sv("P/E"), fmtx::ratio(num(d, "pe_ratio")));
-    Builder::tile(s2, tr_sv("P/B"), fmtx::ratio(num(d, "pb_ratio")));
-    Builder::tile(s2, tr_sv("P/S"), fmtx::ratio(num(d, "ps_ratio")));
-    Builder::tile(s2, tr_sv("EV/EBITDA"), fmtx::ratio(num(d, "ev_ebitda")));
+    Builder::tile(s2, AgentsViewPanel::tr("P/E"), fmtx::ratio(num(d, "pe_ratio")));
+    Builder::tile(s2, AgentsViewPanel::tr("P/B"), fmtx::ratio(num(d, "pb_ratio")));
+    Builder::tile(s2, AgentsViewPanel::tr("P/S"), fmtx::ratio(num(d, "ps_ratio")));
+    Builder::tile(s2, AgentsViewPanel::tr("EV/EBITDA"), fmtx::ratio(num(d, "ev_ebitda")));
     const double rev_g = num(d, "revenue_growth");
     const double eps_g = num(d, "earnings_growth");
-    Builder::tile(s2, tr_sv("REV GROWTH"), pct_signed(rev_g), tone_of_sign(rev_g));
-    Builder::tile(s2, tr_sv("EPS GROWTH"), pct_signed(eps_g), tone_of_sign(eps_g));
-    Builder::tile(s2, tr_sv("RSI"), fmtx::number(num(d, "rsi"), 1));
-    Builder::tile(s2, tr_sv("TREND"), enum_text(str(d, "trend")), tone_of_word(str(d, "trend")),
-                  str(d, "macd_signal").isEmpty() ? QString() : tr_sv("MACD %1").arg(str(d, "macd_signal")));
-    b.markdown(tr_sv("SUMMARY"), str(d, "summary"));
-    b.bullets(tr_sv("KEY RISKS"), d.value(QLatin1String("key_risks")));
-    b.bullets(tr_sv("KEY CATALYSTS"), d.value(QLatin1String("key_catalysts")));
+    Builder::tile(s2, AgentsViewPanel::tr("REV GROWTH"), pct_signed(rev_g), tone_of_sign(rev_g));
+    Builder::tile(s2, AgentsViewPanel::tr("EPS GROWTH"), pct_signed(eps_g), tone_of_sign(eps_g));
+    Builder::tile(s2, AgentsViewPanel::tr("RSI"), fmtx::number(num(d, "rsi"), 1));
+    Builder::tile(s2, AgentsViewPanel::tr("TREND"), enum_text(str(d, "trend")), tone_of_word(str(d, "trend")),
+                  str(d, "macd_signal").isEmpty() ? QString() : AgentsViewPanel::tr("MACD %1").arg(str(d, "macd_signal")));
+    b.markdown(AgentsViewPanel::tr("SUMMARY"), str(d, "summary"));
+    b.bullets(AgentsViewPanel::tr("KEY RISKS"), d.value(QLatin1String("key_risks")));
+    b.bullets(AgentsViewPanel::tr("KEY CATALYSTS"), d.value(QLatin1String("key_catalysts")));
     b.lay->addStretch();
     return b.root;
 }
 
 QWidget* build_portfolio_analysis(const QJsonObject& d, QWidget* parent) {
     Builder b(parent);
-    b.title(tr_sv("Portfolio analysis"));
+    b.title(AgentsViewPanel::tr("Portfolio analysis"));
     auto* s1 = b.strip();
-    Builder::tile(s1, tr_sv("TOTAL VALUE"), n2(num(d, "total_value")));
-    Builder::tile(s1, tr_sv("CASH"), n2(num(d, "cash_balance")));
-    Builder::tile(s1, tr_sv("INVESTED"), n2(num(d, "invested_value")));
-    Builder::tile(s1, tr_sv("RISK LEVEL"), enum_text(str(d, "risk_level")), tone_of_risk(str(d, "risk_level")));
-    Builder::tile(s1, tr_sv("DIVERSIFICATION"), fmtx::number(num(d, "diversification_score"), 0),
-                  Tone::Neutral, tr_sv("score 0-100"));
+    Builder::tile(s1, AgentsViewPanel::tr("TOTAL VALUE"), n2(num(d, "total_value")));
+    Builder::tile(s1, AgentsViewPanel::tr("CASH"), n2(num(d, "cash_balance")));
+    Builder::tile(s1, AgentsViewPanel::tr("INVESTED"), n2(num(d, "invested_value")));
+    Builder::tile(s1, AgentsViewPanel::tr("RISK LEVEL"), enum_text(str(d, "risk_level")), tone_of_risk(str(d, "risk_level")));
+    Builder::tile(s1, AgentsViewPanel::tr("DIVERSIFICATION"), fmtx::number(num(d, "diversification_score"), 0),
+                  Tone::Neutral, AgentsViewPanel::tr("score 0-100"));
     auto* s2 = b.strip();
     const struct {
         const char* key;
@@ -430,20 +427,21 @@ QWidget* build_portfolio_analysis(const QJsonObject& d, QWidget* parent) {
                 {"total_return", QT_TRANSLATE_NOOP("fincept::screens::AgentsViewPanel", "TOTAL RETURN")}};
     for (const auto& r : rets) {
         const double v = num(d, r.key);
-        Builder::tile(s2, tr_sv(r.label), pct_signed(v), tone_of_sign(v));
+        Builder::tile(s2, QCoreApplication::translate("fincept::screens::AgentsViewPanel", r.label), pct_signed(v),
+                      tone_of_sign(v));
     }
     auto* s3 = b.strip();
-    Builder::tile(s3, tr_sv("SHARPE"), n2(num(d, "sharpe_ratio")));
-    Builder::tile(s3, tr_sv("SORTINO"), n2(num(d, "sortino_ratio")));
+    Builder::tile(s3, AgentsViewPanel::tr("SHARPE"), n2(num(d, "sharpe_ratio")));
+    Builder::tile(s3, AgentsViewPanel::tr("SORTINO"), n2(num(d, "sortino_ratio")));
     const double mdd = num(d, "max_drawdown");
-    Builder::tile(s3, tr_sv("MAX DRAWDOWN"), std::isfinite(mdd) ? fmtx::pct(-std::fabs(mdd), 2, true) : QString(),
+    Builder::tile(s3, AgentsViewPanel::tr("MAX DRAWDOWN"), std::isfinite(mdd) ? fmtx::pct(-std::fabs(mdd), 2, true) : QString(),
                   Tone::Negative);
-    Builder::tile(s3, tr_sv("BETA"), n2(num(d, "beta")));
-    Builder::tile(s3, tr_sv("VOLATILITY"), n2(num(d, "volatility")));
-    Builder::tile(s3, tr_sv("VAR 95"), n2(num(d, "var_95")));
+    Builder::tile(s3, AgentsViewPanel::tr("BETA"), n2(num(d, "beta")));
+    Builder::tile(s3, AgentsViewPanel::tr("VOLATILITY"), n2(num(d, "volatility")));
+    Builder::tile(s3, AgentsViewPanel::tr("VAR 95"), n2(num(d, "var_95")));
 
-    auto* sector = b.donut(d.value(QLatin1String("sector_allocation")), tr_sv("Sector"));
-    auto* asset = b.donut(d.value(QLatin1String("asset_allocation")), tr_sv("Asset"));
+    auto* sector = b.donut(d.value(QLatin1String("sector_allocation")), AgentsViewPanel::tr("Sector"));
+    auto* asset = b.donut(d.value(QLatin1String("asset_allocation")), AgentsViewPanel::tr("Asset"));
     if (sector || asset) {
         auto* row = new QHBoxLayout;
         row->setSpacing(8);
@@ -453,26 +451,26 @@ QWidget* build_portfolio_analysis(const QJsonObject& d, QWidget* parent) {
             row->addWidget(asset, 1);
         b.lay->addLayout(row);
     }
-    b.table(tr_sv("TOP HOLDINGS"), d.value(QLatin1String("top_holdings")));
-    b.bullets(tr_sv("RECOMMENDATIONS"), d.value(QLatin1String("recommendations")));
+    b.table(AgentsViewPanel::tr("TOP HOLDINGS"), d.value(QLatin1String("top_holdings")));
+    b.bullets(AgentsViewPanel::tr("RECOMMENDATIONS"), d.value(QLatin1String("recommendations")));
     b.lay->addStretch();
     return b.root;
 }
 
 QWidget* build_risk_assessment(const QJsonObject& d, QWidget* parent) {
     Builder b(parent);
-    b.title(tr_sv("Risk assessment"));
+    b.title(AgentsViewPanel::tr("Risk assessment"));
     const QString overall = str(d, "overall_risk");
 
     auto* row = new QHBoxLayout;
     row->setSpacing(8);
     auto* gauge = new ui::Gauge(b.root);
     gauge->set_range(0, 100);
-    gauge->set_zones({{0, 33, ui::GaugeZone::Tone::Good, tr_sv("Low")},
-                      {33, 66, ui::GaugeZone::Tone::Caution, tr_sv("Medium")},
-                      {66, 100, ui::GaugeZone::Tone::Bad, tr_sv("High")}});
+    gauge->set_zones({{0, 33, ui::GaugeZone::Tone::Good, AgentsViewPanel::tr("Low")},
+                      {33, 66, ui::GaugeZone::Tone::Caution, AgentsViewPanel::tr("Medium")},
+                      {66, 100, ui::GaugeZone::Tone::Bad, AgentsViewPanel::tr("High")}});
     gauge->set_value(num(d, "risk_score"));
-    gauge->set_caption(overall.isEmpty() ? tr_sv("Risk score") : enum_text(overall));
+    gauge->set_caption(overall.isEmpty() ? AgentsViewPanel::tr("Risk score") : enum_text(overall));
     gauge->setMinimumHeight(150);
     row->addWidget(gauge, 1);
 
@@ -486,12 +484,12 @@ QWidget* build_risk_assessment(const QJsonObject& d, QWidget* parent) {
                  {"liquidity_risk", QT_TRANSLATE_NOOP("fincept::screens::AgentsViewPanel", "Liquidity")},
                  {"concentration_risk", QT_TRANSLATE_NOOP("fincept::screens::AgentsViewPanel", "Concentration")}};
     for (const auto& p : parts) {
-        cats << tr_sv(p.label);
+        cats << QCoreApplication::translate("fincept::screens::AgentsViewPanel", p.label);
         vals << num(d, p.key); // NaN = no bar
     }
     auto* bars = new ui::BarChart(b.root);
     bars->set_orientation(Qt::Horizontal);
-    bars->set_data(cats, vals, tr_sv("Risk (0-100)"));
+    bars->set_data(cats, vals, AgentsViewPanel::tr("Risk (0-100)"));
     bars->set_show_values(true);
     bars->set_value_formatter([](double v) { return fmtx::number(v, 0); });
     bars->setMinimumHeight(150);
@@ -499,39 +497,39 @@ QWidget* build_risk_assessment(const QJsonObject& d, QWidget* parent) {
     b.lay->addLayout(row);
 
     auto* s = b.strip();
-    Builder::tile(s, tr_sv("OVERALL RISK"), enum_text(overall), tone_of_risk(overall));
-    Builder::tile(s, tr_sv("VAR 1D 95%"), n2(num(d, "var_1d_95")));
-    Builder::tile(s, tr_sv("VAR 1D 99%"), n2(num(d, "var_1d_99")));
-    Builder::tile(s, tr_sv("EXPECTED SHORTFALL"), n2(num(d, "expected_shortfall")));
-    b.table(tr_sv("STRESS SCENARIOS"), d.value(QLatin1String("stress_scenarios")));
-    b.bullets(tr_sv("RISK FACTORS"), d.value(QLatin1String("risk_factors")));
-    b.bullets(tr_sv("MITIGATION"), d.value(QLatin1String("mitigation_strategies")));
+    Builder::tile(s, AgentsViewPanel::tr("OVERALL RISK"), enum_text(overall), tone_of_risk(overall));
+    Builder::tile(s, AgentsViewPanel::tr("VAR 1D 95%"), n2(num(d, "var_1d_95")));
+    Builder::tile(s, AgentsViewPanel::tr("VAR 1D 99%"), n2(num(d, "var_1d_99")));
+    Builder::tile(s, AgentsViewPanel::tr("EXPECTED SHORTFALL"), n2(num(d, "expected_shortfall")));
+    b.table(AgentsViewPanel::tr("STRESS SCENARIOS"), d.value(QLatin1String("stress_scenarios")));
+    b.bullets(AgentsViewPanel::tr("RISK FACTORS"), d.value(QLatin1String("risk_factors")));
+    b.bullets(AgentsViewPanel::tr("MITIGATION"), d.value(QLatin1String("mitigation_strategies")));
     b.lay->addStretch();
     return b.root;
 }
 
 QWidget* build_market_analysis(const QJsonObject& d, QWidget* parent) {
     Builder b(parent);
-    b.title(str(d, "market"), tr_sv("Market analysis"));
+    b.title(str(d, "market"), AgentsViewPanel::tr("Market analysis"));
     const double chg = num(d, "change_pct");
     auto* s = b.strip();
-    Builder::tile(s, tr_sv("LEVEL"), n2(num(d, "current_level")));
-    Builder::tile(s, tr_sv("CHANGE"), pct_signed(chg), tone_of_sign(chg));
-    Builder::tile(s, tr_sv("TREND"), enum_text(str(d, "trend")), tone_of_word(str(d, "trend")),
+    Builder::tile(s, AgentsViewPanel::tr("LEVEL"), n2(num(d, "current_level")));
+    Builder::tile(s, AgentsViewPanel::tr("CHANGE"), pct_signed(chg), tone_of_sign(chg));
+    Builder::tile(s, AgentsViewPanel::tr("TREND"), enum_text(str(d, "trend")), tone_of_word(str(d, "trend")),
                   str(d, "trend_strength"));
-    Builder::tile(s, tr_sv("SENTIMENT"), enum_text(str(d, "sentiment")), tone_of_word(str(d, "sentiment")));
-    Builder::tile(s, tr_sv("FEAR / GREED"), fmtx::number(num(d, "fear_greed_index"), 0), Tone::Neutral,
-                  tr_sv("0 fear · 100 greed"));
+    Builder::tile(s, AgentsViewPanel::tr("SENTIMENT"), enum_text(str(d, "sentiment")), tone_of_word(str(d, "sentiment")));
+    Builder::tile(s, AgentsViewPanel::tr("FEAR / GREED"), fmtx::number(num(d, "fear_greed_index"), 0), Tone::Neutral,
+                  AgentsViewPanel::tr("0 fear · 100 greed"));
     const double adv = num(d, "advancing_stocks");
     const double dec = num(d, "declining_stocks");
-    Builder::tile(s, tr_sv("ADV / DEC"),
+    Builder::tile(s, AgentsViewPanel::tr("ADV / DEC"),
                   std::isfinite(adv) || std::isfinite(dec)
                       ? fmtx::quantity(adv) + QStringLiteral(" / ") + fmtx::quantity(dec)
                       : QString(),
                   std::isfinite(adv) && std::isfinite(dec) ? tone_of_sign(adv - dec) : Tone::Neutral);
     const double hi = num(d, "new_highs");
     const double lo = num(d, "new_lows");
-    Builder::tile(s, tr_sv("HIGHS / LOWS"),
+    Builder::tile(s, AgentsViewPanel::tr("HIGHS / LOWS"),
                   std::isfinite(hi) || std::isfinite(lo)
                       ? fmtx::quantity(hi) + QStringLiteral(" / ") + fmtx::quantity(lo)
                       : QString());
@@ -544,23 +542,24 @@ QWidget* build_market_analysis(const QJsonObject& d, QWidget* parent) {
             cats << humanize(it.key());
             vals << it.value().toDouble(std::nan(""));
         }
-        auto* card = new ui::Card(tr_sv("SECTOR PERFORMANCE"), b.root);
+        auto* card = new ui::Card(AgentsViewPanel::tr("SECTOR PERFORMANCE"), b.root);
         auto* bars = new ui::BarChart(card);
         bars->set_orientation(Qt::Horizontal);
         bars->set_signed_colors(true);
         bars->set_show_values(true);
-        bars->set_data(cats, vals, tr_sv("Change %"));
+        bars->set_data(cats, vals, AgentsViewPanel::tr("Change %"));
         bars->set_value_formatter([](double v) { return fmtx::pct(v, 2, true); });
         bars->setMinimumHeight(std::max(160, 24 * int(cats.size())));
         card->content_layout()->addWidget(bars);
         QObject::connect(card, &ui::Card::close_requested, card, &QWidget::hide);
         b.lay->addWidget(card);
     }
-    b.markdown(tr_sv("SHORT-TERM OUTLOOK"), str(d, "short_term_outlook"));
-    b.table(tr_sv("KEY LEVELS"), d.value(QLatin1String("key_levels")), tr_sv("Level"), tr_sv("Value"));
-    b.bullets(tr_sv("LEADING SECTORS"), d.value(QLatin1String("leading_sectors")));
-    b.bullets(tr_sv("LAGGING SECTORS"), d.value(QLatin1String("lagging_sectors")));
-    b.bullets(tr_sv("CATALYSTS"), d.value(QLatin1String("catalysts")));
+    b.markdown(AgentsViewPanel::tr("SHORT-TERM OUTLOOK"), str(d, "short_term_outlook"));
+    b.table(AgentsViewPanel::tr("KEY LEVELS"), d.value(QLatin1String("key_levels")), AgentsViewPanel::tr("Level"),
+            AgentsViewPanel::tr("Value"));
+    b.bullets(AgentsViewPanel::tr("LEADING SECTORS"), d.value(QLatin1String("leading_sectors")));
+    b.bullets(AgentsViewPanel::tr("LAGGING SECTORS"), d.value(QLatin1String("lagging_sectors")));
+    b.bullets(AgentsViewPanel::tr("CATALYSTS"), d.value(QLatin1String("catalysts")));
     b.lay->addStretch();
     return b.root;
 }
@@ -570,25 +569,25 @@ QWidget* build_research_report(const QJsonObject& d, QWidget* parent) {
     b.title(str(d, "title"), str(d, "symbol"));
     const QString rec = str(d, "recommendation");
     auto* s = b.strip();
-    Builder::tile(s, tr_sv("RECOMMENDATION"), enum_text(rec), tone_of_word(rec));
-    Builder::tile(s, tr_sv("TARGET PRICE"), fmtx::price(num(d, "target_price")));
-    Builder::tile(s, tr_sv("CONFIDENCE"), fmtx::fraction_pct(num(d, "confidence"), 0, false));
-    Builder::tile(s, tr_sv("REPORT"), enum_text(str(d, "report_type")), Tone::Neutral, str(d, "date"));
+    Builder::tile(s, AgentsViewPanel::tr("RECOMMENDATION"), enum_text(rec), tone_of_word(rec));
+    Builder::tile(s, AgentsViewPanel::tr("TARGET PRICE"), fmtx::price(num(d, "target_price")));
+    Builder::tile(s, AgentsViewPanel::tr("CONFIDENCE"), fmtx::fraction_pct(num(d, "confidence"), 0, false));
+    Builder::tile(s, AgentsViewPanel::tr("REPORT"), enum_text(str(d, "report_type")), Tone::Neutral, str(d, "date"));
     QString md;
     auto section = [&](const QString& heading, const char* key) {
         const QString text = str(d, key);
         if (!text.isEmpty())
             md += QStringLiteral("## ") + heading + QStringLiteral("\n\n") + text + QStringLiteral("\n\n");
     };
-    section(tr_sv("Executive summary"), "executive_summary");
-    section(tr_sv("Investment thesis"), "investment_thesis");
-    section(tr_sv("Bull case"), "bull_case");
-    section(tr_sv("Bear case"), "bear_case");
-    b.markdown(tr_sv("REPORT"), md);
-    b.bullets(tr_sv("KEY FINDINGS"), d.value(QLatin1String("key_findings")));
-    b.bullets(tr_sv("RISKS"), d.value(QLatin1String("risks")));
-    b.bullets(tr_sv("DATA SOURCES"), d.value(QLatin1String("data_sources")));
-    b.bullets(tr_sv("DISCLAIMERS"), d.value(QLatin1String("disclaimers")));
+    section(AgentsViewPanel::tr("Executive summary"), "executive_summary");
+    section(AgentsViewPanel::tr("Investment thesis"), "investment_thesis");
+    section(AgentsViewPanel::tr("Bull case"), "bull_case");
+    section(AgentsViewPanel::tr("Bear case"), "bear_case");
+    b.markdown(AgentsViewPanel::tr("REPORT"), md);
+    b.bullets(AgentsViewPanel::tr("KEY FINDINGS"), d.value(QLatin1String("key_findings")));
+    b.bullets(AgentsViewPanel::tr("RISKS"), d.value(QLatin1String("risks")));
+    b.bullets(AgentsViewPanel::tr("DATA SOURCES"), d.value(QLatin1String("data_sources")));
+    b.bullets(AgentsViewPanel::tr("DISCLAIMERS"), d.value(QLatin1String("disclaimers")));
     b.lay->addStretch();
     return b.root;
 }
@@ -596,7 +595,7 @@ QWidget* build_research_report(const QJsonObject& d, QWidget* parent) {
 /// Any other shape: every field as a key / value row (never a blank page).
 QWidget* build_generic(const QJsonObject& d, QWidget* parent) {
     Builder b(parent);
-    b.table(tr_sv("RESULT"), d, tr_sv("Field"), tr_sv("Value"));
+    b.table(AgentsViewPanel::tr("RESULT"), d, AgentsViewPanel::tr("Field"), AgentsViewPanel::tr("Value"));
     b.lay->addStretch();
     return b.root;
 }
@@ -620,8 +619,8 @@ QWidget* build(const QString& model, const QJsonObject& d, bool valid, QWidget* 
     if (!valid) {
         // Keep the validation note above the view, as the JSON answer had it.
         auto* lay = qobject_cast<QVBoxLayout*>(page->layout());
-        auto* note = new QLabel(tr_sv("Note: the output did not pass validation against the %1 model. Fields may "
-                                      "be missing or out of range.")
+        auto* note = new QLabel(AgentsViewPanel::tr("Note: the output did not pass validation against the %1 model. "
+                                                    "Fields may be missing or out of range.")
                                     .arg(model),
                                 page);
         note->setWordWrap(true);

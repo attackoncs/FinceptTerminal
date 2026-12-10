@@ -417,13 +417,13 @@ void EquityTradingScreen::on_import_holdings_requested(const QVector<trading::Br
                                  *answered = true;
                                  QObject::disconnect(*ok_conn);
                                  QObject::disconnect(*fail_conn);
-                                 QMessageBox::warning(self, self->tr("Import Holdings"),
+                                 QMessageBox::warning(self, EquityTradingScreen::tr("Import Holdings"),
                                                       message + QLatin1Char('\n') +
-                                                          self->tr("Nothing was imported."));
+                                                          EquityTradingScreen::tr("Nothing was imported."));
                              });
         // Stamp the new portfolio with the broker account_id so live quotes
         // route through the broker (PortfolioService::build_summary).
-        ps.create_portfolio(name, account.display_name, currency, "Imported from " + broker_id.toUpper(),
+        ps.create_portfolio(name, account.display_name, currency, tr("Imported from %1").arg(broker_id.toUpper()),
                             account.account_id);
         if (!*answered) {
             // create_portfolio currently answers synchronously; never leave the
@@ -432,8 +432,8 @@ void EquityTradingScreen::on_import_holdings_requested(const QVector<trading::Br
                 QObject::disconnect(*ok_conn);
                 QObject::disconnect(*fail_conn);
                 if (self && !*answered)
-                    QMessageBox::warning(self, self->tr("Import Holdings"),
-                                         self->tr("Portfolio \"%1\" could not be confirmed as created — nothing was "
+                    QMessageBox::warning(self, EquityTradingScreen::tr("Import Holdings"),
+                                         EquityTradingScreen::tr("Portfolio \"%1\" could not be confirmed as created — nothing was "
                                                   "imported. Check the Portfolio screen and retry.")
                                              .arg(name));
             });

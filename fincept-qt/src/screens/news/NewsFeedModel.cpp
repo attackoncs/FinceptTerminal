@@ -18,11 +18,11 @@ namespace {
 /// Short label of a market-impact event for the narrow feed column.
 QString nfm_event_label(const QString& event_type) {
     if (event_type == QLatin1String("EARNINGS"))
-        return QStringLiteral("EARN");
+        return NewsFeedModel::tr("EARN");
     if (event_type == QLatin1String("CORPORATE"))
-        return QStringLiteral("CORP");
+        return NewsFeedModel::tr("CORP");
     if (event_type == QLatin1String("POLICY"))
-        return QStringLiteral("POL");
+        return NewsFeedModel::tr("POL");
     return event_type; // RATES, M&A, RATING, MACRO, LEGAL
 }
 

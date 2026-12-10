@@ -28,6 +28,7 @@
 #include "ui/widgets/StatTile.h"
 #include "ui/widgets/WorldMapWidget.h"
 
+#include <QCoreApplication>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHash>
@@ -1065,18 +1066,30 @@ struct MtLayArea {
     double min_lat, max_lat, min_lng, max_lng;
 };
 constexpr MtLayArea kMtLayAreas[] = {
-    {"Strait of Malacca", "strait", 1.0, 6.5, 98.0, 104.5},
-    {"Singapore Strait", "strait", 1.0, 1.5, 103.4, 104.5},
-    {"Strait of Hormuz", "strait", 25.5, 27.2, 55.5, 57.5},
-    {"Suez Canal", "canal", 29.8, 31.4, 32.2, 32.7},
-    {"Bab-el-Mandeb", "strait", 12.2, 13.2, 42.9, 43.8},
-    {"Panama Canal", "canal", 8.8, 9.5, -80.0, -79.4},
-    {"Strait of Dover", "strait", 50.6, 51.3, 0.9, 2.0},
-    {"Strait of Gibraltar", "strait", 35.8, 36.2, -6.1, -5.2},
-    {"Bosphorus", "strait", 40.95, 41.25, 28.9, 29.2},
-    {"Taiwan Strait", "strait", 22.5, 25.5, 118.5, 121.0},
-    {"Cape of Good Hope", "cape", -35.5, -33.5, 17.5, 20.5},
-    {"Rotterdam approaches", "port area", 51.85, 52.05, 3.9, 4.5},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Strait of Malacca"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 1.0, 6.5, 98.0, 104.5},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Singapore Strait"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 1.0, 1.5, 103.4, 104.5},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Strait of Hormuz"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 25.5, 27.2, 55.5, 57.5},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Suez Canal"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "canal"), 29.8, 31.4, 32.2, 32.7},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Bab-el-Mandeb"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 12.2, 13.2, 42.9, 43.8},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Panama Canal"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "canal"), 8.8, 9.5, -80.0, -79.4},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Strait of Dover"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 50.6, 51.3, 0.9, 2.0},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Strait of Gibraltar"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 35.8, 36.2, -6.1, -5.2},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Bosphorus"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 40.95, 41.25, 28.9, 29.2},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Taiwan Strait"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "strait"), 22.5, 25.5, 118.5, 121.0},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Cape of Good Hope"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "cape"), -35.5, -33.5, 17.5, 20.5},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Rotterdam approaches"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "port area"), 51.85, 52.05, 3.9, 4.5},
 };
 
 /// The busiest container ports (TEU), for the ports table until a search.
@@ -1087,16 +1100,46 @@ struct MtLayPort {
     double lat, lng;
 };
 constexpr MtLayPort kMtLayPorts[] = {
-    {"Shanghai", "China", "CNSHA", 31.23, 121.49},       {"Singapore", "Singapore", "SGSIN", 1.26, 103.84},
-    {"Ningbo-Zhoushan", "China", "CNNGB", 29.87, 121.85}, {"Shenzhen", "China", "CNSZX", 22.50, 113.88},
-    {"Qingdao", "China", "CNTAO", 36.08, 120.32},        {"Guangzhou", "China", "CNCAN", 22.75, 113.62},
-    {"Busan", "South Korea", "KRPUS", 35.10, 129.04},    {"Tianjin", "China", "CNTXG", 38.97, 117.75},
-    {"Hong Kong", "China", "HKHKG", 22.30, 114.17},       {"Rotterdam", "Netherlands", "NLRTM", 51.95, 4.14},
-    {"Port Klang", "Malaysia", "MYPKG", 3.00, 101.39},    {"Jebel Ali", "UAE", "AEJEA", 25.01, 55.06},
-    {"Antwerp-Bruges", "Belgium", "BEANR", 51.26, 4.40},  {"Xiamen", "China", "CNXMN", 24.48, 118.08},
-    {"Tanjung Pelepas", "Malaysia", "MYTPP", 1.36, 103.55}, {"Los Angeles", "United States", "USLAX", 33.74, -118.26},
-    {"Long Beach", "United States", "USLGB", 33.75, -118.20}, {"Kaohsiung", "Taiwan", "TWKHH", 22.61, 120.29},
-    {"Laem Chabang", "Thailand", "THLCH", 13.08, 100.88}, {"Hamburg", "Germany", "DEHAM", 53.54, 9.97},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Shanghai"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "CNSHA", 31.23, 121.49},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Singapore"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Singapore"), "SGSIN", 1.26, 103.84},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Ningbo-Zhoushan"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "CNNGB", 29.87, 121.85},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Shenzhen"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "CNSZX", 22.50, 113.88},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Qingdao"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "CNTAO", 36.08, 120.32},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Guangzhou"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "CNCAN", 22.75, 113.62},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Busan"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "South Korea"), "KRPUS", 35.10, 129.04},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Tianjin"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "CNTXG", 38.97, 117.75},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Hong Kong"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "HKHKG", 22.30, 114.17},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Rotterdam"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Netherlands"), "NLRTM", 51.95, 4.14},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Port Klang"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Malaysia"), "MYPKG", 3.00, 101.39},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Jebel Ali"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "UAE"), "AEJEA", 25.01, 55.06},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Antwerp-Bruges"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Belgium"), "BEANR", 51.26, 4.40},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Xiamen"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "China"), "CNXMN", 24.48, 118.08},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Tanjung Pelepas"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Malaysia"), "MYTPP", 1.36, 103.55},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Los Angeles"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "United States"), "USLAX", 33.74, -118.26},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Long Beach"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "United States"), "USLGB", 33.75, -118.20},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Kaohsiung"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Taiwan"), "TWKHH", 22.61, 120.29},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Laem Chabang"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Thailand"), "THLCH", 13.08, 100.88},
+    {QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Hamburg"),
+     QT_TRANSLATE_NOOP("fincept::screens::MaritimeScreen", "Germany"), "DEHAM", 53.54, 9.97},
 };
 
 } // namespace
@@ -1107,8 +1150,8 @@ void MaritimeScreen::fill_default_places() {
     place_results_.clear();
     for (const auto& a : kMtLayAreas) {
         GeoPlace p;
-        p.display_name = QString::fromUtf8(a.name);
-        p.type = QString::fromUtf8(a.type);
+        p.display_name = tr(a.name);
+        p.type = tr(a.type);
         p.min_lat = a.min_lat;
         p.max_lat = a.max_lat;
         p.min_lng = a.min_lng;
@@ -1136,8 +1179,8 @@ void MaritimeScreen::fill_default_ports() {
     port_results_.clear();
     for (const auto& b : kMtLayPorts) {
         PortRecord r;
-        r.name = QString::fromUtf8(b.name);
-        r.country = QString::fromUtf8(b.country);
+        r.name = tr(b.name);
+        r.country = tr(b.country);
         r.locode = QString::fromLatin1(b.locode);
         r.latitude = b.lat;
         r.longitude = b.lng;
@@ -1148,7 +1191,7 @@ void MaritimeScreen::fill_default_ports() {
     for (int i = 0; i < port_results_.size(); ++i) {
         const auto& p = port_results_[i];
         auto* name = new QTableWidgetItem(p.name);
-        name->setToolTip(QString("%1\nUN/LOCODE: %2").arg(p.name, p.locode));
+        name->setToolTip(tr("%1\nUN/LOCODE: %2").arg(p.name, p.locode));
         ports_table_->setItem(i, 0, name);
         ports_table_->setItem(i, 1, new QTableWidgetItem(p.country));
         ports_table_->setItem(i, 2, new QTableWidgetItem(tr("Top 20")));

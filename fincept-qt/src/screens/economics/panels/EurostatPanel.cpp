@@ -17,6 +17,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -33,25 +34,38 @@ static constexpr const char* kEurostatSourceId = "eurostat";
 static constexpr const char* kEurostatColor = "#0369A1"; // EU blue
 
 struct EurostatDataset {
-    QString label;
+    const char* label;
     QString command;
     bool has_country; // whether this command takes a country arg
 };
 
 static const QList<EurostatDataset> kEurostatDatasets = {
-    {"Industrial Production", "industrial", true},
-    {"Retail Trade", "retail", true},
-    {"Energy Balance", "energy", true},
-    {"Trade in Goods", "trade", true},
-    {"Construction Output", "construction", true},
-    {"Tourism Statistics", "tourism", true},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Industrial Production"), "industrial", true},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Retail Trade"), "retail", true},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Energy Balance"), "energy", true},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Trade in Goods"), "trade", true},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Construction Output"), "construction", true},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Tourism Statistics"), "tourism", true},
 };
 
-static const QList<QPair<QString, QString>> kEurostatCountries = {
-    {"Germany", "DE"},     {"France", "FR"},      {"Italy", "IT"},          {"Spain", "ES"},   {"Netherlands", "NL"},
-    {"Poland", "PL"},      {"Belgium", "BE"},     {"Sweden", "SE"},         {"Austria", "AT"}, {"Denmark", "DK"},
-    {"Finland", "FI"},     {"Portugal", "PT"},    {"Czech Republic", "CZ"}, {"Romania", "RO"}, {"Hungary", "HU"},
-    {"EU27", "EU27_2020"}, {"Euro Area", "EA20"},
+static const QList<QPair<const char*, QString>> kEurostatCountries = {
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Germany"), "DE"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "France"), "FR"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Italy"), "IT"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Spain"), "ES"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Netherlands"), "NL"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Poland"), "PL"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Belgium"), "BE"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Sweden"), "SE"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Austria"), "AT"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Denmark"), "DK"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Finland"), "FI"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Portugal"), "PT"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Czech Republic"), "CZ"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Romania"), "RO"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Hungary"), "HU"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "EU27"), "EU27_2020"},
+    {QT_TRANSLATE_NOOP("fincept::screens::EurostatPanel", "Euro Area"), "EA20"},
 };
 
 } // namespace
@@ -147,13 +161,13 @@ void EurostatPanel::build_controls(QHBoxLayout* thl) {
 
     dataset_combo_ = new QComboBox;
     for (const auto& d : kEurostatDatasets)
-        dataset_combo_->addItem(d.label, d.command);
+        dataset_combo_->addItem(tr(d.label), d.command);
     dataset_combo_->setMinimumHeight(26);
     dataset_combo_->setMinimumWidth(180);
 
     country_combo_ = new QComboBox;
     for (const auto& c : kEurostatCountries)
-        country_combo_->addItem(c.first, c.second);
+        country_combo_->addItem(tr(c.first), c.second);
     country_combo_->setMinimumHeight(26);
 
     thl->addWidget(dataset_lbl_ = lbl(tr("DATASET")));
@@ -167,7 +181,7 @@ void EurostatPanel::on_fetch() {
     const auto& dataset = kEurostatDatasets[ds_idx];
     const QString country = country_combo_->currentData().toString();
 
-    show_loading(tr("Fetching Eurostat: %1 — %2…").arg(dataset.label, country_combo_->currentText()));
+    show_loading(tr("Fetching Eurostat: %1 — %2…").arg(tr(dataset.label), country_combo_->currentText()));
 
     // EconomicsService::execute() prepends `command` to the argv itself. Passing
     // the command again here made the script read the command name as the
@@ -230,8 +244,9 @@ void EurostatPanel::on_result(const QString& request_id, const services::Economi
     const QString geo = single_label("geo");
     const QString ds_label = result.data["label"].toString();
     set_series_meta(meta);
-    const QString title = "Eurostat: " + (ds_label.isEmpty() ? dataset.label : ds_label) + " — " +
-                          (geo.isEmpty() ? country_combo_->currentText() : geo);
+    const QString title = tr("Eurostat: %1 — %2")
+                              .arg(ds_label.isEmpty() ? tr(dataset.label) : ds_label,
+                                   geo.isEmpty() ? country_combo_->currentText() : geo);
     display(rows, title);
     LOG_DEBUG("EurostatPanel", QString("Displayed %1 rows for %2").arg(rows.size()).arg(title));
 }
@@ -249,6 +264,14 @@ void EurostatPanel::retranslateUi() {
         dataset_lbl_->setText(tr("DATASET"));
     if (country_lbl_)
         country_lbl_->setText(tr("COUNTRY"));
+    if (dataset_combo_) {
+        for (int i = 0; i < kEurostatDatasets.size() && i < dataset_combo_->count(); ++i)
+            dataset_combo_->setItemText(i, tr(kEurostatDatasets[i].label));
+    }
+    if (country_combo_) {
+        for (int i = 0; i < kEurostatCountries.size() && i < country_combo_->count(); ++i)
+            country_combo_->setItemText(i, tr(kEurostatCountries[i].first));
+    }
     EconPanelBase::retranslateUi();
 }
 

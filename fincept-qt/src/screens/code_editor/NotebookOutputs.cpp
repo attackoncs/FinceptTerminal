@@ -11,6 +11,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QFileDialog>
 #include <QFontMetrics>
 #include <QHBoxLayout>
@@ -234,10 +235,11 @@ NbTextOutput::NbTextOutput(const CellOutput& out, bool large, QWidget* parent) :
     if (out.kind == CellOutput::Kind::Stream && out.is_stderr) {
         setObjectName(QStringLiteral("nbOutStderr"));
         setAttribute(Qt::WA_StyledBackground, true);
-        tag_ = new QLabel(tr("STDERR"), this);
+        tag_ = new QLabel(QCoreApplication::translate("NbTextOutput", "STDERR"), this);
         tag_->setObjectName(QStringLiteral("nbOutTag"));
         tag_->setProperty("tone", QStringLiteral("warn"));
-        tag_->setToolTip(tr("Written to the error stream (warnings, logging, tracebacks of caught errors)"));
+        tag_->setToolTip(QCoreApplication::translate(
+            "NbTextOutput", "Written to the error stream (warnings, logging, tracebacks of caught errors)"));
         v->addWidget(tag_);
     }
     view_ = new QPlainTextEdit(this);
@@ -252,7 +254,8 @@ NbTextOutput::NbTextOutput(const CellOutput& out, bool large, QWidget* parent) :
     view_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     view_->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
     view_->document()->setDocumentMargin(2);
-    view_->setAccessibleName(out.is_stderr ? tr("Cell error stream") : tr("Cell output"));
+    view_->setAccessibleName(out.is_stderr ? QCoreApplication::translate("NbTextOutput", "Cell error stream")
+                                           : QCoreApplication::translate("NbTextOutput", "Cell output"));
     v->addWidget(view_, large ? 1 : 0);
 
     more_ = new QPushButton(this);
@@ -319,11 +322,16 @@ void NbTextOutput::fit() {
     const bool long_text = !large_ && lines > kCollapsedLines;
     more_->setVisible(long_text || lines > kKeptLines);
     if (lines > kKeptLines)
-        more_->setText(expanded_ ? tr("Show less  ·  only the last %1 of %2 lines are kept on screen")
-                                       .arg(grouped(kKeptLines), grouped(lines))
-                                 : tr("Show more  ·  last %1 of %2 lines").arg(grouped(kKeptLines), grouped(lines)));
+        more_->setText(
+            expanded_
+                ? QCoreApplication::translate("NbTextOutput",
+                                              "Show less  ·  only the last %1 of %2 lines are kept on screen")
+                      .arg(grouped(kKeptLines), grouped(lines))
+                : QCoreApplication::translate("NbTextOutput", "Show more  ·  last %1 of %2 lines")
+                      .arg(grouped(kKeptLines), grouped(lines)));
     else if (long_text)
-        more_->setText(expanded_ ? tr("Show less") : tr("Show all %1 lines").arg(grouped(lines)));
+        more_->setText(expanded_ ? QCoreApplication::translate("NbTextOutput", "Show less")
+                                 : QCoreApplication::translate("NbTextOutput", "Show all %1 lines").arg(grouped(lines)));
 }
 
 void NbTextOutput::refit() {
@@ -347,14 +355,17 @@ NbTableOutput::NbTableOutput(const CellOutput& out, bool large, QWidget* parent)
     caption_->setObjectName(QStringLiteral("nbDim"));
     h->addWidget(caption_);
     h->addStretch(1);
-    auto* copy = small_button(head, NbGlyph::Copy, tr("COPY"), tr("Copy the rows shown (tab-separated)"));
+    auto* copy = small_button(head, NbGlyph::Copy, QCoreApplication::translate("NbTableOutput", "COPY"),
+                              QCoreApplication::translate("NbTableOutput", "Copy the rows shown (tab-separated)"));
     connect(copy, &QToolButton::clicked, this, [this]() { copy_rows(); });
     h->addWidget(copy);
-    auto* csv = small_button(head, NbGlyph::Export, tr("CSV"), tr("Save the rows shown as CSV"));
+    auto* csv = small_button(head, NbGlyph::Export, QCoreApplication::translate("NbTableOutput", "CSV"),
+                             QCoreApplication::translate("NbTableOutput", "Save the rows shown as CSV"));
     connect(csv, &QToolButton::clicked, this, [this]() { export_csv(); });
     h->addWidget(csv);
     if (!large) {
-        auto* expand = small_button(head, NbGlyph::Expand, tr("EXPAND"), tr("Show this table in the inspector"));
+        auto* expand = small_button(head, NbGlyph::Expand, QCoreApplication::translate("NbTableOutput", "EXPAND"),
+                                    QCoreApplication::translate("NbTableOutput", "Show this table in the inspector"));
         connect(expand, &QToolButton::clicked, this, &NbOutputView::expand_requested);
         h->addWidget(expand);
     }
@@ -387,15 +398,17 @@ NbTableOutput::NbTableOutput(const CellOutput& out, bool large, QWidget* parent)
     view_->horizontalHeader()->setSortIndicatorShown(false);
     connect(view_->horizontalHeader(), &QHeaderView::sortIndicatorChanged, view_->horizontalHeader(),
             [hdr = view_->horizontalHeader()]() { hdr->setSortIndicatorShown(true); });
-    view_->setAccessibleName(tr("Table output"));
+    view_->setAccessibleName(QCoreApplication::translate("NbTableOutput", "Table output"));
     v->addWidget(view_, large ? 1 : 0);
 
     const int shown_rows = model_->rowCount();
     const int shown_cols = model_->columnCount() - 1;
-    QString cap = tr("%1 rows × %2 columns").arg(grouped(model_->total_rows()), grouped(model_->total_columns()));
+    QString cap = QCoreApplication::translate("NbTableOutput", "%1 rows × %2 columns")
+                      .arg(grouped(model_->total_rows()), grouped(model_->total_columns()));
     if (model_->total_rows() > shown_rows || model_->total_columns() > shown_cols)
         cap += QStringLiteral("  ·  ") +
-               tr("showing the first %1 rows × %2 columns").arg(grouped(shown_rows), grouped(shown_cols));
+               QCoreApplication::translate("NbTableOutput", "showing the first %1 rows × %2 columns")
+                   .arg(grouped(shown_rows), grouped(shown_cols));
     caption_->setText(cap);
     fit();
 }
@@ -454,7 +467,7 @@ NbImageOutput::NbImageOutput(const CellOutput& out, bool large, QWidget* parent)
     image_ = new QLabel;
     image_->setObjectName(QStringLiteral("nbImage"));
     image_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
-    image_->setAccessibleName(tr("Figure"));
+    image_->setAccessibleName(QCoreApplication::translate("NbImageOutput", "Figure"));
     if (large) {
         scroll_ = new QScrollArea(this);
         scroll_->setWidget(image_);
@@ -464,7 +477,7 @@ NbImageOutput::NbImageOutput(const CellOutput& out, bool large, QWidget* parent)
     } else {
         image_->setParent(this);
         image_->setCursor(Qt::PointingHandCursor);
-        image_->setToolTip(tr("Click to view in the inspector"));
+        image_->setToolTip(QCoreApplication::translate("NbImageOutput", "Click to view in the inspector"));
         image_->installEventFilter(this);
         v->addWidget(image_);
     }
@@ -474,30 +487,38 @@ NbImageOutput::NbImageOutput(const CellOutput& out, bool large, QWidget* parent)
     auto* h = new QHBoxLayout(foot);
     h->setContentsMargins(0, 0, 0, 0);
     h->setSpacing(4);
-    auto* cap = new QLabel(tr("FIGURE  ·  %1 × %2 px").arg(pixmap_.width()).arg(pixmap_.height()), foot);
+    auto* cap = new QLabel(QCoreApplication::translate("NbImageOutput", "FIGURE  ·  %1 × %2 px")
+                               .arg(pixmap_.width())
+                               .arg(pixmap_.height()),
+                           foot);
     cap->setObjectName(QStringLiteral("nbDim"));
     h->addWidget(cap);
     h->addStretch(1);
     if (large) {
-        zoom_ = small_button(foot, NbGlyph::Search, tr("100%"), tr("Show the figure at its actual size"));
+        zoom_ = small_button(foot, NbGlyph::Search, QCoreApplication::translate("NbImageOutput", "100%"),
+                             QCoreApplication::translate("NbImageOutput", "Show the figure at its actual size"));
         zoom_->setCheckable(true);
         connect(zoom_, &QToolButton::toggled, this, [this](bool on) {
             actual_size_ = on;
-            zoom_->setText(on ? tr("FIT") : tr("100%"));
+            zoom_->setText(on ? QCoreApplication::translate("NbImageOutput", "FIT")
+                              : QCoreApplication::translate("NbImageOutput", "100%"));
             last_width_ = -1;
             rescale();
         });
         h->addWidget(zoom_);
     }
-    auto* copy = small_button(foot, NbGlyph::Copy, tr("COPY"), tr("Copy the figure"));
+    auto* copy = small_button(foot, NbGlyph::Copy, QCoreApplication::translate("NbImageOutput", "COPY"),
+                              QCoreApplication::translate("NbImageOutput", "Copy the figure"));
     connect(copy, &QToolButton::clicked, this, [this]() { ui::ChartExport::copy_image(pixmap_); });
     h->addWidget(copy);
-    auto* save = small_button(foot, NbGlyph::Save, tr("SAVE PNG"), tr("Save the figure as PNG"));
+    auto* save = small_button(foot, NbGlyph::Save, QCoreApplication::translate("NbImageOutput", "SAVE PNG"),
+                              QCoreApplication::translate("NbImageOutput", "Save the figure as PNG"));
     connect(save, &QToolButton::clicked, this,
             [this]() { ui::ChartExport::save_png(pixmap_, QStringLiteral("notebook_figure"), this); });
     h->addWidget(save);
     if (!large) {
-        auto* expand = small_button(foot, NbGlyph::Expand, tr("EXPAND"), tr("Show this figure in the inspector"));
+        auto* expand = small_button(foot, NbGlyph::Expand, QCoreApplication::translate("NbImageOutput", "EXPAND"),
+                                    QCoreApplication::translate("NbImageOutput", "Show this figure in the inspector"));
         connect(expand, &QToolButton::clicked, this, &NbOutputView::expand_requested);
         h->addWidget(expand);
     }
@@ -563,10 +584,12 @@ NbErrorOutput::NbErrorOutput(const CellOutput& out, bool large, QWidget* parent)
         auto* row = new QHBoxLayout;
         row->setSpacing(10);
         if (out.error_line > 0) {
-            auto* where = new QLabel(tr("Failed at line %1 of this cell").arg(out.error_line), frame);
+            auto* where =
+                new QLabel(QCoreApplication::translate("NbErrorOutput", "Failed at line %1 of this cell").arg(out.error_line),
+                           frame);
             where->setObjectName(QStringLiteral("nbErrWhere"));
             row->addWidget(where);
-            auto* go = new QPushButton(tr("GO TO LINE"), frame);
+            auto* go = new QPushButton(QCoreApplication::translate("NbErrorOutput", "GO TO LINE"), frame);
             go->setObjectName(QStringLiteral("nbLink"));
             go->setCursor(Qt::PointingHandCursor);
             const int line = out.error_line;
@@ -588,18 +611,21 @@ NbErrorOutput::NbErrorOutput(const CellOutput& out, bool large, QWidget* parent)
         traceback_->setLineWrapMode(QTextEdit::NoWrap);
         traceback_->setFrameShape(QFrame::NoFrame);
         traceback_->setOpenLinks(false);
-        traceback_->setAccessibleName(tr("Traceback"));
+        traceback_->setAccessibleName(QCoreApplication::translate("NbErrorOutput", "Traceback"));
         v->addWidget(traceback_);
         int lines = 0;
         for (const QString& l : out.traceback)
             lines += static_cast<int>(l.count(QLatin1Char('\n'))) + 1;
         const bool show = large || lines <= kTracebackCollapseAt;
         traceback_->setVisible(show);
-        toggle_->setText(show ? tr("HIDE TRACEBACK") : tr("SHOW TRACEBACK (%1 lines)").arg(lines));
+        toggle_->setText(show ? QCoreApplication::translate("NbErrorOutput", "HIDE TRACEBACK")
+                              : QCoreApplication::translate("NbErrorOutput", "SHOW TRACEBACK (%1 lines)").arg(lines));
         connect(toggle_, &QPushButton::clicked, this, [this, lines]() {
             const bool show_now = !traceback_->isVisible();
             traceback_->setVisible(show_now);
-            toggle_->setText(show_now ? tr("HIDE TRACEBACK") : tr("SHOW TRACEBACK (%1 lines)").arg(lines));
+            toggle_->setText(
+                show_now ? QCoreApplication::translate("NbErrorOutput", "HIDE TRACEBACK")
+                         : QCoreApplication::translate("NbErrorOutput", "SHOW TRACEBACK (%1 lines)").arg(lines));
             fit();
         });
         render_traceback();

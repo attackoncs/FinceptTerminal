@@ -1146,7 +1146,7 @@ void AccountManagementDialog::on_connect_account() {
                 if (!result.success) {
                     AccountManager::instance().set_connection_state(account_id, ConnectionState::Error, result.error);
                     if (self) {
-                        self->form_status_->setText(self->tr("Error: %1").arg(result.error));
+                        self->form_status_->setText(AccountManagementDialog::tr("Error: %1").arg(result.error));
                         self->form_status_->setStyleSheet(QString("color: %1;").arg(colors::NEGATIVE()));
                         self->connect_btn_->setEnabled(true);
                         // No refresh_account_list() here (or in the other connect handlers): it
@@ -1185,7 +1185,7 @@ void AccountManagementDialog::on_connect_account() {
                 if (self) {
                     emit self->credentials_saved(account_id);
                     self->form_status_->setText(
-                        self->tr("Connected as %1")
+                        AccountManagementDialog::tr("Connected as %1")
                             .arg(creds.user_id.isEmpty() ? creds.api_key.left(8) + "..." : creds.user_id));
                     self->form_status_->setStyleSheet(QString("color: %1;").arg(colors::POSITIVE()));
                     self->connect_btn_->setEnabled(true);
@@ -1296,7 +1296,7 @@ void AccountManagementDialog::build_zerodha_form() {
         const bool vis = !self->z_setup_panel_->isVisible();
         self->z_setup_panel_->setVisible(vis);
         self->z_setup_toggle_->setText((vis ? QString::fromUtf8("\xe2\x96\xbe") : QString::fromUtf8("\xe2\x96\xb8")) +
-                                       self->tr(" First-time setup (4 steps)"));
+                                       AccountManagementDialog::tr(" First-time setup (4 steps)"));
     });
 
     // Mode radio
@@ -1508,7 +1508,7 @@ void AccountManagementDialog::on_connect_zerodha_totp() {
                     if (!read_error.isEmpty()) {
                         // Partial values: saving the merged blob would overwrite what
                         // could not be read (the TOTP secret). Stop; nothing is saved.
-                        self->z_status_->setText(self->tr("Could not read the stored credential — try again"));
+                        self->z_status_->setText(AccountManagementDialog::tr("Could not read the stored credential — try again"));
                         self->z_status_->setToolTip(read_error);
                         self->z_status_->setStyleSheet(QString("color:%1;").arg(colors::NEGATIVE()));
                         self->z_connect_btn_->setEnabled(true);
@@ -1525,7 +1525,7 @@ void AccountManagementDialog::on_connect_zerodha_totp() {
                     creds.additional_data = QString::fromUtf8(QJsonDocument(saved_obj).toJson(QJsonDocument::Compact));
                     am.save_credentials(acct, creds);
                     am.set_connection_state(acct, ConnectionState::Connected, {});
-                    self->z_status_->setText(self->tr("Connected as %1").arg(result.user_id));
+                    self->z_status_->setText(AccountManagementDialog::tr("Connected as %1").arg(result.user_id));
                     self->z_status_->setStyleSheet(QString("color:%1;").arg(colors::POSITIVE()));
                     emit self->credentials_saved(acct);
                 } else {
@@ -1588,7 +1588,7 @@ void AccountManagementDialog::on_connect_zerodha_browser() {
             [self, api_key, api_secret](const QString& token) {
                 if (!self)
                     return;
-                self->z_status_->setText(self->tr("Exchanging token..."));
+                self->z_status_->setText(AccountManagementDialog::tr("Exchanging token..."));
                 self->exchange_and_store_token_async(api_key, api_secret, token);
                 if (self->z_redirect_server_) {
                     self->z_redirect_server_->deleteLater();
@@ -1598,7 +1598,7 @@ void AccountManagementDialog::on_connect_zerodha_browser() {
     connect(z_redirect_server_, &trading::auth::RedirectServer::timeout, this, [self]() {
         if (!self)
             return;
-        self->z_status_->setText(self->tr("Browser login timed out - try again or paste manually"));
+        self->z_status_->setText(AccountManagementDialog::tr("Browser login timed out - try again or paste manually"));
         self->z_status_->setStyleSheet(QString("color:%1;").arg(colors::NEGATIVE()));
         if (self->z_redirect_server_) {
             self->z_redirect_server_->deleteLater();
@@ -1688,7 +1688,7 @@ void AccountManagementDialog::exchange_and_store_token_async(const QString& api_
                     if (!read_error.isEmpty()) {
                         // Partial values: saving them back would overwrite what could
                         // not be read (the TOTP secret). Stop; nothing is saved.
-                        self->z_status_->setText(self->tr("Could not read the stored credential — try again"));
+                        self->z_status_->setText(AccountManagementDialog::tr("Could not read the stored credential — try again"));
                         self->z_status_->setToolTip(read_error);
                         self->z_status_->setStyleSheet(QString("color:%1;").arg(colors::NEGATIVE()));
                     } else {
@@ -1697,7 +1697,7 @@ void AccountManagementDialog::exchange_and_store_token_async(const QString& api_
                             creds.user_id = result.user_id;
                         am.save_credentials(acct, creds);
                         am.set_connection_state(acct, ConnectionState::Connected, {});
-                        self->z_status_->setText(self->tr("Connected as %1").arg(result.user_id));
+                        self->z_status_->setText(AccountManagementDialog::tr("Connected as %1").arg(result.user_id));
                         self->z_status_->setStyleSheet(QString("color:%1;").arg(colors::POSITIVE()));
                         emit self->credentials_saved(acct);
                     }
@@ -1773,7 +1773,7 @@ void AccountManagementDialog::build_fyers_form() {
         const bool vis = !self->f_setup_panel_->isVisible();
         self->f_setup_panel_->setVisible(vis);
         self->f_setup_toggle_->setText((vis ? QString::fromUtf8("\xe2\x96\xbe") : QString::fromUtf8("\xe2\x96\xb8")) +
-                                       self->tr(" First-time setup (3 steps)"));
+                                       AccountManagementDialog::tr(" First-time setup (3 steps)"));
     });
 
     auto add_labeled_field = [&](QBoxLayout* lay, const QString& label, QLineEdit*& out, const QString& placeholder,
@@ -1901,7 +1901,7 @@ void AccountManagementDialog::on_connect_fyers_browser() {
             [self, client_id, api_secret](const QString& auth_code) {
                 if (!self)
                     return;
-                self->f_status_->setText(self->tr("Exchanging auth code..."));
+                self->f_status_->setText(AccountManagementDialog::tr("Exchanging auth code..."));
                 self->fyers_exchange_and_store_token_async(client_id, api_secret, auth_code);
                 if (self->f_redirect_server_) {
                     self->f_redirect_server_->deleteLater();
@@ -1911,7 +1911,7 @@ void AccountManagementDialog::on_connect_fyers_browser() {
     connect(f_redirect_server_, &trading::auth::RedirectServer::timeout, this, [self]() {
         if (!self)
             return;
-        self->f_status_->setText(self->tr("Browser login timed out — try again or paste manually"));
+        self->f_status_->setText(AccountManagementDialog::tr("Browser login timed out — try again or paste manually"));
         self->f_status_->setStyleSheet(QString("color:%1;").arg(colors::NEGATIVE()));
         if (self->f_redirect_server_) {
             self->f_redirect_server_->deleteLater();
@@ -2001,7 +2001,7 @@ void AccountManagementDialog::fyers_exchange_and_store_token_async(const QString
                 if (result.success && !read_error.isEmpty()) {
                     // Partial values: saving the merged blob would overwrite what could
                     // not be read (additional_data, e.g. a TOTP secret). Nothing is saved.
-                    self->f_status_->setText(self->tr("Could not read the stored credential — try again"));
+                    self->f_status_->setText(AccountManagementDialog::tr("Could not read the stored credential — try again"));
                     self->f_status_->setToolTip(read_error);
                     self->f_status_->setStyleSheet(QString("color:%1;").arg(colors::NEGATIVE()));
                 } else if (result.success) {
@@ -2017,7 +2017,7 @@ void AccountManagementDialog::fyers_exchange_and_store_token_async(const QString
                     am.save_credentials(acct, creds);
                     am.set_connection_state(acct, ConnectionState::Connected, {});
                     self->f_status_->setText(
-                        self->tr("Connected as %1")
+                        AccountManagementDialog::tr("Connected as %1")
                             .arg(result.user_id.isEmpty() ? client_id.left(8) + "..." : result.user_id));
                     self->f_status_->setStyleSheet(QString("color:%1;").arg(colors::POSITIVE()));
                     emit self->credentials_saved(acct);
@@ -2092,7 +2092,7 @@ void AccountManagementDialog::build_mt4_form() {
         const bool vis = !self->mt4_setup_panel_->isVisible();
         self->mt4_setup_panel_->setVisible(vis);
         self->mt4_setup_toggle_->setText((vis ? QString::fromUtf8("\xe2\x96\xbe") : QString::fromUtf8("\xe2\x96\xb8")) +
-                                         self->tr(" First-time setup (3 steps)"));
+                                         AccountManagementDialog::tr(" First-time setup (3 steps)"));
     });
 
     auto add_labeled_field = [&](QBoxLayout* lay, const QString& label, QLineEdit*& out, const QString& placeholder,
@@ -2240,7 +2240,7 @@ void AccountManagementDialog::mt4_provision_async(const QString& meta_token, con
                 if (result.success && !read_error.isEmpty()) {
                     // Partial values: saving them back would overwrite what could not be
                     // read. Stop; nothing is saved.
-                    self->mt4_status_->setText(self->tr("Could not read the stored credential — try again"));
+                    self->mt4_status_->setText(AccountManagementDialog::tr("Could not read the stored credential — try again"));
                     self->mt4_status_->setToolTip(read_error);
                     self->mt4_status_->setStyleSheet(QString("color:%1;").arg(colors::NEGATIVE()));
                 } else if (result.success) {
@@ -2251,7 +2251,7 @@ void AccountManagementDialog::mt4_provision_async(const QString& meta_token, con
                         creds.additional_data = result.additional_data;
                     am.save_credentials(acct, creds);
                     am.set_connection_state(acct, ConnectionState::Connected);
-                    self->mt4_status_->setText(self->tr("Connected"));
+                    self->mt4_status_->setText(AccountManagementDialog::tr("Connected"));
                     self->mt4_status_->setStyleSheet(QString("color:%1;").arg(colors::POSITIVE()));
                     emit self->credentials_saved(acct);
                 } else {

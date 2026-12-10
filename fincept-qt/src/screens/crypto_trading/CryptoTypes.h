@@ -187,22 +187,24 @@ struct ResolvedMarket {
 
     /// "BTC/USDT:USDT — perpetual swap, linear, settles USDT, 1 contract = 0.01 BTC"
     QString describe() const {
-        auto tr = [](const char* s) { return QCoreApplication::translate("CryptoTrading", s); };
         if (symbol.isEmpty())
-            return tr("no market");
-        QString kind_txt = kind == QLatin1String("spot")     ? tr("spot")
-                           : kind == QLatin1String("swap")   ? tr("perpetual swap")
-                           : kind == QLatin1String("future") ? tr("dated future")
-                           : kind == QLatin1String("option") ? tr("option")
+            return QCoreApplication::translate("CryptoTrading", "no market");
+        QString kind_txt = kind == QLatin1String("spot")     ? QCoreApplication::translate("CryptoTrading", "spot")
+                           : kind == QLatin1String("swap")   ? QCoreApplication::translate("CryptoTrading", "perpetual swap")
+                           : kind == QLatin1String("future") ? QCoreApplication::translate("CryptoTrading", "dated future")
+                           : kind == QLatin1String("option") ? QCoreApplication::translate("CryptoTrading", "option")
                                                              : kind;
         QStringList parts{kind_txt};
         if (is_contract()) {
-            parts << (inverse ? tr("inverse (coin-margined)") : tr("linear"));
+            parts << (inverse ? QCoreApplication::translate("CryptoTrading", "inverse (coin-margined)")
+                              : QCoreApplication::translate("CryptoTrading", "linear"));
             if (!settle.isEmpty())
-                parts << tr("settles %1").arg(settle);
+                parts << QCoreApplication::translate("CryptoTrading", "settles %1").arg(settle);
             if (contract_size > 0.0)
-                parts << (inverse ? tr("1 contract = %1 %2").arg(QString::number(contract_size, 'g', 12), quote)
-                                  : tr("1 contract = %1 %2").arg(QString::number(contract_size, 'g', 12), base));
+                parts << (inverse ? QCoreApplication::translate("CryptoTrading", "1 contract = %1 %2")
+                                        .arg(QString::number(contract_size, 'g', 12), quote)
+                                  : QCoreApplication::translate("CryptoTrading", "1 contract = %1 %2")
+                                        .arg(QString::number(contract_size, 'g', 12), base));
         }
         return symbol + QStringLiteral(" — ") + parts.join(QStringLiteral(", "));
     }

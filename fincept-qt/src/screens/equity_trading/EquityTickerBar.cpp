@@ -40,27 +40,27 @@ EquityTickerBar::EquityTickerBar(QWidget* parent) : QWidget(parent) {
     change_label_->setObjectName("eqChange");
     layout->addWidget(change_label_);
 
-    bid_label_ = new QLabel("B:--");
+    bid_label_ = new QLabel(tr("B:--"));
     bid_label_->setObjectName("eqBid");
     layout->addWidget(bid_label_);
 
-    ask_label_ = new QLabel("A:--");
+    ask_label_ = new QLabel(tr("A:--"));
     ask_label_->setObjectName("eqAsk");
     layout->addWidget(ask_label_);
 
-    spread_label_ = new QLabel("S:--");
+    spread_label_ = new QLabel(tr("S:--"));
     spread_label_->setObjectName("eqSpreadInline");
     layout->addWidget(spread_label_);
 
-    high_label_ = new QLabel("H:--");
+    high_label_ = new QLabel(tr("H:--"));
     high_label_->setObjectName("eqStatLabel");
     layout->addWidget(high_label_);
 
-    low_label_ = new QLabel("L:--");
+    low_label_ = new QLabel(tr("L:--"));
     low_label_->setObjectName("eqStatLabel");
     layout->addWidget(low_label_);
 
-    volume_label_ = new QLabel("Vol:--");
+    volume_label_ = new QLabel(tr("Vol:--"));
     volume_label_->setObjectName("eqStatLabel");
     layout->addWidget(volume_label_);
     // No stretch: the ribbon is as wide as its fields (a stretch would make it
@@ -84,12 +84,12 @@ void EquityTickerBar::set_symbol(const QString& symbol) {
 void EquityTickerBar::clear_quote() {
     price_label_->setText(QStringLiteral("--"));
     change_label_->setText(QStringLiteral("--"));
-    bid_label_->setText(QStringLiteral("B:--"));
-    ask_label_->setText(QStringLiteral("A:--"));
-    spread_label_->setText(QStringLiteral("S:--"));
-    high_label_->setText(QStringLiteral("H:--"));
-    low_label_->setText(QStringLiteral("L:--"));
-    volume_label_->setText(QStringLiteral("Vol:--"));
+    bid_label_->setText(tr("B:--"));
+    ask_label_->setText(tr("A:--"));
+    spread_label_->setText(tr("S:--"));
+    high_label_->setText(tr("H:--"));
+    low_label_->setText(tr("L:--"));
+    volume_label_->setText(tr("Vol:--"));
 }
 
 void EquityTickerBar::set_notice(const QString& text, const QString& detail) {
@@ -235,25 +235,25 @@ void EquityTickerBar::update_quote(double ltp, double change, double change_pct,
     }
 
     if (bid > 0)
-        bid_label_->setText(QString("B:%1").arg(px(bid)));
+        bid_label_->setText(tr("B:%1").arg(px(bid)));
     if (ask > 0)
-        ask_label_->setText(QString("A:%1").arg(px(ask)));
+        ask_label_->setText(tr("A:%1").arg(px(ask)));
     if (bid > 0 && ask > 0)
-        spread_label_->setText(QString("S:%1").arg(px(std::abs(ask - bid))));
+        spread_label_->setText(tr("S:%1").arg(px(std::abs(ask - bid))));
 
     // Like bid/ask above: a tick that carries no day high/low/volume (0) must not blank the
     // figures an earlier fuller quote already supplied.
     if (high > 0)
-        high_label_->setText(QString("H:%1").arg(px(high)));
+        high_label_->setText(tr("H:%1").arg(px(high)));
     if (low > 0)
-        low_label_->setText(QString("L:%1").arg(px(low)));
+        low_label_->setText(tr("L:%1").arg(px(low)));
     if (volume <= 0)
         return;
 
     // The user's compact scheme (Settings); on Automatic, lakh / crore for an
     // INR-family market and K / M / B elsewhere — keyed on the quote's currency.
     volume_label_->setText(
-        QStringLiteral("Vol:%1")
+        tr("Vol:%1")
             .arg(fincept::ui::formatting::compact(volume, fincept::ui::formatting::Compact::FromSettings,
                                                   fincept::ui::formatting::major_currency(effective_currency()))));
 }

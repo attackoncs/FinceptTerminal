@@ -113,15 +113,15 @@ QWidget* AIQuantLabScreen::build_top_bar() {
 
     for (int i = 0; i < modules_.size(); ++i) {
         const auto& mod = modules_[i];
-        auto* btn = new QPushButton(mod.short_label, badge_bar_);
-        btn->setToolTip(mod.label);
+        auto* btn = new QPushButton(quant_tr(mod.short_label), badge_bar_);
+        btn->setToolTip(quant_tr(mod.label));
         btn->setCheckable(true);
         btn->setCursor(Qt::PointingHandCursor);
         btn->setFixedHeight(26);
         // Short labels ("FACTOR", "BTEST") are meaningless to a screen reader —
         // announce the full module name instead.
-        btn->setAccessibleName(mod.label);
-        btn->setAccessibleDescription(mod.description);
+        btn->setAccessibleName(quant_tr(mod.label));
+        btn->setAccessibleDescription(quant_tr(mod.description));
         connect(btn, &QPushButton::clicked, this, [this, i]() { on_module_selected(i); });
         bhl->addWidget(btn);
         badge_buttons_.append(btn);
@@ -180,19 +180,21 @@ QWidget* AIQuantLabScreen::build_left_sidebar() {
         const auto& mod = modules_[i];
         if (mod.category != last_cat) {
             last_cat = mod.category;
-            QString cat_label = mod.category;
+            QString cat_label = quant_tr(mod.category);
             cat_label.replace('_', '/');
             auto* cat = new QLabel(cat_label, list);
             cat->setObjectName("aqCatLabel");
+            // Keep the English msgid so LanguageChange can re-translate.
+            cat->setProperty("quantCategoryMsgid", mod.category);
             left_items_layout_->addWidget(cat);
         }
 
-        auto* btn = new QPushButton(mod.label, list);
+        auto* btn = new QPushButton(quant_tr(mod.label), list);
         btn->setCheckable(true);
         btn->setCursor(Qt::PointingHandCursor);
-        btn->setToolTip(mod.description);
-        btn->setAccessibleName(mod.label);
-        btn->setAccessibleDescription(mod.description);
+        btn->setToolTip(quant_tr(mod.description));
+        btn->setAccessibleName(quant_tr(mod.label));
+        btn->setAccessibleDescription(quant_tr(mod.description));
         connect(btn, &QPushButton::clicked, this, [this, i]() { on_module_selected(i); });
         left_items_layout_->addWidget(btn);
         module_buttons_.append(btn);
@@ -485,19 +487,20 @@ void AIQuantLabScreen::update_sidebar_selection(bool all) {
 
 void AIQuantLabScreen::update_right_panel() {
     const auto& mod = modules_[active_index_];
-    right_title_->setText(mod.label.toUpper());
+    right_title_->setText(quant_tr(mod.label).toUpper());
     right_title_->setStyleSheet(
         QString("color:%1; font-weight:700; font-size:" + fincept::ui::fonts::px(-3) + "px; background:transparent;")
             .arg(ui::colors::legible(mod.color)));
-    right_category_->setText(tr("%1 module").arg(QString(mod.category).replace('_', '/')));
-    right_desc_->setText(mod.description);
+    QString cat = quant_tr(mod.category);
+    cat.replace('_', '/');
+    right_category_->setText(tr("%1 module").arg(cat));
+    right_desc_->setText(quant_tr(mod.description));
     right_script_->setText(tr("Script: %1").arg(mod.script));
 }
 
 // ── Re-translation ───────────────────────────────────────────────────────────
-// Static chrome only: top-bar brand + module count, sidebar headers, info
-// panel title, stats card, status bar. Module labels + categories are
-// data-derived (see services::quant::QuantModule), kept verbatim.
+// Chrome + module list/badges (labels live as English msgids in QuantModule;
+// display text goes through quant_tr / AIQuantLabTypes).
 
 void AIQuantLabScreen::changeEvent(QEvent* event) {
     if (event->type() == QEvent::LanguageChange) {
@@ -529,6 +532,34 @@ void AIQuantLabScreen::retranslateUi() {
         engine_lbl_->setText(tr("ENGINE:"));
     if (status_ready_lbl_)
         status_ready_lbl_->setText(tr("READY"));
+
+    for (int i = 0; i < badge_buttons_.size() && i < modules_.size(); ++i) {
+        const auto& mod = modules_[i];
+        badge_buttons_[i]->setText(quant_tr(mod.short_label));
+        badge_buttons_[i]->setToolTip(quant_tr(mod.label));
+        badge_buttons_[i]->setAccessibleName(quant_tr(mod.label));
+        badge_buttons_[i]->setAccessibleDescription(quant_tr(mod.description));
+    }
+    for (int i = 0; i < module_buttons_.size() && i < modules_.size(); ++i) {
+        const auto& mod = modules_[i];
+        module_buttons_[i]->setText(quant_tr(mod.label));
+        module_buttons_[i]->setToolTip(quant_tr(mod.description));
+        module_buttons_[i]->setAccessibleName(quant_tr(mod.label));
+        module_buttons_[i]->setAccessibleDescription(quant_tr(mod.description));
+    }
+    if (left_items_layout_) {
+        for (int i = 0; i < left_items_layout_->count(); ++i) {
+            QWidget* w = left_items_layout_->itemAt(i)->widget();
+            if (!w || w->objectName() != QLatin1String("aqCatLabel"))
+                continue;
+            const QString msgid = w->property("quantCategoryMsgid").toString();
+            if (msgid.isEmpty())
+                continue;
+            QString cat = quant_tr(msgid);
+            cat.replace('_', '/');
+            static_cast<QLabel*>(w)->setText(cat);
+        }
+    }
 
     // Re-render the active module's info panel so the "{category} module" /
     // "Script: {path}" sub-labels pick up the new language.

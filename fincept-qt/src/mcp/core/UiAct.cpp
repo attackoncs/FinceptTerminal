@@ -34,6 +34,7 @@
 #include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QLineEdit>
@@ -260,7 +261,8 @@ struct ActRun : std::enable_shared_from_this<ActRun> {
             // The risk is part of what is approved: a 15-minute grant for "click Yes
             // (deletes data)" must never cover "click Yes" on a live order.
             req.tool = QStringLiteral("ui_act: %1 %2 (%3)").arg(s.action, common::clip(target.name, 60), risk.why);
-            req.description = QStringLiteral("%1 in %2 — this %3.").arg(work.note, location_label(host), risk.why);
+            req.description = QCoreApplication::translate("UiAct", "%1 in %2 — this %3.")
+                                  .arg(work.note, location_label(host), risk.why);
             QJsonObject preview{{QStringLiteral("action"), s.action},
                                 {QStringLiteral("element"), describe_target(target)},
                                 {QStringLiteral("where"), location_label(host)}};

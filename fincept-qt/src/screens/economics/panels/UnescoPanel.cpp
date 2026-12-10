@@ -19,6 +19,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -38,36 +39,44 @@ static constexpr const char* kUnescoColor = "#00ACC1"; // cyan
 
 // Curated preset indicators per theme — used before live list loads
 struct UnescoIndicatorDef {
-    QString name;
+    const char* name;
     QString code;
 };
 
 static const QList<UnescoIndicatorDef> kEducationIndicators = {
-    {"Gross Enrolment Ratio, Primary", "GER.1"},    {"Gross Enrolment Ratio, Secondary", "GER.2"},
-    {"Gross Enrolment Ratio, Tertiary", "GER.3"},   {"Net Enrolment Rate, Primary", "NER.1"},
-    {"Net Enrolment Rate, Secondary", "NER.2"},     {"Youth Literacy Rate (15-24)", "LR.AG15T24"},
-    {"Adult Literacy Rate (15+)", "LR.AG15T99"},    {"Out-of-School Rate, Primary", "ROFST.H.1"},
-    {"Out-of-School Rate, Secondary", "ROFST.H.2"}, {"Government Expenditure on Education (% GDP)", "XGDP.FSGOV"},
-    {"Pupil-Teacher Ratio, Primary", "PTRHC.1"},    {"Trained Teachers, Primary (%)", "TRTP.1"},
-    {"Completion Rate, Primary", "CR.1"},           {"Completion Rate, Secondary", "CR.2"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Gross Enrolment Ratio, Primary"), "GER.1"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Gross Enrolment Ratio, Secondary"), "GER.2"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Gross Enrolment Ratio, Tertiary"), "GER.3"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Net Enrolment Rate, Primary"), "NER.1"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Net Enrolment Rate, Secondary"), "NER.2"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Youth Literacy Rate (15-24)"), "LR.AG15T24"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Adult Literacy Rate (15+)"), "LR.AG15T99"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Out-of-School Rate, Primary"), "ROFST.H.1"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Out-of-School Rate, Secondary"), "ROFST.H.2"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Government Expenditure on Education (% GDP)"), "XGDP.FSGOV"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Pupil-Teacher Ratio, Primary"), "PTRHC.1"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Trained Teachers, Primary (%)"), "TRTP.1"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Completion Rate, Primary"), "CR.1"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Completion Rate, Secondary"), "CR.2"},
 };
 
 static const QList<UnescoIndicatorDef> kScienceIndicators = {
-    {"R&D Expenditure (% GDP)", "XGDP.GERD"},
-    {"Researchers per million inhabitants", "RESEARCHERS.TOTAL.FTE"},
-    {"Technicians per million inhabitants", "TECHN.TOTAL.FTE"},
-    {"Patent Applications (residents)", "PAT.RESIDENT"},
-    {"Patent Applications (non-residents)", "PAT.NONRESIDENT"},
-    {"Scientific & Technical Journal Articles", "JA.SCITECHJ"},
-    {"High-tech Exports (% manufactured exports)", "HTECH.EXP"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "R&D Expenditure (% GDP)"), "XGDP.GERD"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Researchers per million inhabitants"),
+     "RESEARCHERS.TOTAL.FTE"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Technicians per million inhabitants"), "TECHN.TOTAL.FTE"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Patent Applications (residents)"), "PAT.RESIDENT"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Patent Applications (non-residents)"), "PAT.NONRESIDENT"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Scientific & Technical Journal Articles"), "JA.SCITECHJ"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "High-tech Exports (% manufactured exports)"), "HTECH.EXP"},
 };
 
 static const QList<UnescoIndicatorDef> kCultureIndicators = {
-    {"Cultural Employment (% total employment)", "CEMP.TOTAL"},
-    {"Cultural & Creative Industries (% GDP)", "CCIGDP.TOTAL"},
-    {"Museum Visitors per 1000 inhabitants", "MUS.VISIT"},
-    {"Feature Films Produced", "FF.PROD"},
-    {"Books Published (per million inhabitants)", "BOOKS.PUB"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Cultural Employment (% total employment)"), "CEMP.TOTAL"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Cultural & Creative Industries (% GDP)"), "CCIGDP.TOTAL"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Museum Visitors per 1000 inhabitants"), "MUS.VISIT"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Feature Films Produced"), "FF.PROD"},
+    {QT_TRANSLATE_NOOP("fincept::screens::UnescoPanel", "Books Published (per million inhabitants)"), "BOOKS.PUB"},
 };
 
 // ── Constructor ───────────────────────────────────────────────────────────────
@@ -240,8 +249,9 @@ void UnescoPanel::on_theme_changed(int index) {
         list = kCultureIndicators;
 
     for (const auto& ind : list) {
-        current_indicators_.append({ind.name, ind.code});
-        auto* item = new QListWidgetItem(ind.name);
+        const QString translated_name = tr(ind.name);
+        current_indicators_.append({translated_name, ind.code});
+        auto* item = new QListWidgetItem(translated_name);
         item->setData(Qt::UserRole, ind.code);
         item->setToolTip(ind.code);
         indicator_list_->addItem(item);
@@ -351,7 +361,7 @@ void UnescoPanel::on_result(const QString& request_id, const services::Economics
         indicator_list_->currentItem() ? indicator_list_->currentItem()->text() : tr("Indicator"));
     const QString country = meta["country"].toString(country_input_->text().toUpper());
 
-    const QString title = "UNESCO: " + ind_name + " — " + country;
+    const QString title = tr("UNESCO: %1 — %2").arg(ind_name, country);
     display(rows, title);
 
     LOG_DEBUG("UnescoPanel", QString("Displayed %1 data points for %2").arg(rows.size()).arg(request_id));

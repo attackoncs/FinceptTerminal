@@ -10,6 +10,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -41,6 +42,10 @@ QString ccv_age(qint64 ms) {
     if (s < 3600)
         return QObject::tr("%1 min").arg(s / 60);
     return QObject::tr("%1 h").arg(s / 3600);
+}
+
+QString ccv_tr_cat(const QString& s) {
+    return s.isEmpty() ? s : QCoreApplication::translate("ConnectorCatalog", s.toUtf8().constData());
 }
 
 } // namespace
@@ -236,11 +241,11 @@ void CatalogConnectorView::show_connector(const QString& name) {
         stack_->setCurrentWidget(state_);
         return;
     }
-    title_->setText(c->title);
+    title_->setText(ccv_tr_cat(c->title));
     // agents: a run of a connector that needs an API key can spend a paid / metered quota
     run_btn_->setProperty("fincept_agent_risk", c->key_required ? QVariant(QStringLiteral("spend")) : QVariant());
-    meta_->setText(QStringLiteral("%1 · %2 · %3").arg(c->category, c->region, c->script));
-    desc_->setText(c->description.isEmpty() ? tr("No description.") : c->description);
+    meta_->setText(QStringLiteral("%1 · %2 · %3").arg(ccv_tr_cat(c->category), ccv_tr_cat(c->region), c->script));
+    desc_->setText(c->description.isEmpty() ? tr("No description.") : ccv_tr_cat(c->description));
     broken_->setText(c->broken.isEmpty() ? QString() : tr("Upstream problem when last checked: %1").arg(c->broken));
     broken_->setVisible(!c->broken.isEmpty());
     {
@@ -607,7 +612,7 @@ void CatalogConnectorView::show_idle() {
         spec.title = tr("Needs an API key");
         spec.message = tr("%1 returns data only with your key. Add it once in Settings > Credentials; every tab and "
                           "the AI tools use the same key.")
-                           .arg(c->title);
+                           .arg(ccv_tr_cat(c->title));
         for (const QString& k : c->env_keys)
             spec.details.append({tr("Key"), k});
         spec.details_heading = tr("NEEDED");
@@ -630,7 +635,7 @@ void CatalogConnectorView::show_idle() {
                 needed << p.name;
         spec = fincept::ui::EmptyState::preview_spec(
             tr("Fill in the inputs, then RUN"),
-            tr("%1 needs %2 — enter it above.").arg(c->title, needed.join(QStringLiteral(", "))), tr("RUN"),
+            tr("%1 needs %2 — enter it above.").arg(ccv_tr_cat(c->title), needed.join(QStringLiteral(", "))), tr("RUN"),
             c->env_keys.isEmpty() ? tr("Runs %1 on this computer").arg(c->script)
                                   : tr("Uses your %1 key").arg(c->env_keys.join(QStringLiteral(", "))),
             fincept::ui::EmptyState::Tone::Info, fincept::ui::LoadingSkeleton::Shape::Table);
@@ -638,7 +643,9 @@ void CatalogConnectorView::show_idle() {
         secondary_ = ErrorAction::None;
     } else {
         spec = fincept::ui::EmptyState::preview_spec(
-            tr("Run %1").arg(command_), c->description.isEmpty() ? tr("Fetches rows from %1.").arg(c->title) : c->description,
+            tr("Run %1").arg(command_),
+            c->description.isEmpty() ? tr("Fetches rows from %1.").arg(ccv_tr_cat(c->title))
+                                     : ccv_tr_cat(c->description),
             tr("RUN"),
             c->env_keys.isEmpty() ? tr("Runs %1 on this computer · results are cached").arg(c->script)
                                   : tr("Uses your %1 key · results are cached").arg(c->env_keys.join(QStringLiteral(", "))),
@@ -690,7 +697,7 @@ void CatalogConnectorView::start_run(bool automatic) {
     const quint64 seq = ++run_seq_;
     automatic_ = automatic;
     retry_timer_->stop();
-    skeleton_->set_message(tr("Running %1 %2…").arg(c->title, command_));
+    skeleton_->set_message(tr("Running %1 %2…").arg(ccv_tr_cat(c->title), command_));
     stack_->setCurrentWidget(loading_);
     if (!automatic) {
         begin_run(args, false, seq);
@@ -770,7 +777,7 @@ void CatalogConnectorView::on_result(const conn::ConnectorResult& r) {
         return;
     }
     const conn::ConnectorInfo* c = info();
-    const QString title = QStringLiteral("%1 · %2").arg(c ? c->title : r.connector, r.command);
+    const QString title = QStringLiteral("%1 · %2").arg(c ? ccv_tr_cat(c->title) : r.connector, r.command);
     result_->set_result(r.tabular, title);
     dm::SourceRef src;
     src.kind = QStringLiteral("connector");

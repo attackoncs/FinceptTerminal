@@ -53,7 +53,6 @@ void MAAnalyticsScreen::changeEvent(QEvent* e) {
 }
 
 void MAAnalyticsScreen::retranslateUi() {
-    // Top bar (module quick-buttons carry data short_label — not translated)
     if (brand_label_)
         brand_label_->setText(tr("M&A ANALYTICS"));
     if (ready_label_)
@@ -95,7 +94,32 @@ void MAAnalyticsScreen::retranslateUi() {
     if (status_ready_val_)
         status_ready_val_->setText(tr("READY"));
 
-    // Right-panel category line (mod.label is data; "%1 module" is translatable)
+    for (int i = 0; i < quick_buttons_.size() && i < modules_.size(); ++i) {
+        const auto& mod = modules_[i];
+        quick_buttons_[i]->setText(ma_tr(mod.short_label));
+        quick_buttons_[i]->setToolTip(ma_tr(mod.label));
+        quick_buttons_[i]->setAccessibleName(ma_tr(mod.label));
+    }
+    for (int i = 0; i < module_buttons_.size() && i < modules_.size(); ++i) {
+        const auto& mod = modules_[i];
+        module_buttons_[i]->setText(ma_tr(mod.label));
+        module_buttons_[i]->setAccessibleName(tr("%1 module").arg(ma_tr(mod.label)));
+    }
+    if (left_items_layout_) {
+        for (int i = 0; i < left_items_layout_->count(); ++i) {
+            QWidget* w = left_items_layout_->itemAt(i)->widget();
+            if (!w || w->objectName() != QLatin1String("maCategoryLabel"))
+                continue;
+            const QString msgid = w->property("maCategoryMsgid").toString();
+            if (!msgid.isEmpty())
+                static_cast<QLabel*>(w)->setText(ma_tr(msgid));
+        }
+    }
+    if (status_bar_)
+        if (auto* mod_val = status_bar_->findChild<QLabel*>("maStatusModule"))
+            if (active_index_ >= 0 && active_index_ < modules_.size())
+                mod_val->setText(ma_tr(modules_[active_index_].label).toUpper());
+
     update_right_panel();
 }
 
@@ -161,9 +185,9 @@ QWidget* MAAnalyticsScreen::build_top_bar() {
     // Module quick selector buttons
     for (int i = 0; i < modules_.size(); ++i) {
         const auto& mod = modules_[i];
-        auto* btn = new QPushButton(mod.short_label, bar);
-        btn->setToolTip(mod.label);
-        btn->setAccessibleName(mod.label);
+        auto* btn = new QPushButton(ma_tr(mod.short_label), bar);
+        btn->setToolTip(ma_tr(mod.label));
+        btn->setAccessibleName(ma_tr(mod.label));
         btn->setCursor(Qt::PointingHandCursor);
         btn->setFixedHeight(22);
         connect(btn, &QPushButton::clicked, this, [this, i]() { on_module_selected(i); });
@@ -222,15 +246,16 @@ QWidget* MAAnalyticsScreen::build_left_sidebar() {
         // Category header
         if (mod.category != last_cat) {
             last_cat = mod.category;
-            auto* cat_label = new QLabel(mod.category, list_widget);
+            auto* cat_label = new QLabel(ma_tr(mod.category), list_widget);
             cat_label->setObjectName("maCategoryLabel");
+            cat_label->setProperty("maCategoryMsgid", mod.category);
             left_items_layout_->addWidget(cat_label);
         }
 
         // Module button
-        auto* btn = new QPushButton(mod.label, list_widget);
+        auto* btn = new QPushButton(ma_tr(mod.label), list_widget);
         btn->setCursor(Qt::PointingHandCursor);
-        btn->setAccessibleName(tr("%1 module").arg(mod.label));
+        btn->setAccessibleName(tr("%1 module").arg(ma_tr(mod.label)));
         connect(btn, &QPushButton::clicked, this, [this, i]() { on_module_selected(i); });
         left_items_layout_->addWidget(btn);
         module_buttons_.append(btn);
@@ -418,7 +443,7 @@ void MAAnalyticsScreen::on_module_selected(int index) {
     // written to — it stayed "—" no matter which module was open.
     if (status_bar_)
         if (auto* mod_val = status_bar_->findChild<QLabel*>("maStatusModule"))
-            mod_val->setText(modules_[index].label.toUpper());
+            mod_val->setText(ma_tr(modules_[index].label).toUpper());
     LOG_DEBUG("MAAnalytics", QString("Switched to module: %1").arg(modules_[index].label));
     ScreenStateManager::instance().notify_changed(this);
 }
@@ -470,12 +495,12 @@ void MAAnalyticsScreen::update_right_panel() {
     const auto& mod = modules_[active_index_];
     const QColor fg = ui::colors::legible_color(mod.color);
 
-    right_title_->setText(mod.label.toUpper());
+    right_title_->setText(ma_tr(mod.label).toUpper());
     right_title_->setStyleSheet(QString("color:%1; font-size:%2px; font-weight:700; font-family:%3;")
                                     .arg(fg.name())
                                     .arg(ui::fonts::SMALL.get())
                                     .arg(ui::fonts::DATA_FAMILY));
-    right_category_->setText(tr("%1 module").arg(mod.category));
+    right_category_->setText(tr("%1 module").arg(ma_tr(mod.category)));
     right_category_->setStyleSheet(QString("color:%1; font-size:%2px; font-family:%3;")
                                        .arg(ui::colors::TEXT_SECONDARY())
                                        .arg(ui::fonts::TINY.get())
@@ -499,7 +524,7 @@ void MAAnalyticsScreen::update_right_panel() {
         delete item;
     }
     for (const auto& cap : module_capabilities(mod.id)) {
-        auto* row = new QLabel(QString("> %1").arg(cap));
+        auto* row = new QLabel(QString("> %1").arg(ma_tr(cap)));
         row->setWordWrap(true);
         row->setStyleSheet(QString("color:%1; font-size:%2px; font-family:%3;")
                                .arg(ui::colors::TEXT_PRIMARY())

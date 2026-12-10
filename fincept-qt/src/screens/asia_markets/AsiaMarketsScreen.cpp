@@ -611,7 +611,8 @@ QWidget* AsiaMarketsScreen::create_status_bar() {
     hl->addWidget(status_left_);
     hl->addStretch(1);
 
-    status_category_ = new QLabel(tr("CATEGORY: %1").arg(QStringLiteral("REALTIME")));
+    status_category_ =
+        new QLabel(tr("CATEGORY: %1").arg(categories_.isEmpty() ? tr("REALTIME") : categories_.first().name));
     status_category_->setObjectName("asiaStatusText");
     hl->addWidget(status_category_);
 

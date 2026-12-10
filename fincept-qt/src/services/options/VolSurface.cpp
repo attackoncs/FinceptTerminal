@@ -1,5 +1,7 @@
 #include "services/options/VolSurface.h"
 
+#include <QCoreApplication>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -205,7 +207,7 @@ SviFit fit_svi(const std::vector<double>& k_in, const std::vector<double>& iv_in
                double T) {
     SviFit out;
     if (!(T > 0) || !std::isfinite(T)) {
-        out.message = "the expiry has no time left";
+        out.message = QCoreApplication::translate("VolSurface", "the expiry has no time left").toStdString();
         return out;
     }
     std::vector<double> k;
@@ -222,13 +224,14 @@ SviFit fit_svi(const std::vector<double>& k_in, const std::vector<double>& iv_in
     }
     out.points = static_cast<int>(k.size());
     if (k.size() < 5) {
-        out.message = "fewer than 5 usable quotes";
+        out.message = QCoreApplication::translate("VolSurface", "fewer than 5 usable quotes").toStdString();
         return out;
     }
     const auto [kmin_it, kmax_it] = std::minmax_element(k.begin(), k.end());
     const double k_lo = *kmin_it, k_hi = *kmax_it;
     if (k_hi - k_lo < 0.01) {
-        out.message = "the quotes cover too narrow a strike range";
+        out.message =
+            QCoreApplication::translate("VolSurface", "the quotes cover too narrow a strike range").toStdString();
         return out;
     }
     for (double& w : data.wt)
@@ -251,7 +254,7 @@ SviFit fit_svi(const std::vector<double>& k_in, const std::vector<double>& iv_in
         }
     }
     if (!std::isfinite(best_sse)) {
-        out.message = "the fit did not converge";
+        out.message = QCoreApplication::translate("VolSurface", "the fit did not converge").toStdString();
         return out;
     }
     const VsInner in = vs_inner(data, best_m, best_s);
@@ -274,7 +277,7 @@ SviFit fit_svi(const std::vector<double>& k_in, const std::vector<double>& iv_in
     out.max_err_vol = max_err;
     out.ok = std::isfinite(out.rmse_vol) && p.b >= 0;
     if (!out.ok)
-        out.message = "the fit did not converge";
+        out.message = QCoreApplication::translate("VolSurface", "the fit did not converge").toStdString();
     return out;
 }
 

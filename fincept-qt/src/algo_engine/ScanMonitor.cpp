@@ -303,7 +303,7 @@ void ScanMonitor::dispatch(const ScanWatch& w, const QString& symbol, const QStr
 
     if (actions.value("providers").toBool(false)) {
         NotificationRequest req;
-        req.title = QString("Alert: %1").arg(w.name);
+        req.title = tr("Alert: %1").arg(w.name);
         req.message = msg;
         req.level = NotifLevel::Warning;
         req.trigger = NotifTrigger::PriceAlert;

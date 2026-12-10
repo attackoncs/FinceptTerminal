@@ -159,6 +159,7 @@ jobs:
             -DZLIB_USE_STATIC_LIBS=ON \
             -DDEPLOY_QT=ON \
             -DFINCEPT_BUILD_INSTALLER=ON \
+            -DFINCEPT_DOWNLOAD_YTDLP=ON \
             -DFINCEPT_REQUIRE_BUNDLED_YTDLP=ON
 
       - name: Build
@@ -867,6 +868,7 @@ jobs:
             -DOPENSSL_ROOT_DIR=/usr \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DFINCEPT_DOWNLOAD_YTDLP=ON \
             -DFINCEPT_REQUIRE_BUNDLED_YTDLP=ON
 
       - name: Build
@@ -1688,6 +1690,7 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DFINCEPT_DOWNLOAD_YTDLP=ON \
             -DFINCEPT_REQUIRE_BUNDLED_YTDLP=ON
 
       - name: Build

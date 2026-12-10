@@ -1,5 +1,6 @@
 #include "services/workflow/NodeRegistry.h"
 
+#include "core/i18n/LanguageManager.h"
 #include "services/workflow/ExpressionEngine.h"
 #include "services/workflow/adapters/ServiceBridges.h"
 #include "services/workflow/nodes/AgentNodes.h"
@@ -16,6 +17,8 @@
 #include "services/workflow/nodes/TriggerNodes.h"
 #include "services/workflow/nodes/UtilityNodes.h"
 
+#include <QCoreApplication>
+#include <QObject>
 #include <QRegularExpression>
 
 namespace fincept::workflow {
@@ -27,9 +30,15 @@ NodeRegistry& NodeRegistry::instance() {
 
 NodeRegistry::NodeRegistry() {
     register_builtin_nodes();
+    QObject::connect(&fincept::i18n::LanguageManager::instance(), &fincept::i18n::LanguageManager::language_changed,
+                     [this](const QString&) { register_builtin_nodes(); });
 }
 
 void NodeRegistry::register_type(NodeTypeDef def) {
+    if (auto it = registry_.find(def.type_id); it != registry_.end()) {
+        *it = std::move(def);
+        return;
+    }
     registry_.insert(def.type_id, std::move(def));
 }
 
@@ -70,14 +79,15 @@ void NodeRegistry::register_builtin_nodes() {
     // ── Triggers ───────────────────────────────────────────────────────
     register_type({
         .type_id = "trigger.manual",
-        .display_name = "Manual Trigger",
-        .category = "Triggers",
-        .description = "Start workflow manually",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Manual Trigger"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Triggers"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Start workflow manually"),
         .icon_text = ">>",
         .accent_color = "#d97706",
         .version = 1,
         .inputs = {},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters = {},
         .execute =
             [](const QJsonObject&, const QVector<QJsonValue>& inputs, std::function<void(bool, QJsonValue, QString)> cb) {
@@ -103,17 +113,19 @@ void NodeRegistry::register_builtin_nodes() {
     // ── Output ─────────────────────────────────────────────────────────
     register_type({
         .type_id = "output.results_display",
-        .display_name = "Results Display",
-        .category = "Core",
-        .description = "Display execution results — attach at end of workflow",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Results Display"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Core"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Display execution results — attach at end of workflow"),
         .icon_text = ">>",
         .accent_color = "#f59e0b",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs = {},
         .parameters =
             {
-                {"label", "Label", "string", "Output", {}, "Display label"},
+                {"label", QCoreApplication::translate("WorkflowNodes", "Label"), "string", "Output", {},
+                 QCoreApplication::translate("WorkflowNodes", "Display label")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -129,25 +141,30 @@ void NodeRegistry::register_builtin_nodes() {
     // ── Core ───────────────────────────────────────────────────────────
     register_type({
         .type_id = "core.set",
-        .display_name = "Set Variable",
-        .category = "Core",
-        .description = "Set a key-value pair in the data flow",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Set Variable"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Core"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Set a key-value pair in the data flow"),
         .icon_text = "=",
         .accent_color = "#e5e5e5",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"key", "Key", "string", "", {}, "Variable name", true},
-                {"value", "Value", "string", "", {}, "Variable value", true},
+                {"key", QCoreApplication::translate("WorkflowNodes", "Key"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Variable name"), true},
+                {"value", QCoreApplication::translate("WorkflowNodes", "Value"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Variable value"), true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 const QString key = params.value("key").toString().trimmed();
                 if (key.isEmpty()) {
-                    cb(false, {}, "Set Variable needs a Key"); // an empty key silently wrote a junk "" field
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Set Variable needs a Key")); // an empty key silently wrote a junk "" field
                     return;
                 }
                 QJsonObject out = inputs.isEmpty() ? QJsonObject{} : inputs[0].toObject();
@@ -176,21 +193,25 @@ void NodeRegistry::register_builtin_nodes() {
     // ── Control Flow ───────────────────────────────────────────────────
     register_type({
         .type_id = "control.if_else",
-        .display_name = "If / Else",
-        .category = "Control Flow",
-        .description = "Branch based on a condition",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "If / Else"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Control Flow"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Branch based on a condition"),
         .icon_text = "<>",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
         .outputs =
             {
-                {"output_true", "True", PortDirection::Output, ConnectionType::Main},
-                {"output_false", "False", PortDirection::Output, ConnectionType::Main},
+                {"output_true", QCoreApplication::translate("WorkflowNodes", "True"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_false", QCoreApplication::translate("WorkflowNodes", "False"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"condition", "Condition", "expression", "", {}, "={{$input.value > 0}}"},
+                {"condition", QCoreApplication::translate("WorkflowNodes", "Condition"), "expression", "", {},
+                 "={{$input.value > 0}}"},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -241,39 +262,47 @@ void NodeRegistry::register_builtin_nodes() {
     // ── Utilities ──────────────────────────────────────────────────────
     register_type({
         .type_id = "utility.http_request",
-        .display_name = "HTTP Request",
-        .category = "Utilities",
-        .description = "Make an HTTP request",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "HTTP Request"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Make an HTTP request"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"url", "URL", "string", "", {}, "https://api.example.com", true},
-                {"method", "Method", "select", "GET", {"GET", "POST", "PUT", "DELETE"}, ""},
-                {"headers", "Headers", "json", QJsonObject{}, {}, "{}"},
-                {"body", "Body", "json", QJsonObject{}, {}, "{}"},
+                {"url", QCoreApplication::translate("WorkflowNodes", "URL"), "string", "", {},
+                 "https://api.example.com", true},
+                {"method", QCoreApplication::translate("WorkflowNodes", "Method"), "select", "GET",
+                 {"GET", "POST", "PUT", "DELETE"}, ""},
+                {"headers", QCoreApplication::translate("WorkflowNodes", "Headers"), "json", QJsonObject{}, {}, "{}"},
+                {"body", QCoreApplication::translate("WorkflowNodes", "Body"), "json", QJsonObject{}, {}, "{}"},
             },
         .execute = nullptr, // wired in Phase 3 via HttpClient
     });
 
     register_type({
         .type_id = "utility.code",
-        .display_name = "Code",
-        .category = "Utilities",
-        .description = "Execute custom code",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Code"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Utilities"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Execute custom code"),
         .icon_text = "#",
         .accent_color = "#808080",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 // Python only: the Code bridge runs PythonRunner and refuses any other language.
-                {"language", "Language", "select", "python", {"python"}, ""},
-                {"code", "Code", "code", "", {}, "# Write your code here"},
+                {"language", QCoreApplication::translate("WorkflowNodes", "Language"), "select", "python", {"python"},
+                 ""},
+                {"code", QCoreApplication::translate("WorkflowNodes", "Code"), "code", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "# Write your code here")},
             },
         .execute = nullptr, // wired in Phase 3 via PythonRunner
     });

@@ -19,7 +19,7 @@ namespace fincept::ui {
 
 SymbolChip::SymbolChip(SymbolRef ref, QWidget* parent) : QWidget(parent), ref_(std::move(ref)) {
     setCursor(Qt::PointingHandCursor);
-    setToolTip(ref_.display() + "\nLeft-click: broadcast to Group A\nDrag: send to any panel\nRight-click: menu");
+    setToolTip(ref_.display() + tr("\nLeft-click: broadcast to Group A\nDrag: send to any panel\nRight-click: menu"));
     setAttribute(Qt::WA_Hover);
 }
 
@@ -59,10 +59,10 @@ void SymbolChip::mouseReleaseEvent(QMouseEvent* e) {
 void SymbolChip::contextMenuEvent(QContextMenuEvent* e) {
     QMenu menu(this);
 
-    auto* copy = menu.addAction("Copy Ticker");
+    auto* copy = menu.addAction(tr("Copy Ticker"));
     connect(copy, &QAction::triggered, this, [this]() { QApplication::clipboard()->setText(ref_.symbol); });
 
-    auto* remove = menu.addAction("Remove Pin");
+    auto* remove = menu.addAction(tr("Remove Pin"));
     connect(remove, &QAction::triggered, this, [this]() {
         emit remove_requested(ref_);
         PushpinService::instance().unpin(ref_);
@@ -72,7 +72,7 @@ void SymbolChip::contextMenuEvent(QContextMenuEvent* e) {
     auto& registry = SymbolGroupRegistry::instance();
     for (SymbolGroup g : registry.enabled_groups()) {
         auto* act =
-            menu.addAction(QStringLiteral("Broadcast to %1  (%2)").arg(registry.name(g)).arg(symbol_group_letter(g)));
+            menu.addAction(tr("Broadcast to %1  (%2)").arg(registry.name(g)).arg(symbol_group_letter(g)));
         connect(act, &QAction::triggered, this, [this, g]() { broadcast_to_group(g); });
     }
     menu.exec(e->globalPos());

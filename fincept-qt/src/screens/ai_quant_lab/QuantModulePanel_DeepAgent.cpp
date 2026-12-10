@@ -488,6 +488,20 @@ QWidget* QuantModulePanel::build_rd_agent_tab(QComboBox* llm_combo) {
             status_label_->setText(tr("Error"));
     };
 
+    auto populate_markets = [this](QComboBox* combo) {
+        struct MarketEntry {
+            const char* label;
+            const char* code;
+        };
+        static constexpr MarketEntry kMarkets[] = {
+            {QT_TR_NOOP("US"), "US"},     {QT_TR_NOOP("CN"), "CN"}, {QT_TR_NOOP("EU"), "EU"},
+            {QT_TR_NOOP("IN"), "IN"},     {QT_TR_NOOP("JP"), "JP"}, {QT_TR_NOOP("HK"), "HK"},
+            {QT_TR_NOOP("GLOBAL"), "GLOBAL"},
+        };
+        for (const auto& m : kMarkets)
+            combo->addItem(tr(m.label), QString::fromLatin1(m.code));
+    };
+
     // ── Sub-tab 1: Factor Mining ─────────────────────────────────────────────
     auto* fm_w = new QWidget(sub);
     auto* fm_vl = new QVBoxLayout(fm_w);
@@ -513,7 +527,7 @@ QWidget* QuantModulePanel::build_rd_agent_tab(QComboBox* llm_combo) {
     fm_vl->addWidget(build_input_row(tr("Task Description"), fm_task, fm_w));
 
     auto* fm_market = new QComboBox(fm_w);
-    fm_market->addItems({"US", "CN", "EU", "IN", "JP", "HK", "GLOBAL"});
+    populate_markets(fm_market);
     fm_market->setStyleSheet(combo_ss());
     fm_vl->addWidget(build_input_row(tr("Target Market"), fm_market, fm_w));
 
@@ -544,7 +558,7 @@ QWidget* QuantModulePanel::build_rd_agent_tab(QComboBox* llm_combo) {
                 status_txt->setText(tr("Factor mining started..."));
                 QJsonObject params;
                 params["task_description"] = desc_text;
-                params["target_market"] = fm_market->currentText();
+                params["target_market"] = fm_market->currentData().toString();
                 params["max_iterations"] = fm_iter->value();
                 params["target_ic"] = fm_ic->value();
                 params["config"] = cfg;
@@ -642,7 +656,7 @@ QWidget* QuantModulePanel::build_rd_agent_tab(QComboBox* llm_combo) {
     qr_vl->addWidget(build_input_row(tr("Research Goal"), qr_goal, qr_w));
 
     auto* qr_market = new QComboBox(qr_w);
-    qr_market->addItems({"US", "CN", "EU", "IN", "JP", "HK", "GLOBAL"});
+    populate_markets(qr_market);
     qr_market->setStyleSheet(combo_ss());
     qr_vl->addWidget(build_input_row(tr("Target Market"), qr_market, qr_w));
 
@@ -670,7 +684,7 @@ QWidget* QuantModulePanel::build_rd_agent_tab(QComboBox* llm_combo) {
                 status_txt->setText(tr("Quant research started..."));
                 QJsonObject params;
                 params["research_goal"] = goal;
-                params["target_market"] = qr_market->currentText();
+                params["target_market"] = qr_market->currentData().toString();
                 params["max_iterations"] = qr_iter->value();
                 params["config"] = cfg;
                 apply_mcp(params);

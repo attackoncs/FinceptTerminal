@@ -171,8 +171,10 @@ void FnoLegRuleEditor::add_row(const fincept::algo::fno::AlgoFnoLeg& leg) {
 
     // B/S combo
     auto* side_cb = new QComboBox(this);
-    side_cb->addItems({QStringLiteral("BUY"), QStringLiteral("SELL")});
-    side_cb->setCurrentText(leg.side.isEmpty() ? QStringLiteral("BUY") : leg.side);
+    side_cb->addItem(tr("BUY"), QStringLiteral("BUY"));
+    side_cb->addItem(tr("SELL"), QStringLiteral("SELL"));
+    const int side_idx = side_cb->findData(leg.side.isEmpty() ? QStringLiteral("BUY") : leg.side);
+    side_cb->setCurrentIndex(side_idx >= 0 ? side_idx : 0);
     table_->setCellWidget(row, kColSide, side_cb);
 
     // Type combo
@@ -180,20 +182,25 @@ void FnoLegRuleEditor::add_row(const fincept::algo::fno::AlgoFnoLeg& leg) {
     // Only option legs can be resolved from the chain and traded. FUT is listed
     // solely when a saved rule already uses it, so the rule is shown truthfully
     // (deploy refuses it) instead of being silently rewritten to CE.
-    type_cb->addItems({QStringLiteral("CE"), QStringLiteral("PE")});
+    type_cb->addItem(tr("CE"), QStringLiteral("CE"));
+    type_cb->addItem(tr("PE"), QStringLiteral("PE"));
     if (leg.kind == QLatin1String("FUT")) {
-        type_cb->addItem(QStringLiteral("FUT"));
+        type_cb->addItem(tr("FUT"), QStringLiteral("FUT"));
         type_cb->setItemData(type_cb->count() - 1, tr("Futures legs are not supported yet — change this leg to CE or PE"),
                              Qt::ToolTipRole);
     }
-    type_cb->setCurrentText(leg.kind.isEmpty() ? QStringLiteral("CE") : leg.kind);
+    const int type_idx = type_cb->findData(leg.kind.isEmpty() ? QStringLiteral("CE") : leg.kind);
+    type_cb->setCurrentIndex(type_idx >= 0 ? type_idx : 0);
     table_->setCellWidget(row, kColType, type_cb);
 
     // Strike mode combo
     auto* strike_cb = new QComboBox(this);
-    strike_cb->addItems(
-        {QStringLiteral("ATM"), QStringLiteral("ATM_OFFSET"), QStringLiteral("DELTA"), QStringLiteral("ABSOLUTE")});
-    strike_cb->setCurrentText(leg.strike_mode.isEmpty() ? QStringLiteral("ATM") : leg.strike_mode);
+    strike_cb->addItem(tr("ATM"), QStringLiteral("ATM"));
+    strike_cb->addItem(tr("ATM_OFFSET"), QStringLiteral("ATM_OFFSET"));
+    strike_cb->addItem(tr("DELTA"), QStringLiteral("DELTA"));
+    strike_cb->addItem(tr("ABSOLUTE"), QStringLiteral("ABSOLUTE"));
+    const int strike_idx = strike_cb->findData(leg.strike_mode.isEmpty() ? QStringLiteral("ATM") : leg.strike_mode);
+    strike_cb->setCurrentIndex(strike_idx >= 0 ? strike_idx : 0);
     table_->setCellWidget(row, kColStrike, strike_cb);
 
     // Strike value double-spin
@@ -241,11 +248,11 @@ fincept::algo::fno::AlgoFnoLeg FnoLegRuleEditor::row_to_leg(int row) const {
     fincept::algo::fno::AlgoFnoLeg leg;
 
     if (auto* w = qobject_cast<QComboBox*>(table_->cellWidget(row, kColSide)))
-        leg.side = w->currentText();
+        leg.side = w->currentData().toString();
     if (auto* w = qobject_cast<QComboBox*>(table_->cellWidget(row, kColType)))
-        leg.kind = w->currentText();
+        leg.kind = w->currentData().toString();
     if (auto* w = qobject_cast<QComboBox*>(table_->cellWidget(row, kColStrike)))
-        leg.strike_mode = w->currentText();
+        leg.strike_mode = w->currentData().toString();
     if (auto* w = qobject_cast<QDoubleSpinBox*>(table_->cellWidget(row, kColValue)))
         leg.strike_value = w->value();
     if (auto* w = qobject_cast<QSpinBox*>(table_->cellWidget(row, kColLots)))

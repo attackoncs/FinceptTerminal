@@ -8,6 +8,7 @@
 #include "services/coding_agents/CodingAgentTypes.h"
 #include "services/harness/adapters/AdapterSupport.h"
 
+#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
@@ -36,11 +37,12 @@ using namespace qwen_adapter_detail;
 
 QwenAdapter::QwenAdapter() {
     desc_.id = QStringLiteral("qwen");
-    desc_.display_name = QStringLiteral("Qwen Code");
+    desc_.display_name = QCoreApplication::translate("QwenAdapter", "Qwen Code");
     desc_.vendor = QStringLiteral("Qwen");
     desc_.install_url = QStringLiteral("https://qwenlm.github.io/qwen-code-docs/");
     desc_.docs_url = QStringLiteral("https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/");
-    desc_.signin_hint = QStringLiteral("Run `qwen` in a terminal and sign in (Qwen OAuth now needs a paid plan).");
+    desc_.signin_hint = QCoreApplication::translate(
+        "QwenAdapter", "Run `qwen` in a terminal and sign in (Qwen OAuth now needs a paid plan).");
     desc_.executable_names = {QStringLiteral("qwen")};
     desc_.transport = Transport::PrintJsonl;
     Capabilities& c = desc_.caps;
@@ -63,8 +65,10 @@ QwenAdapter::QwenAdapter() {
     c.full_access = false;
     desc_.run_mcp_server_name = QString::fromLatin1(kMcpServerName); // "fincept_community" (EditionIdentity.h)
     desc_.beta = true;
-    desc_.beta_note = QStringLiteral("Written from the Qwen Code headless documentation; not yet checked against a "
-                                     "recorded run");
+    desc_.beta_note = QCoreApplication::translate(
+        "QwenAdapter",
+        "Written from the Qwen Code headless documentation; not yet checked against a "
+        "recorded run");
 }
 
 QStringList QwenAdapter::candidate_paths(const DetectContext& ctx) const {
@@ -125,45 +129,48 @@ LaunchPlan QwenAdapter::build_command(const RunSpec& spec, const Installation& i
     Q_UNUSED(inst);
     LaunchPlan plan;
     if (spec.chat) {
-        plan.error = QStringLiteral("Chat calls through Qwen Code are not available yet.");
+        plan.error = QCoreApplication::translate("QwenAdapter", "Chat calls through Qwen Code are not available yet.");
         return plan;
     }
     if (spec.permission == PermissionMode::FullAccess) {
-        plan.error = QStringLiteral("Full access is not available for Qwen Code runs.");
+        plan.error = QCoreApplication::translate("QwenAdapter", "Full access is not available for Qwen Code runs.");
         return plan;
     }
     if (spec.mcp) {
-        plan.error = QStringLiteral("Qwen Code has no documented per-run MCP option. Run without terminal tools.");
+        plan.error = QCoreApplication::translate(
+            "QwenAdapter", "Qwen Code has no documented per-run MCP option. Run without terminal tools.");
         return plan;
     }
     if (!spec.effort.isEmpty()) {
-        plan.error = QStringLiteral("Qwen Code has no reasoning-effort option.");
+        plan.error = QCoreApplication::translate("QwenAdapter", "Qwen Code has no reasoning-effort option.");
         return plan;
     }
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Qwen Code's turn limit is not offered by the terminal.");
+        plan.error = QCoreApplication::translate("QwenAdapter", "Qwen Code's turn limit is not offered by the terminal.");
         return plan;
     }
     if (!spec.json_schema.isEmpty()) {
-        plan.error = QStringLiteral("A response schema is not available for Qwen Code runs.");
+        plan.error = QCoreApplication::translate("QwenAdapter", "A response schema is not available for Qwen Code runs.");
         return plan;
     }
     if (spec.prompt.trimmed().isEmpty()) {
-        plan.error = QStringLiteral("The prompt is empty.");
+        plan.error = QCoreApplication::translate("QwenAdapter", "The prompt is empty.");
         return plan;
     }
     if (!spec.model.isEmpty() && !qwa_sup::valid_model_id(spec.model)) {
-        plan.error = QStringLiteral("The model name “%1” is not valid.").arg(spec.model.left(60));
+        plan.error =
+            QCoreApplication::translate("QwenAdapter", "The model name “%1” is not valid.").arg(spec.model.left(60));
         return plan;
     }
     const bool resume = !spec.resume_session_id.isEmpty();
     if (resume && !qwa_sup::valid_session_id(spec.resume_session_id)) {
-        plan.error = QStringLiteral("The session id to resume is not valid.");
+        plan.error = QCoreApplication::translate("QwenAdapter", "The session id to resume is not valid.");
         return plan;
     }
     const QString prompt = resume ? spec.prompt : qwa_cad::wrap_codex_prompt(spec.system_prompt, spec.prompt);
     if (prompt.size() > qwa_sup::kArgvTextBudgetChars) {
-        plan.error = QStringLiteral("The prompt is too long for Qwen Code's command line (%1 characters; at most %2).")
+        plan.error = QCoreApplication::translate(
+                         "QwenAdapter", "The prompt is too long for Qwen Code's command line (%1 characters; at most %2).")
                          .arg(prompt.size())
                          .arg(qwa_sup::kArgvTextBudgetChars);
         return plan;
@@ -186,7 +193,7 @@ LaunchPlan QwenAdapter::mcp_config_for_run(const McpEndpoint& endpoint, const Ru
     Q_UNUSED(endpoint);
     Q_UNUSED(spec);
     LaunchPlan plan;
-    plan.error = QStringLiteral("Qwen Code has no documented per-run MCP option.");
+    plan.error = QCoreApplication::translate("QwenAdapter", "Qwen Code has no documented per-run MCP option.");
     return plan;
 }
 
@@ -232,10 +239,12 @@ std::optional<McpRegistration> QwenAdapter::mcp_registration(const McpEndpoint& 
         QJsonDocument(QJsonObject{{QStringLiteral("mcpServers"), QJsonObject{{endpoint.name, server}}}})
             .toJson(QJsonDocument::Indented));
     r.config_path_hint = QStringLiteral("~/.qwen/settings.json");
-    r.note = QStringLiteral("Merge this entry into \"mcpServers\" in Qwen Code's settings.json (copying fills in the "
-                            "token), or run the command. Add \"trust\": true only if Qwen Code may call the terminal's "
-                            "tools without asking (it applies in trusted folders; the terminal still asks before "
-                            "orders, money moves and deletes).");
+    r.note = QCoreApplication::translate(
+        "QwenAdapter",
+        "Merge this entry into \"mcpServers\" in Qwen Code's settings.json (copying fills in the "
+        "token), or run the command. Add \"trust\": true only if Qwen Code may call the terminal's "
+        "tools without asking (it applies in trusted folders; the terminal still asks before "
+        "orders, money moves and deletes).");
     return r;
 }
 

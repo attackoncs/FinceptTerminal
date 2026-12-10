@@ -3,6 +3,7 @@
 #include "ui/theme/Theme.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
@@ -191,14 +192,18 @@ struct IndicatorDef {
     QStringList fields; // named outputs; first is the default
 };
 
+inline QString algo_tr(const char* source) {
+    return QCoreApplication::translate("AlgoTradingTypes", source);
+}
+
 inline QVector<IndicatorDef> algo_indicators() {
     return {
         // Stock attributes (no params)
-        {"CLOSE", "Close Price", "stock", {}, {"value"}},
-        {"OPEN", "Open Price", "stock", {}, {"value"}},
-        {"HIGH", "High Price", "stock", {}, {"value"}},
-        {"LOW", "Low Price", "stock", {}, {"value"}},
-        {"VOLUME", "Volume", "stock", {}, {"value"}},
+        {"CLOSE", algo_tr("Close Price"), "stock", {}, {"value"}},
+        {"OPEN", algo_tr("Open Price"), "stock", {}, {"value"}},
+        {"HIGH", algo_tr("High Price"), "stock", {}, {"value"}},
+        {"LOW", algo_tr("Low Price"), "stock", {}, {"value"}},
+        {"VOLUME", algo_tr("Volume"), "stock", {}, {"value"}},
         {"VWAP", "VWAP", "stock", {}, {"value"}},
         // Moving averages
         {"SMA", "SMA", "ma", {{"period", 1, 500, 20, 1, 0}}, {"value"}},
@@ -214,44 +219,44 @@ inline QVector<IndicatorDef> algo_indicators() {
          {{"fast", 1, 100, 12, 1, 0}, {"slow", 1, 200, 26, 1, 0}, {"signal", 1, 100, 9, 1, 0}},
          {"line", "signal_line", "histogram"}},
         {"STOCHASTIC",
-         "Stochastic",
+         algo_tr("Stochastic"),
          "momentum",
          {{"k_period", 1, 100, 14, 1, 0}, {"d_period", 1, 100, 3, 1, 0}},
          {"k", "d"}},
         {"CCI", "CCI", "momentum", {{"period", 1, 100, 20, 1, 0}}, {"value"}},
-        {"WILLIAMS_R", "Williams %R", "momentum", {{"period", 1, 100, 14, 1, 0}}, {"value"}},
+        {"WILLIAMS_R", algo_tr("Williams %R"), "momentum", {{"period", 1, 100, 14, 1, 0}}, {"value"}},
         {"MFI", "MFI", "momentum", {{"period", 1, 100, 14, 1, 0}}, {"value"}},
-        {"ROC", "Rate of Change", "momentum", {{"period", 1, 100, 12, 1, 0}}, {"value"}},
+        {"ROC", algo_tr("Rate of Change"), "momentum", {{"period", 1, 100, 12, 1, 0}}, {"value"}},
         // Trend
         {"ADX", "ADX", "trend", {{"period", 1, 100, 14, 1, 0}}, {"value", "plus_di", "minus_di"}},
         {"SUPERTREND",
-         "SuperTrend",
+         algo_tr("SuperTrend"),
          "trend",
          {{"period", 1, 100, 10, 1, 0}, {"multiplier", 0.5, 10, 3, 0.5, 1}},
          {"value", "direction"}},
-        {"AROON", "Aroon", "trend", {{"period", 1, 100, 14, 1, 0}}, {"up", "down"}},
+        {"AROON", algo_tr("Aroon"), "trend", {{"period", 1, 100, 14, 1, 0}}, {"up", "down"}},
         {"ICHIMOKU",
-         "Ichimoku",
+         algo_tr("Ichimoku"),
          "trend",
          {{"tenkan", 1, 100, 9, 1, 0}, {"kijun", 1, 100, 26, 1, 0}, {"senkou", 1, 200, 52, 1, 0}},
          {"tenkan_sen", "kijun_sen", "senkou_a", "senkou_b"}},
         // Volatility
         {"ATR", "ATR", "volatility", {{"period", 1, 100, 14, 1, 0}}, {"value"}},
         {"BOLLINGER",
-         "Bollinger Bands",
+         algo_tr("Bollinger Bands"),
          "volatility",
          {{"period", 1, 100, 20, 1, 0}, {"std_dev", 0.5, 5, 2, 0.5, 1}},
          {"upper", "middle", "lower", "width", "pct_b"}},
         {"KELTNER",
-         "Keltner Channel",
+         algo_tr("Keltner Channel"),
          "volatility",
          {{"period", 1, 100, 20, 1, 0}, {"multiplier", 0.5, 10, 2, 0.5, 1}},
          {"upper", "middle", "lower"}},
-        {"DONCHIAN", "Donchian Channel", "volatility", {{"period", 1, 100, 20, 1, 0}}, {"upper", "lower"}},
+        {"DONCHIAN", algo_tr("Donchian Channel"), "volatility", {{"period", 1, 100, 20, 1, 0}}, {"upper", "lower"}},
         // Volume
-        {"OBV", "On Balance Volume", "volume", {}, {"value"}},
-        {"CMF", "Chaikin Money Flow", "volume", {{"period", 1, 100, 20, 1, 0}}, {"value"}},
-        {"VOL_WIN_CHG", "Volume Window Δ%", "volume", {{"window", 2, 200, 10, 1, 0}}, {"value"}},
+        {"OBV", algo_tr("On Balance Volume"), "volume", {}, {"value"}},
+        {"CMF", algo_tr("Chaikin Money Flow"), "volume", {{"period", 1, 100, 20, 1, 0}}, {"value"}},
+        {"VOL_WIN_CHG", algo_tr("Volume Window Δ%"), "volume", {{"window", 2, 200, 10, 1, 0}}, {"value"}},
     };
 }
 
@@ -323,8 +328,8 @@ inline QVector<StrategyTemplate> algo_strategy_templates() {
     QVector<StrategyTemplate> t;
 
     StrategyTemplate golden;
-    golden.name = "Golden Cross";
-    golden.description = "SMA(50) crosses above SMA(200)";
+    golden.name = algo_tr("Golden Cross");
+    golden.description = algo_tr("SMA(50) crosses above SMA(200)");
     golden.timeframe = "1d";
     golden.stop_loss = 5;
     golden.take_profit = 15;
@@ -333,16 +338,16 @@ inline QVector<StrategyTemplate> algo_strategy_templates() {
     t.append(golden);
 
     StrategyTemplate rsi;
-    rsi.name = "RSI Reversal";
-    rsi.description = "Buy oversold RSI < 30, exit RSI > 60";
+    rsi.name = algo_tr("RSI Reversal");
+    rsi.description = algo_tr("Buy oversold RSI < 30, exit RSI > 60");
     rsi.timeframe = "1h";
     rsi.entry = {cv("RSI", {{"period", 14}}, "value", "<", 30)};
     rsi.exit = {cv("RSI", {{"period", 14}}, "value", ">", 60)};
     t.append(rsi);
 
     StrategyTemplate macd;
-    macd.name = "MACD Cross";
-    macd.description = "MACD line crosses above signal";
+    macd.name = algo_tr("MACD Cross");
+    macd.description = algo_tr("MACD line crosses above signal");
     macd.timeframe = "15m";
     macd.entry = {ci("MACD", {{"fast", 12}, {"slow", 26}, {"signal", 9}}, "line", "crosses_above", "MACD",
                      {{"fast", 12}, {"slow", 26}, {"signal", 9}}, "signal_line")};
@@ -351,16 +356,16 @@ inline QVector<StrategyTemplate> algo_strategy_templates() {
     t.append(macd);
 
     StrategyTemplate boll;
-    boll.name = "Bollinger Breakout";
-    boll.description = "Close breaks upper band, exit at middle band";
+    boll.name = algo_tr("Bollinger Breakout");
+    boll.description = algo_tr("Close breaks upper band, exit at middle band");
     boll.timeframe = "1h";
     boll.entry = {ci("CLOSE", {}, "value", "crosses_above", "BOLLINGER", {{"period", 20}, {"std_dev", 2}}, "upper")};
     boll.exit = {ci("CLOSE", {}, "value", "crosses_below", "BOLLINGER", {{"period", 20}, {"std_dev", 2}}, "middle")};
     t.append(boll);
 
     StrategyTemplate st;
-    st.name = "SuperTrend Follow";
-    st.description = "Close crosses SuperTrend(10, 3)";
+    st.name = algo_tr("SuperTrend Follow");
+    st.description = algo_tr("Close crosses SuperTrend(10, 3)");
     st.timeframe = "15m";
     st.entry = {ci("CLOSE", {}, "value", "crosses_above", "SUPERTREND", {{"period", 10}, {"multiplier", 3}}, "value")};
     st.exit = {ci("CLOSE", {}, "value", "crosses_below", "SUPERTREND", {{"period", 10}, {"multiplier", 3}}, "value")};
@@ -369,8 +374,8 @@ inline QVector<StrategyTemplate> algo_strategy_templates() {
     // Channel breakout: the channel of the PREVIOUS bars (compare_offset 1) — the current
     // bar's own high is part of today's channel, so "close above it" could never happen.
     StrategyTemplate don;
-    don.name = "Donchian Breakout";
-    don.description = "Close above the 20-bar high, exit below the 10-bar low";
+    don.name = algo_tr("Donchian Breakout");
+    don.description = algo_tr("Close above the 20-bar high, exit below the 10-bar low");
     don.timeframe = "1d";
     don.stop_loss = 0;
     don.take_profit = 0;
@@ -385,8 +390,8 @@ inline QVector<StrategyTemplate> algo_strategy_templates() {
     t.append(don);
 
     StrategyTemplate rev;
-    rev.name = "Bollinger Reversion";
-    rev.description = "Close crosses below the lower band, exit back at the middle band";
+    rev.name = algo_tr("Bollinger Reversion");
+    rev.description = algo_tr("Close crosses below the lower band, exit back at the middle band");
     rev.timeframe = "1d";
     rev.stop_loss = 5;
     rev.take_profit = 0;
@@ -422,29 +427,29 @@ inline QVector<ScannerPreset> scanner_presets() {
     // RSI Oversold
     QJsonArray rsi_os;
     rsi_os.append(make_cond("RSI", {{"period", 14}}, "value", "<", 30));
-    presets.append({"RSI Oversold", "momentum", rsi_os});
+    presets.append({algo_tr("RSI Oversold"), "momentum", rsi_os});
 
     // RSI Overbought
     QJsonArray rsi_ob;
     rsi_ob.append(make_cond("RSI", {{"period", 14}}, "value", ">", 70));
-    presets.append({"RSI Overbought", "momentum", rsi_ob});
+    presets.append({algo_tr("RSI Overbought"), "momentum", rsi_ob});
 
     // MACD Bullish
     QJsonArray macd_bull;
     macd_bull.append(make_cond("MACD", {{"fast", 12}, {"slow", 26}, {"signal", 9}}, "histogram", ">", 0));
-    presets.append({"MACD Bullish", "momentum", macd_bull});
+    presets.append({algo_tr("MACD Bullish"), "momentum", macd_bull});
 
     // Bollinger Squeeze
     QJsonArray bb_sq;
     bb_sq.append(make_cond("BOLLINGER", {{"period", 20}, {"std_dev", 2}}, "width", "<", 0.05));
-    presets.append({"Bollinger Squeeze", "volatility", bb_sq});
+    presets.append({algo_tr("Bollinger Squeeze"), "volatility", bb_sq});
 
     // Volume Breakout
     QJsonArray vol_bo;
     QJsonObject vol_params;
     vol_params["period"] = 20;
     vol_bo.append(make_cond("VOLUME", {}, "value", ">", 1000000));
-    presets.append({"High Volume", "volume", vol_bo});
+    presets.append({algo_tr("High Volume"), "volume", vol_bo});
 
     return presets;
 }

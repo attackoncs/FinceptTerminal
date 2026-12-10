@@ -329,8 +329,7 @@ void ReportBuilderScreen::show_page_setup_dialog() {
     auto* marks = new QFormLayout();
     auto* watermark = new QComboBox(dlg);
     watermark->setEditable(true);
-    watermark->addItems({QString(), QStringLiteral("DRAFT"), QStringLiteral("CONFIDENTIAL"), QStringLiteral("INTERNAL"),
-                         QStringLiteral("SAMPLE")});
+    watermark->addItems({QString(), tr("DRAFT"), tr("CONFIDENTIAL"), tr("INTERNAL"), tr("SAMPLE")});
     watermark->setCurrentText(m.watermark);
     watermark->lineEdit()->setPlaceholderText(tr("None"));
     auto* confidential = new QLineEdit(m.confidentiality, dlg);

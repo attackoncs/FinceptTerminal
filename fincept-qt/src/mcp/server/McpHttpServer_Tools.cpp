@@ -31,6 +31,7 @@
 
 #include "auth/ConstantTime.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QFuture>
@@ -328,13 +329,13 @@ class TerminalBackend final : public server::McpServerBackend {
                                                              {"client", request.client_label},
                                                              {"error", QString::fromUtf8(e.what()).left(200)}}));
                 done(refused(QStringLiteral("Internal error while running the tool: %1").arg(QString::fromUtf8(e.what())),
-                             QStringLiteral("internal error"), false));
+                             QCoreApplication::translate("McpHttpServer", "internal error"), false));
             } catch (...) {
                 LOG_ERROR(kTag, logf("MCP tool call threw", {{"tool", request.tool.internal},
                                                              {"client", request.client_label},
                                                              {"error", "unknown exception"}}));
-                done(refused(QStringLiteral("Internal error while running the tool."), QStringLiteral("internal error"),
-                             false));
+                done(refused(QStringLiteral("Internal error while running the tool."),
+                             QCoreApplication::translate("McpHttpServer", "internal error"), false));
             }
         });
     }
@@ -345,12 +346,12 @@ class TerminalBackend final : public server::McpServerBackend {
     static void start_on_pool(const std::shared_ptr<BackendShared>& state, const CallRequest& req, const CallDone& done) {
         if (!state->accepting.load()) {
             done(refused(QStringLiteral("Fincept Terminal's MCP server is stopping; the call was not run."),
-                         QStringLiteral("denied — server stopping"), true));
+                         QCoreApplication::translate("McpHttpServer", "denied — server stopping"), true));
             return;
         }
         if (req.cancel && req.cancel->load()) {
             done(refused(QStringLiteral("Cancelled by the client before it started; nothing was done."),
-                         QStringLiteral("cancelled before start"), false));
+                         QCoreApplication::translate("McpHttpServer", "cancelled before start"), false));
             return;
         }
         const auto base = current_catalogue(*state);
@@ -364,7 +365,7 @@ class TerminalBackend final : public server::McpServerBackend {
                                         "Agents (MCP)): %1 cannot open, arrange or operate screens. Use ui_overview, "
                                         "ui_snapshot, ui_read and ui_screenshot, or ask the user to allow UI control.")
                              .arg(internal),
-                         QStringLiteral("denied — look-only mode"), true));
+                         QCoreApplication::translate("McpHttpServer", "denied — look-only mode"), true));
             return;
         }
         if (internal == QLatin1String("python") && !state->allow_scripts.load()) {
@@ -373,13 +374,13 @@ class TerminalBackend final : public server::McpServerBackend {
                 done(refused(QStringLiteral("The user has not allowed external agents to run the terminal's Python "
                                             "scripts (Settings › AI Agents (MCP)). python(action=\"search\"/\"info\") "
                                             "still works."),
-                             QStringLiteral("denied — scripts not allowed"), true));
+                             QCoreApplication::translate("McpHttpServer", "denied — scripts not allowed"), true));
                 return;
             }
         }
         if (facts.destructive && !state->allow_ui_control.load()) {
             done(refused(QStringLiteral("This tool changes terminal state and external agents are look-only."),
-                         QStringLiteral("denied — look-only mode"), true));
+                         QCoreApplication::translate("McpHttpServer", "denied — look-only mode"), true));
             return;
         }
 
@@ -400,22 +401,23 @@ class TerminalBackend final : public server::McpServerBackend {
                     break;
                 case ToolApprovalVerdict::Denied:
                     done(refused(QStringLiteral("Denied by the user in Fincept Terminal"),
-                                 QStringLiteral("denied by the user"), true));
+                                 QCoreApplication::translate("McpHttpServer", "denied by the user"), true));
                     return;
                 case ToolApprovalVerdict::TimedOut:
                     done(refused(QStringLiteral("Approval timed out — ask the user to approve it in Fincept Terminal "
                                                 "and retry"),
-                                 QStringLiteral("approval timed out"), true));
+                                 QCoreApplication::translate("McpHttpServer", "approval timed out"), true));
                     return;
                 case ToolApprovalVerdict::Unavailable:
                     done(refused(QStringLiteral("Fincept Terminal could not ask the user to approve this call (no "
                                                 "terminal window is open), so it was not run."),
-                                 QStringLiteral("denied — no terminal window to ask"), true));
+                                 QCoreApplication::translate("McpHttpServer", "denied — no terminal window to ask"),
+                                 true));
                     return;
             }
             if (!state->accepting.load() || (req.cancel && req.cancel->load())) {
                 done(refused(QStringLiteral("The call was cancelled while waiting for approval; it was not run."),
-                             QStringLiteral("cancelled"), false));
+                             QCoreApplication::translate("McpHttpServer", "cancelled"), false));
                 return;
             }
         }
@@ -467,17 +469,20 @@ class TerminalBackend final : public server::McpServerBackend {
                       out.payload = shape_tool_result(tool_name, tr, budget, allow_park);
                       out.success = tr.success;
                       if (tr.success)
-                          out.summary = !approved                            ? QStringLiteral("ok")
-                                        : ToolApprovalDialog::auto_approve() ? QStringLiteral("ok (auto mode — not asked)")
-                                                                             : QStringLiteral("ok (approved by the user)");
+                          out.summary = !approved
+                                            ? QCoreApplication::translate("McpHttpServer", "ok")
+                                        : ToolApprovalDialog::auto_approve()
+                                            ? QCoreApplication::translate("McpHttpServer", "ok (auto mode — not asked)")
+                                            : QCoreApplication::translate("McpHttpServer", "ok (approved by the user)");
                       else
-                          out.summary = QStringLiteral("error: ") + clip_text(tr.error, kSummaryMaxChars);
+                          out.summary = QCoreApplication::translate("McpHttpServer", "error: %1")
+                                            .arg(clip_text(tr.error, kSummaryMaxChars));
                       done(out);
                   })
             .onCanceled([done, tool_name]() {
                 // A handler that dropped its promise without an answer.
                 done(refused(QStringLiteral("Tool '%1' ended without a result.").arg(tool_name),
-                             QStringLiteral("no result"), false));
+                             QCoreApplication::translate("McpHttpServer", "no result"), false));
             });
     }
 

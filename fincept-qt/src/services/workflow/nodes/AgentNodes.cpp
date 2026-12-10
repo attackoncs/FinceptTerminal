@@ -9,6 +9,7 @@
 #include "storage/repositories/AgentConfigRepository.h"
 #include "storage/repositories/LlmProfileRepository.h"
 
+#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QObject>
 #include <QTimer>
@@ -49,36 +50,36 @@ void register_agent_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "agent.run",
-        .display_name = "AI Agent",
-        .category = "Agents",
-        .description = "Run a configured AI agent with optional context input",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "AI Agent"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Agents"),
+        .description =
+            QCoreApplication::translate("WorkflowNodes", "Run a configured AI agent with optional context input"),
         .icon_text = "AI",
         .accent_color = "#7c3aed",
         .version = 2,
-        .inputs = {{"input_0", "Context", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Response", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Context"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Response"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 // agent_id: populated as a "select" in the properties panel by querying
                 // AgentConfigRepository at render time via the ServiceBridges post-register
                 // hook. Stored as the agent UUID so the execute lambda can reload it.
-                {"agent_id", "Agent", "agent_select", "", {}, "Select a configured agent"},
-                {"llm_profile_id",
-                 "LLM Profile",
-                 "llm_select",
-                 "",
+                {"agent_id", QCoreApplication::translate("WorkflowNodes", "Agent"), "agent_select", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Select a configured agent")},
+                {"llm_profile_id", QCoreApplication::translate("WorkflowNodes", "LLM Profile"), "llm_select", "", {},
+                 QCoreApplication::translate("WorkflowNodes",
+                                             "Override LLM profile (leave blank to use agent default)")},
+                {"extra_instructions", QCoreApplication::translate("WorkflowNodes", "Extra Instructions"), "code", "",
                  {},
-                 "Override LLM profile (leave blank to use agent default)"},
-                {"extra_instructions",
-                 "Extra Instructions",
-                 "code",
-                 "",
-                 {},
-                 "Append additional instructions to the agent's system prompt"},
-                {"reasoning", "Extended Thinking", "boolean", false, {}, ""},
-                {"memory", "Memory", "boolean", false, {}, ""},
-                {"knowledge", "Knowledge Base", "boolean", false, {}, ""},
-                {"guardrails", "Guardrails", "boolean", false, {}, ""},
+                 QCoreApplication::translate("WorkflowNodes",
+                                             "Append additional instructions to the agent's system prompt")},
+                {"reasoning", QCoreApplication::translate("WorkflowNodes", "Extended Thinking"), "boolean", false, {},
+                 ""},
+                {"memory", QCoreApplication::translate("WorkflowNodes", "Memory"), "boolean", false, {}, ""},
+                {"knowledge", QCoreApplication::translate("WorkflowNodes", "Knowledge Base"), "boolean", false, {}, ""},
+                {"guardrails", QCoreApplication::translate("WorkflowNodes", "Guardrails"), "boolean", false, {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -169,7 +170,9 @@ void register_agent_nodes(NodeRegistry& registry) {
                     query += instructions;
 
                 if (query.trimmed().isEmpty()) {
-                    cb(false, {}, "No prompt or instructions — set Extra Instructions or configure the agent");
+                    cb(false, {},
+                       QCoreApplication::translate(
+                           "WorkflowNodes", "No prompt or instructions — set Extra Instructions or configure the agent"));
                     return;
                 }
 
@@ -197,7 +200,8 @@ void register_agent_nodes(NodeRegistry& registry) {
                 // context, so a result that arrives first (guard deleted) cancels it.
                 QTimer::singleShot(20 * 60 * 1000, guard, [guard]() {
                     QObject::disconnect(guard->conn);
-                    guard->cb(false, {}, "Agent did not respond within 20 minutes");
+                    guard->cb(false, {},
+                              QCoreApplication::translate("WorkflowNodes", "Agent did not respond within 20 minutes"));
                     guard->deleteLater();
                 });
                 guard->conn = QObject::connect(
@@ -208,7 +212,10 @@ void register_agent_nodes(NodeRegistry& registry) {
                         QObject::disconnect(guard->conn);
                         guard->deleteLater();
                         if (!result.success) {
-                            guard->cb(false, {}, result.error.isEmpty() ? "Agent execution failed" : result.error);
+                            guard->cb(false, {},
+                                      result.error.isEmpty()
+                                          ? QCoreApplication::translate("WorkflowNodes", "Agent execution failed")
+                                          : result.error);
                             return;
                         }
                         QJsonObject out;
@@ -226,17 +233,21 @@ void register_agent_nodes(NodeRegistry& registry) {
     // outputs { "tool": "<name>", "args": {...} } ready for the MCP Tool node.
     registry.register_type({
         .type_id = "agent.tool_picker",
-        .display_name = "Tool Picker",
-        .category = "Agents",
-        .description = "Ask the LLM to pick the right MCP tool and arguments for a query",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Tool Picker"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Agents"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Ask the LLM to pick the right MCP tool and arguments for a query"),
         .icon_text = "TP",
         .accent_color = "#6366f1",
         .version = 1,
-        .inputs = {{"input_0", "Query / Context", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Tool Call", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Query / Context"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Tool Call"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"query", "Query", "string", "", {}, "What do you want to do? (overrides input)", false},
+                {"query", QCoreApplication::translate("WorkflowNodes", "Query"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "What do you want to do? (overrides input)"), false},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -247,7 +258,9 @@ void register_agent_nodes(NodeRegistry& registry) {
                     query = json_to_context(inputs[0]);
                 }
                 if (query.isEmpty()) {
-                    cb(false, {}, "Tool Picker: provide a query via the 'Query' param or an upstream input");
+                    cb(false, {},
+                       QCoreApplication::translate(
+                           "WorkflowNodes", "Tool Picker: provide a query via the 'Query' param or an upstream input"));
                     return;
                 }
 
@@ -278,7 +291,9 @@ void register_agent_nodes(NodeRegistry& registry) {
                                                     QString(), QString()});
 
                     if (!resp.success) {
-                        cb(false, {}, "Tool Picker LLM call failed: " + resp.error);
+                        cb(false, {},
+                           QCoreApplication::translate("WorkflowNodes", "Tool Picker LLM call failed: %1")
+                               .arg(resp.error));
                         return;
                     }
 
@@ -289,13 +304,17 @@ void register_agent_nodes(NodeRegistry& registry) {
 
                     auto doc = QJsonDocument::fromJson(raw.toUtf8());
                     if (doc.isNull() || !doc.isObject()) {
-                        cb(false, {}, "Tool Picker: LLM did not return valid JSON: " + raw.left(200));
+                        cb(false, {},
+                           QCoreApplication::translate("WorkflowNodes", "Tool Picker: LLM did not return valid JSON: %1")
+                               .arg(raw.left(200)));
                         return;
                     }
 
                     QJsonObject out = doc.object();
                     if (!out.contains("tool")) {
-                        cb(false, {}, "Tool Picker: JSON missing 'tool' key: " + raw.left(200));
+                        cb(false, {},
+                           QCoreApplication::translate("WorkflowNodes", "Tool Picker: JSON missing 'tool' key: %1")
+                               .arg(raw.left(200)));
                         return;
                     }
 

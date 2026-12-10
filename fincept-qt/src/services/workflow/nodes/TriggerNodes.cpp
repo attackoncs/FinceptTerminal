@@ -4,6 +4,7 @@
 #include "services/workflow/NodeRegistry.h"
 #include "storage/repositories/NewsArticleRepository.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QHash>
 #include <QJsonArray>
@@ -46,7 +47,7 @@ bool trig_parse_cron_field(const QString& text, int min, int max, const QStringL
     out.allowed = QVector<bool>(max - min + 1, false);
     const QString field = text.trimmed().toUpper();
     if (field.isEmpty()) {
-        err = QStringLiteral("empty field");
+        err = QCoreApplication::translate("WorkflowNodes", "empty field");
         return false;
     }
     auto value_of = [&](const QString& tok, int& v) {
@@ -69,7 +70,7 @@ bool trig_parse_cron_field(const QString& text, int min, int max, const QStringL
             bool ok = false;
             step = part.mid(slash + 1).toInt(&ok);
             if (!ok || step < 1) {
-                err = QStringLiteral("bad step in '%1'").arg(part);
+                err = QCoreApplication::translate("WorkflowNodes", "bad step in '%1'").arg(part);
                 return false;
             }
             range = part.left(slash);
@@ -83,19 +84,19 @@ bool trig_parse_cron_field(const QString& text, int min, int max, const QStringL
             const int dash = range.indexOf(QLatin1Char('-'));
             if (dash > 0) {
                 if (!value_of(range.left(dash), lo) || !value_of(range.mid(dash + 1), hi)) {
-                    err = QStringLiteral("bad range '%1'").arg(range);
+                    err = QCoreApplication::translate("WorkflowNodes", "bad range '%1'").arg(range);
                     return false;
                 }
             } else {
                 if (!value_of(range, lo)) {
-                    err = QStringLiteral("bad value '%1'").arg(range);
+                    err = QCoreApplication::translate("WorkflowNodes", "bad value '%1'").arg(range);
                     return false;
                 }
                 hi = (slash >= 0) ? max : lo; // "a/n" = from a to the end in steps of n
             }
         }
         if (lo < min || hi > max || lo > hi) {
-            err = QStringLiteral("'%1' is outside %2-%3").arg(part).arg(min).arg(max);
+            err = QCoreApplication::translate("WorkflowNodes", "'%1' is outside %2-%3").arg(part).arg(min).arg(max);
             return false;
         }
         for (int v = lo; v <= hi; v += step)
@@ -137,7 +138,9 @@ bool trig_parse_cron(QString expr, TrigCronExpr& out, QString& err) {
         expr = kMacros.value(expr.toLower(), expr);
     const QStringList f = expr.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     if (f.size() != 5) {
-        err = QStringLiteral("expected 5 fields (minute hour day-of-month month day-of-week), got %1").arg(f.size());
+        err = QCoreApplication::translate(
+                  "WorkflowNodes", "expected 5 fields (minute hour day-of-month month day-of-week), got %1")
+                  .arg(f.size());
         return false;
     }
     static const QStringList kMonths = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
@@ -145,24 +148,24 @@ bool trig_parse_cron(QString expr, TrigCronExpr& out, QString& err) {
     static const QStringList kDays = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
     QString field_err;
     if (!trig_parse_cron_field(f[0], 0, 59, {}, 0, out.minute, field_err)) {
-        err = QStringLiteral("minute: ") + field_err;
+        err = QCoreApplication::translate("WorkflowNodes", "minute: %1").arg(field_err);
         return false;
     }
     if (!trig_parse_cron_field(f[1], 0, 23, {}, 0, out.hour, field_err)) {
-        err = QStringLiteral("hour: ") + field_err;
+        err = QCoreApplication::translate("WorkflowNodes", "hour: %1").arg(field_err);
         return false;
     }
     if (!trig_parse_cron_field(f[2], 1, 31, {}, 0, out.dom, field_err)) {
-        err = QStringLiteral("day-of-month: ") + field_err;
+        err = QCoreApplication::translate("WorkflowNodes", "day-of-month: %1").arg(field_err);
         return false;
     }
     if (!trig_parse_cron_field(f[3], 1, 12, kMonths, 1, out.month, field_err)) {
-        err = QStringLiteral("month: ") + field_err;
+        err = QCoreApplication::translate("WorkflowNodes", "month: %1").arg(field_err);
         return false;
     }
     // 0-7, both 0 and 7 meaning Sunday.
     if (!trig_parse_cron_field(f[4], 0, 7, kDays, 0, out.dow, field_err)) {
-        err = QStringLiteral("day-of-week: ") + field_err;
+        err = QCoreApplication::translate("WorkflowNodes", "day-of-week: %1").arg(field_err);
         return false;
     }
     if (out.dow.allowed.size() == 8 && out.dow.allowed[7])
@@ -216,18 +219,22 @@ void register_trigger_nodes(NodeRegistry& registry) {
     // ── Schedule Trigger ───────────────────────────────────────────
     registry.register_type({
         .type_id = "trigger.schedule",
-        .display_name = "Schedule Trigger",
-        .category = "Triggers",
-        .description = "Waits until the cron expression is next due (this computer's local time), then starts the "
-                       "workflow. Fires once per EXECUTE; the app must stay open while it waits.",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Schedule Trigger"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Triggers"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes",
+            "Waits until the cron expression is next due (this computer's local time), then starts the "
+            "workflow. Fires once per EXECUTE; the app must stay open while it waits."),
         .icon_text = ">>",
         .accent_color = "#d97706",
         .version = 1,
         .inputs = {},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"cron", "Cron Expression", "string", "*/5 * * * *", {}, "minute hour day month weekday"},
+                {"cron", QCoreApplication::translate("WorkflowNodes", "Cron Expression"), "string", "*/5 * * * *", {},
+                 QCoreApplication::translate("WorkflowNodes", "minute hour day month weekday")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -240,7 +247,9 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 TrigCronExpr cron;
                 QString parse_err;
                 if (!trig_parse_cron(cron_text, cron, parse_err)) {
-                    cb(false, {}, QString("Invalid cron expression '%1': %2").arg(cron_text, parse_err));
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Invalid cron expression '%1': %2")
+                           .arg(cron_text, parse_err));
                     return;
                 }
 
@@ -261,7 +270,9 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 }
                 if (!due.isValid()) {
                     cb(false, {},
-                       QString("Cron '%1' is not due within the next %2 days").arg(cron_text).arg(kHorizonDays));
+                       QCoreApplication::translate("WorkflowNodes", "Cron '%1' is not due within the next %2 days")
+                           .arg(cron_text)
+                           .arg(kHorizonDays));
                     return;
                 }
 
@@ -295,23 +306,28 @@ void register_trigger_nodes(NodeRegistry& registry) {
     // ── Market Event Trigger ───────────────────────────────────────
     registry.register_type({
         .type_id = "trigger.market_event",
-        .display_name = "Market Event",
-        .category = "Triggers",
-        .description = "Fires when the event holds at run time: exchange in / out of its regular session, or the "
-                       "VIX at or above the threshold",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Market Event"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Triggers"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes",
+            "Fires when the event holds at run time: exchange in / out of its regular session, or the "
+            "VIX at or above the threshold"),
         .icon_text = ">>",
         .accent_color = "#d97706",
         .version = 1,
         .inputs = {},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 // circuit_breaker / earnings_release were offered but have no data source here.
-                {"event_type", "Event", "select", "volatility_spike", {"volatility_spike", "market_open", "market_close"},
-                 ""},
-                {"threshold", "VIX Threshold", "number", 25.0, {}, "Volatility spike: fires when the VIX is at or above"},
-                {"exchange", "Exchange", "select", "NYSE", {"NYSE", "NASDAQ", "LSE", "TSE", "NSE"},
-                 "Market open / close: exchange to check"},
+                {"event_type", QCoreApplication::translate("WorkflowNodes", "Event"), "select", "volatility_spike",
+                 {"volatility_spike", "market_open", "market_close"}, ""},
+                {"threshold", QCoreApplication::translate("WorkflowNodes", "VIX Threshold"), "number", 25.0, {},
+                 QCoreApplication::translate("WorkflowNodes", "Volatility spike: fires when the VIX is at or above")},
+                {"exchange", QCoreApplication::translate("WorkflowNodes", "Exchange"), "select", "NYSE",
+                 {"NYSE", "NASDAQ", "LSE", "TSE", "NSE"},
+                 QCoreApplication::translate("WorkflowNodes", "Market open / close: exchange to check")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -345,13 +361,16 @@ void register_trigger_nodes(NodeRegistry& registry) {
                     out["holidays_checked"] = false;
                     out["triggered"] = fire;
                     if (tz_fallback)
-                        out["timezone_note"] = QStringLiteral("Time-zone database unavailable - standard-time offset "
-                                                              "used, daylight saving not applied");
+                        out["timezone_note"] = QCoreApplication::translate(
+                            "WorkflowNodes",
+                            "Time-zone database unavailable - standard-time offset used, daylight saving not applied");
                     if (!fire) {
                         out["_skipped"] = true;
-                        out["reason"] = QString("%1 is %2 at %3 local time")
-                                            .arg(exchange, open ? QStringLiteral("open") : QStringLiteral("closed"),
-                                                 out["local_time"].toString());
+                        out["reason"] =
+                            open ? QCoreApplication::translate("WorkflowNodes", "%1 is open at %2 local time")
+                                       .arg(exchange, out["local_time"].toString())
+                                 : QCoreApplication::translate("WorkflowNodes", "%1 is closed at %2 local time")
+                                       .arg(exchange, out["local_time"].toString());
                     }
                     cb(true, out, {});
                     return;
@@ -359,8 +378,10 @@ void register_trigger_nodes(NodeRegistry& registry) {
 
                 if (event != QLatin1String("volatility_spike")) {
                     cb(false, {},
-                       QString("Market Event '%1' cannot be detected in this build (no data source). Use "
-                               "volatility_spike, market_open or market_close.")
+                       QCoreApplication::translate(
+                           "WorkflowNodes",
+                           "Market Event '%1' cannot be detected in this build (no data source). Use "
+                           "volatility_spike, market_open or market_close.")
                            .arg(event));
                     return;
                 }
@@ -369,7 +390,10 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 fincept::python::PythonRunner::instance().run(
                     "yfinance_data.py", {"quote", "^VIX"}, [cb, event, threshold](const fincept::python::PythonResult& res) {
                         if (!res.success) {
-                            cb(false, {}, res.error.isEmpty() ? QStringLiteral("VIX quote request failed") : res.error);
+                            cb(false, {},
+                               res.error.isEmpty()
+                                   ? QCoreApplication::translate("WorkflowNodes", "VIX quote request failed")
+                                   : res.error);
                             return;
                         }
                         const auto doc =
@@ -377,7 +401,7 @@ void register_trigger_nodes(NodeRegistry& registry) {
                         const QJsonObject quote = doc.object();
                         const double vix = quote.value("price").toDouble(0);
                         if (!doc.isObject() || vix <= 0) {
-                            cb(false, {}, QStringLiteral("No VIX quote available"));
+                            cb(false, {}, QCoreApplication::translate("WorkflowNodes", "No VIX quote available"));
                             return;
                         }
                         const bool met = vix >= threshold;
@@ -389,7 +413,10 @@ void register_trigger_nodes(NodeRegistry& registry) {
                         out["triggered"] = met;
                         if (!met) {
                             out["_skipped"] = true;
-                            out["reason"] = QString("VIX is %1, below the threshold %2").arg(vix).arg(threshold);
+                            out["reason"] =
+                                QCoreApplication::translate("WorkflowNodes", "VIX is %1, below the threshold %2")
+                                    .arg(vix)
+                                    .arg(threshold);
                         }
                         cb(true, out, {});
                     });
@@ -399,19 +426,23 @@ void register_trigger_nodes(NodeRegistry& registry) {
     // ── Price Alert Trigger ────────────────────────────────────────
     registry.register_type({
         .type_id = "trigger.price_alert",
-        .display_name = "Price Alert",
-        .category = "Triggers",
-        .description = "Trigger when price crosses a threshold",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Price Alert"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Triggers"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Trigger when price crosses a threshold"),
         .icon_text = ">>",
         .accent_color = "#d97706",
         .version = 1,
         .inputs = {},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"symbol", "Symbol", "string", "AAPL", {}, "Ticker symbol", true},
-                {"condition", "Condition", "select", "above", {"above", "below", "crosses"}, ""},
-                {"price", "Price", "number", 0.0, {}, "Threshold price", true},
+                {"symbol", QCoreApplication::translate("WorkflowNodes", "Symbol"), "string", "AAPL", {},
+                 QCoreApplication::translate("WorkflowNodes", "Ticker symbol"), true},
+                {"condition", QCoreApplication::translate("WorkflowNodes", "Condition"), "select", "above",
+                 {"above", "below", "crosses"}, ""},
+                {"price", QCoreApplication::translate("WorkflowNodes", "Price"), "number", 0.0, {},
+                 QCoreApplication::translate("WorkflowNodes", "Threshold price"), true},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -420,7 +451,7 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 const QString condition = params.value("condition").toString("above");
                 const double threshold = params.value("price").toDouble();
                 if (symbol.isEmpty()) {
-                    cb(false, {}, "Price Alert needs a symbol");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "Price Alert needs a symbol"));
                     return;
                 }
 
@@ -432,14 +463,17 @@ void register_trigger_nodes(NodeRegistry& registry) {
                     "yfinance_data.py", {"quote", symbol},
                     [cb, symbol, condition, threshold](const fincept::python::PythonResult& res) {
                         if (!res.success) {
-                            cb(false, {}, res.error.isEmpty() ? QStringLiteral("Quote request failed") : res.error);
+                            cb(false, {},
+                               res.error.isEmpty() ? QCoreApplication::translate("WorkflowNodes", "Quote request failed")
+                                                   : res.error);
                             return;
                         }
                         const auto doc = QJsonDocument::fromJson(fincept::python::extract_json(res.output).trimmed().toUtf8());
                         const QJsonObject quote = doc.object();
                         const double price = quote.value("price").toDouble(0);
                         if (!doc.isObject() || price <= 0) {
-                            cb(false, {}, QString("No price available for %1").arg(symbol));
+                            cb(false, {},
+                               QCoreApplication::translate("WorkflowNodes", "No price available for %1").arg(symbol));
                             return;
                         }
 
@@ -465,7 +499,7 @@ void register_trigger_nodes(NodeRegistry& registry) {
                             // Not met: nothing downstream should run. "_skipped" is the executor's
                             // marker for a node that produced no data for its consumers.
                             out["_skipped"] = true;
-                            out["reason"] = QString("%1 is %2 (alert: %3 %4)")
+                            out["reason"] = QCoreApplication::translate("WorkflowNodes", "%1 is %2 (alert: %3 %4)")
                                                 .arg(symbol)
                                                 .arg(price)
                                                 .arg(condition)
@@ -479,18 +513,21 @@ void register_trigger_nodes(NodeRegistry& registry) {
     // ── News Event Trigger ─────────────────────────────────────────
     registry.register_type({
         .type_id = "trigger.news_event",
-        .display_name = "News Event",
-        .category = "Triggers",
-        .description = "Trigger on news keyword match",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "News Event"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Triggers"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Trigger on news keyword match"),
         .icon_text = ">>",
         .accent_color = "#d97706",
         .version = 1,
         .inputs = {},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"keywords", "Keywords", "string", "", {}, "Comma-separated keywords", true},
-                {"lookback_hours", "Lookback (hours)", "number", 24, {}, "Search headlines from the last N hours"},
+                {"keywords", QCoreApplication::translate("WorkflowNodes", "Keywords"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "Comma-separated keywords"), true},
+                {"lookback_hours", QCoreApplication::translate("WorkflowNodes", "Lookback (hours)"), "number", 24, {},
+                 QCoreApplication::translate("WorkflowNodes", "Search headlines from the last N hours")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -505,7 +542,7 @@ void register_trigger_nodes(NodeRegistry& registry) {
                         keywords << t;
                 }
                 if (keywords.isEmpty()) {
-                    cb(false, {}, "News Event needs at least one keyword");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "News Event needs at least one keyword"));
                     return;
                 }
                 const int hours = std::clamp(static_cast<int>(params.value("lookback_hours").toDouble(24)), 1, 24 * 30);
@@ -514,7 +551,9 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 (void)QtConcurrent::run([cb, keywords, hours, cutoff]() {
                     const auto r = NewsArticleRepository::instance().load_recent(cutoff, {}, 2000);
                     if (r.is_err()) {
-                        cb(false, {}, "Could not read stored news: " + QString::fromStdString(r.error()));
+                        cb(false, {},
+                           QCoreApplication::translate("WorkflowNodes", "Could not read stored news: %1")
+                               .arg(QString::fromStdString(r.error())));
                         return;
                     }
                     const auto& articles = r.value();
@@ -551,14 +590,17 @@ void register_trigger_nodes(NodeRegistry& registry) {
                     out["triggered"] = total > 0;
                     if (total == 0) {
                         out["_skipped"] = true;
-                        out["reason"] = articles.isEmpty()
-                                            ? QString("No headlines stored from the last %1 h - the News screen "
-                                                      "collects them while it runs")
-                                                  .arg(hours)
-                                            : QString("None of %1 headlines from the last %2 h mention %3")
-                                                  .arg(articles.size())
-                                                  .arg(hours)
-                                                  .arg(keywords.join(QStringLiteral(", ")));
+                        out["reason"] =
+                            articles.isEmpty()
+                                ? QCoreApplication::translate(
+                                      "WorkflowNodes",
+                                      "No headlines stored from the last %1 h - the News screen collects them while it runs")
+                                      .arg(hours)
+                                : QCoreApplication::translate("WorkflowNodes",
+                                                              "None of %1 headlines from the last %2 h mention %3")
+                                      .arg(articles.size())
+                                      .arg(hours)
+                                      .arg(keywords.join(QStringLiteral(", ")));
                     }
                     cb(true, out, {});
                 });
@@ -568,18 +610,21 @@ void register_trigger_nodes(NodeRegistry& registry) {
     // ── Webhook Trigger ────────────────────────────────────────────
     registry.register_type({
         .type_id = "trigger.webhook",
-        .display_name = "Webhook",
-        .category = "Triggers",
-        .description = "Trigger from an external webhook call (needs the workflow scheduler; never fires yet)",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Webhook"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Triggers"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Trigger from an external webhook call (needs the workflow scheduler; never fires yet)"),
         .icon_text = ">>",
         .accent_color = "#d97706",
         .version = 1,
         .inputs = {},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"path", "Path", "string", "/webhook", {}, "/my-hook"},
-                {"method", "Method", "select", "POST", {"GET", "POST", "PUT"}, ""},
+                {"path", QCoreApplication::translate("WorkflowNodes", "Path"), "string", "/webhook", {}, "/my-hook"},
+                {"method", QCoreApplication::translate("WorkflowNodes", "Method"), "select", "POST",
+                 {"GET", "POST", "PUT"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -593,34 +638,42 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 out["method"] = params.value("method").toString();
                 out["triggered"] = false;
                 out["_skipped"] = true;
-                out["reason"] = QStringLiteral(
+                out["reason"] = QCoreApplication::translate(
+                    "WorkflowNodes",
                     "Webhook triggers need the workflow scheduler, which is not available: no inbound "
                     "webhook listener is running, so this trigger cannot fire. Use a Manual, Price Alert or "
                     "Market Hours Cron trigger instead.");
                 cb(true, out, {});
             },
         // Kept registered so saved workflows still load; the palette shows it disabled.
-        .unavailable_reason = QStringLiteral("no inbound webhook listener exists in this build, so this trigger can "
-                                             "never fire. Use Manual, Schedule, Price Alert or Market Hours Cron."),
+        .unavailable_reason = QCoreApplication::translate(
+            "WorkflowNodes",
+            "no inbound webhook listener exists in this build, so this trigger can "
+            "never fire. Use Manual, Schedule, Price Alert or Market Hours Cron."),
     });
 
     // ── Tier 1 additions ───────────────────────────────────────────
 
     registry.register_type({
         .type_id = "trigger.cron_market",
-        .display_name = "Market Hours Cron",
-        .category = "Triggers",
-        .description = "Fires when the cron expression is due now (exchange local time) and the market is open",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Market Hours Cron"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Triggers"),
+        .description = QCoreApplication::translate(
+            "WorkflowNodes", "Fires when the cron expression is due now (exchange local time) and the market is open"),
         .icon_text = ">>",
         .accent_color = "#d97706",
         .version = 1,
         .inputs = {},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"cron", "Cron Expression", "string", "*/15 * * * *", {}, "minute hour day month weekday"},
-                {"exchange", "Exchange", "select", "NYSE", {"NYSE", "NASDAQ", "LSE", "TSE", "NSE"}, ""},
-                {"include_premarket", "Include Pre-Market", "boolean", false, {}, ""},
+                {"cron", QCoreApplication::translate("WorkflowNodes", "Cron Expression"), "string", "*/15 * * * *", {},
+                 QCoreApplication::translate("WorkflowNodes", "minute hour day month weekday")},
+                {"exchange", QCoreApplication::translate("WorkflowNodes", "Exchange"), "select", "NYSE",
+                 {"NYSE", "NASDAQ", "LSE", "TSE", "NSE"}, ""},
+                {"include_premarket", QCoreApplication::translate("WorkflowNodes", "Include Pre-Market"), "boolean",
+                 false, {}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>&,
@@ -637,7 +690,9 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 TrigCronExpr cron;
                 QString parse_err;
                 if (!trig_parse_cron(cron_text, cron, parse_err)) {
-                    cb(false, {}, QString("Invalid cron expression '%1': %2").arg(cron_text, parse_err));
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "Invalid cron expression '%1': %2")
+                           .arg(cron_text, parse_err));
                     return;
                 }
 
@@ -681,21 +736,25 @@ void register_trigger_nodes(NodeRegistry& registry) {
                 out["next_fire_local"] = next_fire.isEmpty() ? QJsonValue() : QJsonValue(next_fire);
                 out["holidays_checked"] = false;
                 if (tz_fallback)
-                    out["timezone_note"] = QStringLiteral("Time-zone database unavailable - standard-time offset "
-                                                          "used, daylight saving not applied");
+                    out["timezone_note"] = QCoreApplication::translate(
+                        "WorkflowNodes",
+                        "Time-zone database unavailable - standard-time offset used, daylight saving not applied");
                 if (!fire) {
                     out["_skipped"] = true;
                     if (!due)
-                        out["reason"] = QString("Cron '%1' is not due at %2 %3 (next: %4)")
-                                            .arg(cron_text, out["local_time"].toString(), exchange,
-                                                 next_fire.isEmpty() ? QStringLiteral("none within 8 days")
-                                                                     : next_fire);
+                        out["reason"] =
+                            QCoreApplication::translate("WorkflowNodes", "Cron '%1' is not due at %2 %3 (next: %4)")
+                                .arg(cron_text, out["local_time"].toString(), exchange,
+                                     next_fire.isEmpty()
+                                         ? QCoreApplication::translate("WorkflowNodes", "none within 8 days")
+                                         : next_fire);
                     else
-                        out["reason"] = QString("%1 is %2 at %3 local time")
-                                            .arg(exchange, state == QLatin1String("pre_market")
-                                                               ? QStringLiteral("in pre-market (not included)")
-                                                               : QStringLiteral("closed"),
-                                                 out["local_time"].toString());
+                        out["reason"] =
+                            state == QLatin1String("pre_market")
+                                ? QCoreApplication::translate("WorkflowNodes", "%1 is in pre-market (not included) at %2 local time")
+                                      .arg(exchange, out["local_time"].toString())
+                                : QCoreApplication::translate("WorkflowNodes", "%1 is closed at %2 local time")
+                                      .arg(exchange, out["local_time"].toString());
                 }
                 cb(true, out, {});
             },

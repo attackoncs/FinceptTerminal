@@ -4,6 +4,7 @@
 
 #include "auth/AuthManager.h"
 
+#include <QCoreApplication>
 #include <QJsonObject>
 #include <QStringList>
 
@@ -144,7 +145,7 @@ QuantLibFailure classify_quantlib_failure(const mcp::ToolResult& result) {
     QuantLibFailure f;
     f.message = result.error.trimmed();
     if (f.message.isEmpty())
-        f.message = QStringLiteral("The QuantLib request failed without an error message.");
+        f.message = QCoreApplication::translate("QuantLibAccess", "The QuantLib request failed without an error message.");
     const QString lower = f.message.toLower();
 
     // Preferred signal: what QuantLibClient reports about the failure.

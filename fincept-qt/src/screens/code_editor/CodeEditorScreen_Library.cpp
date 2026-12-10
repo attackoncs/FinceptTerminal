@@ -8,6 +8,7 @@
 #include "services/notebooks/NotebookLibraryService.h"
 #include "ui/widgets/ThemeHelpers.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
@@ -55,8 +56,12 @@ QVector<int> ordered_catalog() {
     return idx;
 }
 
+QString nb_catalog_tr(const QString& text) {
+    return text.isEmpty() ? text : QCoreApplication::translate("NotebookCatalog", text.toUtf8().constData());
+}
+
 QString template_meta(const NotebookCatalogEntry& e) {
-    QStringList parts{e.category.toUpper(), e.difficulty.toUpper(),
+    QStringList parts{nb_catalog_tr(e.category).toUpper(), nb_catalog_tr(e.difficulty).toUpper(),
                       NotebookLibraryPanel::tr("~%1 MIN").arg(e.est_minutes)};
     if (!e.requirements.isEmpty())
         parts << e.requirements;
@@ -194,16 +199,22 @@ void NotebookLibraryPanel::rebuild() {
     QMap<QString, QTreeWidgetItem*> by_category;
     for (const int i : ordered_catalog()) {
         const NotebookCatalogEntry& e = cat[i];
-        const QString key = e.featured ? tr("FEATURED") : e.category.toUpper();
+        const QString title_tr = nb_catalog_tr(e.title);
+        const QString cat_tr = nb_catalog_tr(e.category);
+        const QString diff_tr = nb_catalog_tr(e.difficulty);
+        const QString summary_tr = nb_catalog_tr(e.summary);
+        const QString key = e.featured ? tr("FEATURED") : cat_tr.toUpper();
         QTreeWidgetItem*& s = by_category[key];
         if (!s)
             s = section(tr("TEMPLATES · %1").arg(key));
-        auto* it = new QTreeWidgetItem(s, {e.title});
+        auto* it = new QTreeWidgetItem(s, {title_tr});
         it->setData(0, kRoleKind, QStringLiteral("template"));
         it->setData(0, kRoleValue, i);
         it->setData(0, kRoleSearch,
-                    QStringList{e.title, e.category, e.difficulty, e.summary, e.tags.join(QLatin1Char(' '))}.join(' '));
-        it->setToolTip(0, e.summary);
+                    QStringList{title_tr, e.title, cat_tr, e.category, diff_tr, e.difficulty, summary_tr, e.summary,
+                                e.tags.join(QLatin1Char(' '))}
+                        .join(' '));
+        it->setToolTip(0, summary_tr);
     }
     const auto saved = lib.saved_notebooks();
     if (!saved.isEmpty()) {
@@ -215,7 +226,7 @@ void NotebookLibraryPanel::rebuild() {
             QString label = f.name;
             if (f.from_template)
                 if (const NotebookCatalogEntry* t = lib.template_for(f.path))
-                    label = tr("%1 (your copy)").arg(t->title);
+                    label = tr("%1 (your copy)").arg(nb_catalog_tr(t->title));
             auto* it = new QTreeWidgetItem(s, {label});
             it->setData(0, kRoleKind, QStringLiteral("path"));
             it->setData(0, kRoleValue, f.path);
@@ -261,10 +272,10 @@ void NotebookLibraryPanel::show_preview(QTreeWidgetItem* item) {
         if (i < 0 || i >= cat.size())
             return;
         const NotebookCatalogEntry& e = cat[i];
-        preview_title_->setText(e.title);
+        preview_title_->setText(nb_catalog_tr(e.title));
         preview_meta_->setText(template_meta(e));
         heads = headings_of(lib.asset_path(e), 6);
-        QString text = e.summary;
+        QString text = nb_catalog_tr(e.summary);
         if (!e.tags.isEmpty())
             text += QStringLiteral("\n") + tr("Tags: %1").arg(e.tags.join(QStringLiteral(", ")));
         if (!heads.isEmpty())
@@ -423,12 +434,13 @@ void NotebookStartView::build_cards() {
     const auto& cat = NotebookLibraryService::instance().catalog();
     for (const int i : ordered_catalog()) {
         const NotebookCatalogEntry& e = cat[i];
+        const QString title_tr = nb_catalog_tr(e.title);
         auto* card = new QFrame(cards_host_);
         card->setObjectName(QStringLiteral("nbCard"));
         card->setCursor(Qt::PointingHandCursor);
         card->setProperty("catalog_index", i);
         card->installEventFilter(this);
-        card->setToolTip(tr("Open your own copy of \"%1\". Nothing runs until you run it.").arg(e.title));
+        card->setToolTip(tr("Open your own copy of \"%1\". Nothing runs until you run it.").arg(title_tr));
         auto* cv = new QVBoxLayout(card);
         cv->setContentsMargins(12, 10, 12, 10);
         cv->setSpacing(6);
@@ -441,8 +453,8 @@ void NotebookStartView::build_cards() {
                 l->setProperty("tone", QStringLiteral("accent"));
             chips->addWidget(l);
         };
-        chip(e.category.toUpper(), true);
-        chip(e.difficulty.toUpper(), false);
+        chip(nb_catalog_tr(e.category).toUpper(), true);
+        chip(nb_catalog_tr(e.difficulty).toUpper(), false);
         if (e.network)
             chip(tr("LIVE DATA"), false);
         chips->addStretch(1);
@@ -450,11 +462,11 @@ void NotebookStartView::build_cards() {
         mins->setObjectName(QStringLiteral("nbDim"));
         chips->addWidget(mins);
         cv->addLayout(chips);
-        auto* title = new QLabel(e.title, card);
+        auto* title = new QLabel(title_tr, card);
         title->setObjectName(QStringLiteral("nbCardTitle"));
         title->setWordWrap(true);
         cv->addWidget(title);
-        auto* summary = new QLabel(e.summary, card);
+        auto* summary = new QLabel(nb_catalog_tr(e.summary), card);
         summary->setObjectName(QStringLiteral("nbCardText"));
         summary->setWordWrap(true);
         cv->addWidget(summary);

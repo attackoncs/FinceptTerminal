@@ -42,10 +42,6 @@ constexpr const char* kProAnalyticsCategory = "pro_analytics";
 constexpr int kProAnalyticsStatColumns = 4;
 constexpr int kProAnalyticsMaxHoldings = 15;
 
-QString pro_analytics_tr(const char* text) {
-    return QCoreApplication::translate("fincept::ui::pro", text);
-}
-
 /// "positive" / "negative" / "neutral" from the server, anything else neutral.
 QString pro_analytics_tone(const QJsonValue& v) {
     const QString t = v.toString();
@@ -118,37 +114,45 @@ namespace pro {
 QString title(Kind kind) {
     switch (kind) {
         case Kind::OptionsPositioning:
-            return pro_analytics_tr("Options positioning");
+            return QCoreApplication::translate("fincept::ui::pro", "Options positioning");
         case Kind::TechnicalRating:
-            return pro_analytics_tr("Technical rating");
+            return QCoreApplication::translate("fincept::ui::pro", "Technical rating");
         case Kind::PortfolioRisk:
-            return pro_analytics_tr("Portfolio risk");
+            return QCoreApplication::translate("fincept::ui::pro", "Portfolio risk");
         case Kind::MarketPulse:
             break;
     }
-    return pro_analytics_tr("Market pulse");
+    return QCoreApplication::translate("fincept::ui::pro", "Market pulse");
 }
 
 QString description(Kind kind) {
     switch (kind) {
         case Kind::OptionsPositioning:
-            return pro_analytics_tr("How the options market is positioned in a symbol: put/call ratios, max pain, the "
-                                    "call and put walls, the expected move, implied volatility and skew, dealer gamma "
-                                    "by strike and unusual activity, for the nearest expirations.");
+            return QCoreApplication::translate(
+                "fincept::ui::pro",
+                "How the options market is positioned in a symbol: put/call ratios, max pain, the "
+                "call and put walls, the expected move, implied volatility and skew, dealer gamma "
+                "by strike and unusual activity, for the nearest expirations.");
         case Kind::TechnicalRating:
-            return pro_analytics_tr("A buy / sell rating from 10 moving averages and 6 oscillators, with the trend "
-                                    "state, performance, 52-week range, volatility, volume and relative strength "
-                                    "against the S&P 500.");
+            return QCoreApplication::translate(
+                "fincept::ui::pro",
+                "A buy / sell rating from 10 moving averages and 6 oscillators, with the trend "
+                "state, performance, 52-week range, volatility, volume and relative strength "
+                "against the S&P 500.");
         case Kind::PortfolioRisk:
-            return pro_analytics_tr("The risk of a set of holdings: volatility, drawdown, value at risk, beta and "
-                                    "alpha against the S&P 500, the correlation matrix, how well the holdings "
-                                    "diversify each other and which one carries the most risk.");
+            return QCoreApplication::translate(
+                "fincept::ui::pro",
+                "The risk of a set of holdings: volatility, drawdown, value at risk, beta and "
+                "alpha against the S&P 500, the correlation matrix, how well the holdings "
+                "diversify each other and which one carries the most risk.");
         case Kind::MarketPulse:
             break;
     }
-    return pro_analytics_tr("The market regime in one view: seven risk-appetite signals, sector breadth and "
-                            "leadership, and performance of equities, sectors, bonds, commodities, the dollar and "
-                            "bitcoin from one day to one year.");
+    return QCoreApplication::translate(
+        "fincept::ui::pro",
+        "The market regime in one view: seven risk-appetite signals, sector breadth and "
+        "leadership, and performance of equities, sectors, bonds, commodities, the dollar and "
+        "bitcoin from one day to one year.");
 }
 
 bool available() {
@@ -173,8 +177,9 @@ QPushButton* make_button(Kind kind, std::function<Request()> provider, QWidget* 
     btn->setCursor(Qt::PointingHandCursor);
     btn->setFocusPolicy(Qt::TabFocus);
     btn->setStyleSheet(pro_analytics_button_sheet());
-    btn->setText(QStringLiteral("PRO  ") + title(kind).toUpper());
-    btn->setAccessibleName(pro_analytics_tr("Open the Pro analytics report: %1").arg(title(kind)));
+    btn->setText(QCoreApplication::translate("fincept::ui::pro", "PRO  ") + title(kind).toUpper());
+    btn->setAccessibleName(
+        QCoreApplication::translate("fincept::ui::pro", "Open the Pro analytics report: %1").arg(title(kind)));
     auto sync = [btn, kind]() {
         const auto& access = fincept::billing::PlanAccess::instance();
         const bool on = available();
@@ -182,11 +187,14 @@ QPushButton* make_button(Kind kind, std::function<Request()> provider, QWidget* 
             btn->setVisible(on);
         if (!on)
             return;
-        btn->setToolTip(access.included(QLatin1String(kProAnalyticsCategory))
-                            ? pro_analytics_tr("%1 — included with your Pro plan.\n%2").arg(title(kind), description(kind))
-                            : pro_analytics_tr("%1 — a Pro analytics report: included with Pro, %2 on Free.\n%3")
-                                  .arg(title(kind), access.price(QLatin1String(kProAnalyticsCategory))->free_price,
-                                       description(kind)));
+        btn->setToolTip(
+            access.included(QLatin1String(kProAnalyticsCategory))
+                ? QCoreApplication::translate("fincept::ui::pro", "%1 — included with your Pro plan.\n%2")
+                      .arg(title(kind), description(kind))
+                : QCoreApplication::translate("fincept::ui::pro",
+                                              "%1 — a Pro analytics report: included with Pro, %2 on Free.\n%3")
+                      .arg(title(kind), access.price(QLatin1String(kProAnalyticsCategory))->free_price,
+                           description(kind)));
     };
     QObject::connect(&fincept::billing::PlanAccess::instance(), &fincept::billing::PlanAccess::changed, btn, sync);
     sync();

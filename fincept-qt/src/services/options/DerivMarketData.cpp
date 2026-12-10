@@ -2,6 +2,7 @@
 
 #include "services/options/OptionModels.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -76,7 +77,7 @@ FreeChain parse_free_chain(const QByteArray& json) {
     const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
     if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
         c.status = QStringLiteral("parse_error");
-        c.message = QStringLiteral("The option chain reply could not be read.");
+        c.message = QCoreApplication::translate("DerivMarketData", "The option chain reply could not be read.");
         return c;
     }
     const QJsonObject o = doc.object();
@@ -121,7 +122,7 @@ FreeChain parse_free_chain(const QByteArray& json) {
     c.quotes.reserve(rows.size());
     if (ce < 0 || ck < 0 || cc < 0) {
         c.status = QStringLiteral("parse_error");
-        c.message = QStringLiteral("The option chain reply has no contract columns.");
+        c.message = QCoreApplication::translate("DerivMarketData", "The option chain reply has no contract columns.");
         return c;
     }
     for (const QJsonValue& rv : rows) {
@@ -177,7 +178,8 @@ FreeChain parse_free_chain(const QByteArray& json) {
     c.partial_total = partial.value(QStringLiteral("total")).toInt();
     if (c.quotes.isEmpty()) {
         c.status = QStringLiteral("no_options");
-        c.message = QStringLiteral("No current option contracts were found for %1.").arg(c.symbol);
+        c.message = QCoreApplication::translate("DerivMarketData", "No current option contracts were found for %1.")
+                        .arg(c.symbol);
     }
     return c;
 }
@@ -434,7 +436,7 @@ TreasuryCurve parse_treasury_curve(const QByteArray& json) {
     const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
     if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
         c.status = QStringLiteral("parse_error");
-        c.message = QStringLiteral("The Treasury curve reply could not be read.");
+        c.message = QCoreApplication::translate("DerivMarketData", "The Treasury curve reply could not be read.");
         return c;
     }
     const QJsonObject o = doc.object();
@@ -462,7 +464,7 @@ TreasuryCurve parse_treasury_curve(const QByteArray& json) {
     }
     if (c.tenors.size() < 2) {
         c.status = QStringLiteral("parse_error");
-        c.message = QStringLiteral("The Treasury curve reply has too few points.");
+        c.message = QCoreApplication::translate("DerivMarketData", "The Treasury curve reply has too few points.");
     }
     return c;
 }
@@ -480,7 +482,7 @@ FuturesCurve parse_futures_curve(const QByteArray& json) {
     const QJsonDocument doc = QJsonDocument::fromJson(json, &pe);
     if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
         c.status = QStringLiteral("parse_error");
-        c.message = QStringLiteral("The futures curve reply could not be read.");
+        c.message = QCoreApplication::translate("DerivMarketData", "The futures curve reply could not be read.");
         return c;
     }
     const QJsonObject o = doc.object();
@@ -513,7 +515,8 @@ FuturesCurve parse_futures_curve(const QByteArray& json) {
               [](const FuturesContract& a, const FuturesContract& b) { return a.month < b.month; });
     if (c.contracts.isEmpty()) {
         c.status = QStringLiteral("feed_unavailable");
-        c.message = QStringLiteral("No contract months could be priced for %1.").arg(c.root);
+        c.message = QCoreApplication::translate("DerivMarketData", "No contract months could be priced for %1.")
+                        .arg(c.root);
     }
     return c;
 }

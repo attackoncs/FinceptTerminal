@@ -8,6 +8,7 @@
 #include "services/harness/adapters/AdapterSupport.h"
 #include "services/harness/parsers/PlainTextParser.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -40,7 +41,7 @@ using namespace copilot_adapter_detail;
 
 CopilotAdapter::CopilotAdapter() {
     desc_.id = QStringLiteral("copilot");
-    desc_.display_name = QStringLiteral("GitHub Copilot CLI");
+    desc_.display_name = QCoreApplication::translate("CopilotAdapter", "GitHub Copilot CLI");
     desc_.vendor = QStringLiteral("GitHub");
     desc_.install_url = QStringLiteral("https://docs.github.com/en/copilot/reference/copilot-cli-reference");
 #ifdef Q_OS_WIN
@@ -49,7 +50,8 @@ CopilotAdapter::CopilotAdapter() {
     desc_.install_command = QStringLiteral("npm install -g @github/copilot");
 #endif
     desc_.docs_url = QStringLiteral("https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference");
-    desc_.signin_hint = QStringLiteral("Run `copilot login` in a terminal, or set COPILOT_GITHUB_TOKEN.");
+    desc_.signin_hint =
+        QCoreApplication::translate("CopilotAdapter", "Run `copilot login` in a terminal, or set COPILOT_GITHUB_TOKEN.");
     desc_.signin_command = QStringLiteral("copilot login");
     desc_.executable_names = {QStringLiteral("copilot")};
     desc_.transport = Transport::PlainText;
@@ -74,8 +76,10 @@ CopilotAdapter::CopilotAdapter() {
     desc_.api_key_env_vars = copilot_token_vars();
     desc_.run_mcp_server_name = QString::fromLatin1(kMcpServerName); // "fincept_community" (EditionIdentity.h)
     desc_.beta = true;
-    desc_.beta_note = QStringLiteral("Written from the Copilot CLI command reference; plain-text output only; not yet "
-                                     "checked against a recorded run");
+    desc_.beta_note = QCoreApplication::translate(
+        "CopilotAdapter",
+        "Written from the Copilot CLI command reference; plain-text output only; not yet "
+        "checked against a recorded run");
 }
 
 QStringList CopilotAdapter::candidate_paths(const DetectContext& ctx) const {
@@ -112,7 +116,7 @@ AuthStatus CopilotAdapter::auth_hint(const DetectContext& ctx) const {
         if (ctx.has_env(var)) {
             a.api_key_env_present = true;
             a.method = QStringLiteral("env");
-            a.note = QStringLiteral("%1 is set.").arg(var);
+            a.note = QCoreApplication::translate("CopilotAdapter", "%1 is set.").arg(var);
             break;
         }
     }
@@ -134,7 +138,7 @@ QVector<ModelInfo> CopilotAdapter::builtin_models(const QString& version) const 
     // "Pass `auto` as the value to let Copilot pick the best available model."
     ModelInfo m;
     m.id = QStringLiteral("auto");
-    m.label = QStringLiteral("Auto");
+    m.label = QCoreApplication::translate("CopilotAdapter", "Auto");
     m.efforts = copilot_efforts();
     return {m};
 }
@@ -149,45 +153,51 @@ LaunchPlan CopilotAdapter::build_command(const RunSpec& spec, const Installation
     Q_UNUSED(inst);
     LaunchPlan plan;
     if (spec.chat) {
-        plan.error = QStringLiteral("Chat calls through Copilot CLI are not available yet.");
+        plan.error = QCoreApplication::translate("CopilotAdapter", "Chat calls through Copilot CLI are not available yet.");
         return plan;
     }
     if (spec.permission == PermissionMode::FullAccess) {
-        plan.error = QStringLiteral("Full access is not available for Copilot CLI runs.");
+        plan.error = QCoreApplication::translate("CopilotAdapter", "Full access is not available for Copilot CLI runs.");
         return plan;
     }
     if (spec.mcp) {
-        plan.error = QStringLiteral("Copilot CLI can only take an MCP server for one run with the token written into "
-                                    "its configuration, which the terminal does not do. Run without terminal tools.");
+        plan.error = QCoreApplication::translate(
+            "CopilotAdapter",
+            "Copilot CLI can only take an MCP server for one run with the token written into "
+            "its configuration, which the terminal does not do. Run without terminal tools.");
         return plan;
     }
     if (!spec.resume_session_id.isEmpty()) {
-        plan.error = QStringLiteral("Copilot CLI runs cannot be continued: its plain-text output names no session.");
+        plan.error = QCoreApplication::translate(
+            "CopilotAdapter", "Copilot CLI runs cannot be continued: its plain-text output names no session.");
         return plan;
     }
     if (spec.max_turns > 0) {
-        plan.error = QStringLiteral("Copilot CLI has no turn limit option.");
+        plan.error = QCoreApplication::translate("CopilotAdapter", "Copilot CLI has no turn limit option.");
         return plan;
     }
     if (!spec.json_schema.isEmpty()) {
-        plan.error = QStringLiteral("A response schema is not available for Copilot CLI runs.");
+        plan.error = QCoreApplication::translate("CopilotAdapter", "A response schema is not available for Copilot CLI runs.");
         return plan;
     }
     if (!spec.effort.isEmpty() && !copilot_efforts().contains(spec.effort)) {
-        plan.error = QStringLiteral("The reasoning effort “%1” is not valid.").arg(spec.effort.left(40));
+        plan.error = QCoreApplication::translate("CopilotAdapter", "The reasoning effort “%1” is not valid.")
+                         .arg(spec.effort.left(40));
         return plan;
     }
     if (spec.prompt.trimmed().isEmpty()) {
-        plan.error = QStringLiteral("The prompt is empty.");
+        plan.error = QCoreApplication::translate("CopilotAdapter", "The prompt is empty.");
         return plan;
     }
     if (!spec.model.isEmpty() && !cpa_sup::valid_model_id(spec.model)) {
-        plan.error = QStringLiteral("The model name “%1” is not valid.").arg(spec.model.left(60));
+        plan.error =
+            QCoreApplication::translate("CopilotAdapter", "The model name “%1” is not valid.").arg(spec.model.left(60));
         return plan;
     }
     const QString prompt = cpa_cad::wrap_codex_prompt(spec.system_prompt, spec.prompt);
     if (prompt.size() > cpa_sup::kArgvTextBudgetChars) {
-        plan.error = QStringLiteral("The prompt is too long for Copilot CLI's command line (%1 characters; at most %2).")
+        plan.error = QCoreApplication::translate(
+                         "CopilotAdapter", "The prompt is too long for Copilot CLI's command line (%1 characters; at most %2).")
                          .arg(prompt.size())
                          .arg(cpa_sup::kArgvTextBudgetChars);
         return plan;
@@ -220,7 +230,7 @@ LaunchPlan CopilotAdapter::mcp_config_for_run(const McpEndpoint& endpoint, const
     Q_UNUSED(endpoint);
     Q_UNUSED(spec);
     LaunchPlan plan;
-    plan.error = QStringLiteral("Copilot CLI runs do not take the terminal's MCP server.");
+    plan.error = QCoreApplication::translate("CopilotAdapter", "Copilot CLI runs do not take the terminal's MCP server.");
     return plan;
 }
 
@@ -270,10 +280,12 @@ std::optional<McpRegistration> CopilotAdapter::mcp_registration(const McpEndpoin
         QJsonDocument(QJsonObject{{QStringLiteral("mcpServers"), QJsonObject{{endpoint.name, server}}}})
             .toJson(QJsonDocument::Indented));
     r.config_path_hint = QStringLiteral("~/.copilot/mcp-config.json");
-    r.note = QStringLiteral("Copilot CLI names the terminal's tools \"%1-<tool>\"; start it with --allow-tool='%1' so "
-                            "they run without a prompt each time (the terminal still asks before orders, money moves "
-                            "and deletes). The timeout keeps a long terminal task from being cut off at Copilot's 30 s "
-                            "default.")
+    r.note = QCoreApplication::translate(
+                 "CopilotAdapter",
+                 "Copilot CLI names the terminal's tools \"%1-<tool>\"; start it with --allow-tool='%1' so "
+                 "they run without a prompt each time (the terminal still asks before orders, money moves "
+                 "and deletes). The timeout keeps a long terminal task from being cut off at Copilot's 30 s "
+                 "default.")
                  .arg(endpoint.name);
     return r;
 }

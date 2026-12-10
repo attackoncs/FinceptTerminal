@@ -7,6 +7,7 @@
 
 #include "services/coding_agents/AgentStreamParsers.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -18,6 +19,10 @@
 namespace fincept::services::coding_agents {
 
 namespace agent_stream_parsers_detail {
+
+QString asp_tr(const char* text) {
+    return QCoreApplication::translate("fincept::services::coding_agents::AgentStreamParsers", text);
+}
 
 AgentEvent make_event(EventKind kind, const QString& title, const QString& body = {}, bool is_error = false,
                       const QString& ref_id = {}, const QString& raw = {}) {
@@ -74,12 +79,12 @@ QString content_text(const QJsonValue& content) {
             if (type == QLatin1String("text"))
                 parts << b.value(QStringLiteral("text")).toString();
             else if (type == QLatin1String("image"))
-                parts << QStringLiteral("[image]");
+                parts << asp_tr("[image]");
             else if (type == QLatin1String("resource") || type == QLatin1String("resource_link")) {
                 QString uri = b.value(QStringLiteral("uri")).toString();
                 if (uri.isEmpty())
                     uri = b.value(QStringLiteral("resource")).toObject().value(QStringLiteral("uri")).toString();
-                parts << QStringLiteral("[resource] ") + uri;
+                parts << asp_tr("[resource] ") + uri;
             } else
                 parts << compact(v);
         }
@@ -124,13 +129,13 @@ qint64 json_int(const QJsonObject& o, const char* key) {
 
 QString claude_result_subtype_label(const QString& subtype) {
     if (subtype == QLatin1String("error_max_turns"))
-        return QStringLiteral("maximum number of turns reached");
+        return asp_tr("maximum number of turns reached");
     if (subtype == QLatin1String("error_during_execution"))
-        return QStringLiteral("error during execution");
+        return asp_tr("error during execution");
     if (subtype == QLatin1String("error_max_budget_usd"))
-        return QStringLiteral("budget cap reached");
+        return asp_tr("budget cap reached");
     if (subtype.isEmpty())
-        return QStringLiteral("error");
+        return asp_tr("error");
     return subtype;
 }
 
@@ -141,7 +146,7 @@ void plain_line(const QString& trimmed, StreamFacts& facts, QVector<AgentEvent>&
     if (err)
         facts.last_error = trimmed.left(2000);
     out.append(make_event(err ? EventKind::Error : EventKind::Status,
-                          err ? QStringLiteral("CLI error output") : QStringLiteral("CLI output"), trimmed, err));
+                          err ? asp_tr("CLI error output") : asp_tr("CLI output"), trimmed, err));
 }
 
 const QStringList& bookkeeping_keys() {
@@ -266,7 +271,7 @@ QVector<AgentEvent> ClaudeStreamParser::parse_line(const QString& line) {
     else if (type == QLatin1String("keep_alive"))
         return out; // heartbeat — nothing to show
     else
-        out.append(make_event(EventKind::Status, type.isEmpty() ? QStringLiteral("Event") : type,
+        out.append(make_event(EventKind::Status, type.isEmpty() ? asp_tr("Event") : type,
                               object_summary(o, bookkeeping_keys(), 4096), false, {}, trimmed));
     return out;
 }
@@ -286,16 +291,16 @@ void ClaudeStreamParser::on_system(const QJsonObject& o, const QString& raw, QVe
         }
         QStringList lines;
         if (!model.isEmpty())
-            lines << QStringLiteral("model: ") + model;
+            lines << asp_tr("model: %1").arg(model);
         if (!facts_.session_id.isEmpty())
             lines << QStringLiteral("session: ") + facts_.session_id;
         const QString pm = o.value(QStringLiteral("permissionMode")).toString();
         if (!pm.isEmpty())
-            lines << QStringLiteral("permission mode: ") + pm;
+            lines << asp_tr("permission mode: %1").arg(pm);
         const QString cwd = o.value(QStringLiteral("cwd")).toString();
         if (!cwd.isEmpty())
-            lines << QStringLiteral("working folder: ") + cwd;
-        lines << QStringLiteral("tools: %1 (%2 from MCP)").arg(tools.size()).arg(mcp_tools);
+            lines << asp_tr("working folder: %1").arg(cwd);
+        lines << asp_tr("tools: %1 (%2 from MCP)").arg(tools.size()).arg(mcp_tools);
 
         QStringList bad;
         for (const auto& sv : o.value(QStringLiteral("mcp_servers")).toArray()) {
@@ -312,15 +317,15 @@ void ClaudeStreamParser::on_system(const QJsonObject& o, const QString& raw, QVe
                               lines.join(QLatin1Char('\n')), false, {}, raw));
         if (!bad.isEmpty()) {
             facts_.mcp_problems = bad;
-            out.append(make_event(EventKind::Error, QStringLiteral("MCP server not connected"),
-                                  QStringLiteral("Not reachable: %1\nTerminal tools are unavailable for this run — check "
-                                                 "Agent Workbench › CONNECT.")
+            out.append(make_event(EventKind::Error, asp_tr("MCP server not connected"),
+                                  asp_tr("Not reachable: %1\nTerminal tools are unavailable for this run — check "
+                                         "Agent Workbench › CONNECT.")
                                       .arg(bad.join(QStringLiteral(", "))),
                                   true));
         }
         const QJsonValue errs = o.value(QStringLiteral("mcp_server_errors"));
         if (has_value(errs))
-            out.append(make_event(EventKind::Error, QStringLiteral("MCP server errors"), compact(errs), true));
+            out.append(make_event(EventKind::Error, asp_tr("MCP server errors"), compact(errs), true));
         return;
     }
 
@@ -332,16 +337,16 @@ void ClaudeStreamParser::on_system(const QJsonObject& o, const QString& raw, QVe
         const QString error = compact(o.value(QStringLiteral("error")));
         QStringList parts;
         if (!status.isEmpty())
-            parts << QStringLiteral("status ") + status;
+            parts << asp_tr("status %1").arg(status);
         if (delay_ms > 0)
-            parts << QStringLiteral("retrying in %1 s").arg(static_cast<double>(delay_ms) / 1000.0, 0, 'f', 1);
+            parts << asp_tr("retrying in %1 s").arg(static_cast<double>(delay_ms) / 1000.0, 0, 'f', 1);
         if (!error.isEmpty())
             parts << error;
         if (!error.isEmpty())
             facts_.last_error = error.left(2000);
-        const QString title = attempt > 0 ? (max_retries > 0 ? QStringLiteral("API retry %1/%2").arg(attempt).arg(max_retries)
-                                                             : QStringLiteral("API retry %1").arg(attempt))
-                                          : QStringLiteral("API retry");
+        const QString title = attempt > 0 ? (max_retries > 0 ? asp_tr("API retry %1/%2").arg(attempt).arg(max_retries)
+                                                             : asp_tr("API retry %1").arg(attempt))
+                                          : asp_tr("API retry");
         out.append(make_event(EventKind::Status, title, parts.join(QStringLiteral(" · ")), false, {}, raw));
         return;
     }
@@ -351,20 +356,20 @@ void ClaudeStreamParser::on_system(const QJsonObject& o, const QString& raw, QVe
         if (tool.isEmpty())
             tool = o.value(QStringLiteral("tool")).toString();
         out.append(make_event(EventKind::Error,
-                              tool.isEmpty() ? QStringLiteral("Permission denied")
-                                             : QStringLiteral("Permission denied: ") + display_tool_name(tool),
+                              tool.isEmpty() ? asp_tr("Permission denied")
+                                             : asp_tr("Permission denied: %1").arg(display_tool_name(tool)),
                               object_summary(o, bookkeeping_keys(), 4096), true, {}, raw));
         return;
     }
 
     if (sub == QLatin1String("compact_boundary")) {
-        out.append(make_event(EventKind::Status, QStringLiteral("Context compacted"),
+        out.append(make_event(EventKind::Status, asp_tr("Context compacted"),
                               object_summary(o, bookkeeping_keys(), 1024), false, {}, raw));
         return;
     }
 
     out.append(make_event(EventKind::Status,
-                          sub.isEmpty() ? QStringLiteral("System") : QStringLiteral("System · ") + sub,
+                          sub.isEmpty() ? asp_tr("System") : asp_tr("System · %1").arg(sub),
                           object_summary(o, bookkeeping_keys(), 2048), false, {}, raw));
 }
 

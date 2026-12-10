@@ -619,11 +619,11 @@ void MarketPulsePanel::style_mover_section(QWidget* container, bool positive_sec
 
 static QString format_volume(double vol) {
     if (vol >= 1e9)
-        return QString("%1B").arg(vol / 1e9, 0, 'f', 1);
+        return MarketPulsePanel::tr("%1B").arg(vol / 1e9, 0, 'f', 1);
     if (vol >= 1e6)
-        return QString("%1M").arg(vol / 1e6, 0, 'f', 1);
+        return MarketPulsePanel::tr("%1M").arg(vol / 1e6, 0, 'f', 1);
     if (vol >= 1e3)
-        return QString("%1K").arg(vol / 1e3, 0, 'f', 1);
+        return MarketPulsePanel::tr("%1K").arg(vol / 1e3, 0, 'f', 1);
     return QString::number(static_cast<int>(vol));
 }
 
@@ -688,13 +688,17 @@ QWidget* MarketPulsePanel::build_global_snapshot_section() {
 
     // Build stat rows — colors are applied by refresh_theme()
     struct RowDef {
-        const char* label;
+        QString label;
         StatRow& row;
         const char* symbol; // quote symbol the row is fed from (see rebuild_snapshot_from_cache)
     };
     RowDef defs[] = {
-        {"VIX", vix_row_, "^VIX"},       {"US 10Y", us10y_row_, "^TNX"}, {"DXY", dxy_row_, "DX-Y.NYB"},
-        {"GOLD", gold_row_, "GC=F"},     {"OIL WTI", oil_row_, "CL=F"},  {"BTC", btc_row_, "BTC-USD"},
+        {QStringLiteral("VIX"), vix_row_, "^VIX"},
+        {tr("US 10Y"), us10y_row_, "^TNX"},
+        {QStringLiteral("DXY"), dxy_row_, "DX-Y.NYB"},
+        {tr("GOLD"), gold_row_, "GC=F"},
+        {tr("OIL WTI"), oil_row_, "CL=F"},
+        {QStringLiteral("BTC"), btc_row_, "BTC-USD"},
     };
 
     for (auto& d : defs) {
@@ -818,11 +822,11 @@ namespace {
 QString pulse_countdown(qint64 secs) {
     const qint64 m = std::max<qint64>(1, secs / 60);
     if (m < 60)
-        return QStringLiteral("%1m").arg(m);
+        return MarketPulsePanel::tr("%1m").arg(m);
     const qint64 h = m / 60;
     if (h < 48)
-        return QStringLiteral("%1h %2m").arg(h).arg(m % 60, 2, 10, QLatin1Char('0'));
-    return QStringLiteral("%1d %2h").arg(h / 24).arg(h % 24);
+        return MarketPulsePanel::tr("%1h %2m").arg(h).arg(m % 60, 2, 10, QLatin1Char('0'));
+    return MarketPulsePanel::tr("%1d %2h").arg(h / 24).arg(h % 24);
 }
 
 } // namespace
@@ -992,7 +996,7 @@ void MarketPulsePanel::rebuild_snapshot_from_cache() {
         // (a % change of a yield is not a number anyone trades on).
         if (q.symbol == QLatin1String("^TNX")) {
             const double bp = q.change * 100.0;
-            return QString("%1%2bp").arg(bp > 0 ? "+" : "").arg(bp, 0, 'f', 1);
+            return tr("%1%2bp").arg(bp > 0 ? "+" : "").arg(bp, 0, 'f', 1);
         }
         return widgets::dash_fmt::signed_pct(q.change_pct);
     };
@@ -1221,6 +1225,12 @@ void MarketPulsePanel::retranslateUi() {
 
     // The risk regime label comes translated from RiskCompositeService.
     render_risk();
+    if (us10y_row_.name_lbl)
+        us10y_row_.name_lbl->setText(tr("US 10Y"));
+    if (gold_row_.name_lbl)
+        gold_row_.name_lbl->setText(tr("GOLD"));
+    if (oil_row_.name_lbl)
+        oil_row_.name_lbl->setText(tr("OIL WTI"));
     // Venue rows show venue ids (proper names); their tooltips are re-resolved here.
     for (auto& hr : hours_rows_)
         if (hr.name_lbl)

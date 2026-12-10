@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QCoreApplication>
 #include <QString>
 #include <QVector>
 
@@ -34,7 +35,7 @@ struct WalletActionSummary {
     QVector<QString> warnings;
 
     /// Text on the confirm button. "SWAP", "BURN", "LOCK".
-    QString primary_button_text = QStringLiteral("CONFIRM");
+    QString primary_button_text = QCoreApplication::translate("WalletActionSummary", "CONFIRM");
 
     /// Cosmetic — false renders the primary button in the danger color
     /// (red border / red hover); true uses the standard amber accent.

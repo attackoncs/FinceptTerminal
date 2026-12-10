@@ -23,17 +23,6 @@ namespace fincept::screens {
 
 namespace ca = services::coding_agents;
 
-namespace agent_run_composer_detail {
-
-/// The strings came from the Workbench's RUN tab: keep their translation context.
-QString arc_tr(const char* text) {
-    return QCoreApplication::translate("fincept::screens::AgentRunPanel", text);
-}
-
-} // namespace agent_run_composer_detail
-
-using namespace agent_run_composer_detail;
-
 AgentRunComposer::AgentRunComposer(QWidget* parent) : QWidget(parent) {
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
@@ -83,8 +72,8 @@ AgentRunComposer::AgentRunComposer(QWidget* parent) : QWidget(parent) {
 }
 
 void AgentRunComposer::retranslate() {
-    title_->setText(arc_tr("NEW AGENT RUN"));
-    run_btn_->setText(arc_tr("RUN  ▶"));
+    title_->setText(QCoreApplication::translate("fincept::screens::AgentRunPanel", "NEW AGENT RUN"));
+    run_btn_->setText(QCoreApplication::translate("fincept::screens::AgentRunPanel", "RUN  ▶"));
     refresh_run_button();
     refresh_hint();
 }
@@ -119,12 +108,14 @@ void AgentRunComposer::refresh_run_button() {
     QString why;
     const bool ok = options_->harness_runnable(&why);
     run_btn_->setEnabled(ok);
-    run_btn_->setToolTip(ok ? arc_tr("Start the agent (Ctrl+Enter)") : why);
+    run_btn_->setToolTip(ok ? QCoreApplication::translate("fincept::screens::AgentRunPanel", "Start the agent (Ctrl+Enter)")
+                            : why);
 }
 
 void AgentRunComposer::refresh_hint() {
     auto& svc = ca::CodingAgentService::instance();
-    hint_->setText(arc_tr("Ctrl+Enter to run · %1 running · %2 queued · max %3 at once")
+    hint_->setText(QCoreApplication::translate("fincept::screens::AgentRunPanel",
+                                               "Ctrl+Enter to run · %1 running · %2 queued · max %3 at once")
                        .arg(svc.running_count())
                        .arg(svc.queued_count())
                        .arg(svc.max_concurrent()));
@@ -159,7 +150,9 @@ void AgentRunComposer::on_run() {
     }
     if (o.prompt.contains(agent_placeholder_regex())) {
         const auto answer = QMessageBox::question(
-            this, tr("New agent run"), arc_tr("The prompt still contains placeholders such as <TICKER>. Run it anyway?"),
+            this, tr("New agent run"),
+            QCoreApplication::translate("fincept::screens::AgentRunPanel",
+                                        "The prompt still contains placeholders such as <TICKER>. Run it anyway?"),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer != QMessageBox::Yes) {
             options_->select_first_placeholder();

@@ -198,7 +198,7 @@ void McpServersScreen::on_install_server(int index) {
                 reveal->setAccessibleName(tr("Reveal %1").arg(key));
                 QObject::connect(reveal, &QPushButton::toggled, field, [field, reveal](bool on) {
                     field->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password);
-                    reveal->setText(on ? QObject::tr("HIDE") : QObject::tr("SHOW"));
+                    reveal->setText(on ? McpServersScreen::tr("HIDE") : McpServersScreen::tr("SHOW"));
                 });
                 rl->addWidget(reveal);
                 form->addRow(key, row);

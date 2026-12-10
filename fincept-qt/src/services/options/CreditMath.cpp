@@ -1,5 +1,7 @@
 #include "services/options/CreditMath.h"
 
+#include <QCoreApplication>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -234,17 +236,22 @@ Bootstrap bootstrap(const std::vector<double>& tenors_in, const std::vector<doub
     Bootstrap out;
     const size_t n = std::min(tenors_in.size(), spreads_in.size());
     if (n == 0)
-        return cm_fail(out, ErrorKind::NoQuotes, -1, "Enter at least one tenor and spread.");
+        return cm_fail(out, ErrorKind::NoQuotes, -1,
+                       QCoreApplication::translate("CreditMath", "Enter at least one tenor and spread.").toStdString());
     if (!(recovery >= 0.0 && recovery < 0.99))
-        return cm_fail(out, ErrorKind::BadRecovery, -1, "Recovery must be between 0% and 99%.");
+        return cm_fail(out, ErrorKind::BadRecovery, -1,
+                       QCoreApplication::translate("CreditMath", "Recovery must be between 0% and 99%.").toStdString());
     std::vector<size_t> order(n);
     std::iota(order.begin(), order.end(), size_t{0});
     for (size_t i = 0; i < n; ++i) {
         if (!(tenors_in[i] > 0) || !std::isfinite(tenors_in[i]) || tenors_in[i] > 100)
-            return cm_fail(out, ErrorKind::BadTenor, static_cast<int>(i),
-                           "Every tenor must be a positive number of years (100 at most).");
+            return cm_fail(
+                out, ErrorKind::BadTenor, static_cast<int>(i),
+                QCoreApplication::translate("CreditMath", "Every tenor must be a positive number of years (100 at most).")
+                    .toStdString());
         if (!(spreads_in[i] > 0) || !std::isfinite(spreads_in[i]))
-            return cm_fail(out, ErrorKind::BadSpread, static_cast<int>(i), "Every spread must be positive.");
+            return cm_fail(out, ErrorKind::BadSpread, static_cast<int>(i),
+                           QCoreApplication::translate("CreditMath", "Every spread must be positive.").toStdString());
     }
     std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return tenors_in[x] < tenors_in[y]; });
     for (size_t i = 0; i < n; ++i) {
@@ -252,7 +259,9 @@ Bootstrap bootstrap(const std::vector<double>& tenors_in, const std::vector<doub
         out.spreads.push_back(spreads_in[order[i]]);
         if (i > 0 && std::fabs(out.tenors[i] - out.tenors[i - 1]) < 1e-9)
             return cm_fail(out, ErrorKind::DuplicateTenor, static_cast<int>(i),
-                           "The tenor " + cm_fmt(out.tenors[i], 2) + "y is listed twice.");
+                           QCoreApplication::translate("CreditMath", "The tenor %1y is listed twice.")
+                               .arg(QString::fromStdString(cm_fmt(out.tenors[i], 2)))
+                               .toStdString());
     }
 
     HazardCurve& c = out.curve;
@@ -268,10 +277,14 @@ Bootstrap bootstrap(const std::vector<double>& tenors_in, const std::vector<doub
         const double g0 = g(0.0);
         double h = 0.0;
         if (g0 > 1e-15) {
-            return cm_fail(out, ErrorKind::NegativeHazard, static_cast<int>(k),
-                           "The " + cm_fmt(T, 2) + "y spread (" + cm_fmt(cm_bp(S), 2) +
-                               " bp) is too low after the shorter tenors: fitting it would need a negative "
-                               "default intensity.");
+            return cm_fail(
+                out, ErrorKind::NegativeHazard, static_cast<int>(k),
+                QCoreApplication::translate(
+                    "CreditMath",
+                    "The %1y spread (%2 bp) is too low after the shorter tenors: fitting it would need a negative "
+                    "default intensity.")
+                    .arg(QString::fromStdString(cm_fmt(T, 2)), QString::fromStdString(cm_fmt(cm_bp(S), 2)))
+                    .toStdString());
         }
         if (g0 < 0) {
             double hi = std::max(1e-4, 2.0 * S / std::max(1.0 - recovery, 0.01));
@@ -282,7 +295,10 @@ Bootstrap bootstrap(const std::vector<double>& tenors_in, const std::vector<doub
             }
             if (!(ghi > 0))
                 return cm_fail(out, ErrorKind::NoSolution, static_cast<int>(k),
-                               "No default intensity reproduces the " + cm_fmt(T, 2) + "y spread.");
+                               QCoreApplication::translate("CreditMath",
+                                                           "No default intensity reproduces the %1y spread.")
+                                   .arg(QString::fromStdString(cm_fmt(T, 2)))
+                                   .toStdString());
             h = cm_brent(g, 0.0, hi, g0, ghi, 1e-16, 300);
         }
         c.h.back() = h;
@@ -299,7 +315,9 @@ Bootstrap bootstrap(const std::vector<double>& tenors_in, const std::vector<doub
 Bootstrap flat_from_spread(double spread, double maturity, double recovery, const rates::ZeroCurve& z,
                            const Conventions& cv) {
     if (!(maturity > 0) || !std::isfinite(maturity))
-        return cm_fail(Bootstrap{}, ErrorKind::BadMaturity, -1, "The maturity must be a positive number of years.");
+        return cm_fail(
+            Bootstrap{}, ErrorKind::BadMaturity, -1,
+            QCoreApplication::translate("CreditMath", "The maturity must be a positive number of years.").toStdString());
     return bootstrap({maturity}, {spread}, recovery, z, cv);
 }
 
@@ -326,17 +344,18 @@ Conversion spread_from_upfront(double upfront, double coupon, double maturity, d
     Conversion out;
     if (!(maturity > 0) || !std::isfinite(maturity)) {
         out.error = ErrorKind::BadMaturity;
-        out.message = "The maturity must be a positive number of years.";
+        out.message =
+            QCoreApplication::translate("CreditMath", "The maturity must be a positive number of years.").toStdString();
         return out;
     }
     if (!(recovery >= 0.0 && recovery < 0.99)) {
         out.error = ErrorKind::BadRecovery;
-        out.message = "Recovery must be between 0% and 99%.";
+        out.message = QCoreApplication::translate("CreditMath", "Recovery must be between 0% and 99%.").toStdString();
         return out;
     }
     if (!std::isfinite(upfront) || !std::isfinite(coupon)) {
         out.error = ErrorKind::UpfrontRange;
-        out.message = "Enter a finite upfront and coupon.";
+        out.message = QCoreApplication::translate("CreditMath", "Enter a finite upfront and coupon.").toStdString();
         return out;
     }
     auto f = [&](double s) {
@@ -347,7 +366,9 @@ Conversion spread_from_upfront(double upfront, double coupon, double maturity, d
     const double flo = f(lo);
     if (!(flo < 0)) {
         out.error = ErrorKind::UpfrontRange;
-        out.message = "An upfront this low at this coupon would need a negative spread.";
+        out.message =
+            QCoreApplication::translate("CreditMath", "An upfront this low at this coupon would need a negative spread.")
+                .toStdString();
         return out;
     }
     double hi = std::max(0.01, coupon * 2.0 + 0.01);
@@ -359,7 +380,9 @@ Conversion spread_from_upfront(double upfront, double coupon, double maturity, d
     }
     if (!(fhi > 0)) {
         out.error = ErrorKind::UpfrontRange;
-        out.message = "No spread gives an upfront this high (it cannot exceed 1 - recovery).";
+        out.message = QCoreApplication::translate(
+                          "CreditMath", "No spread gives an upfront this high (it cannot exceed 1 - recovery).")
+                          .toStdString();
         return out;
     }
     const double flo2 = f(lo);
@@ -375,7 +398,8 @@ Risk position_risk(const std::vector<double>& tenors, const std::vector<double>&
     auto stop = [&]() { return cancelled && cancelled(); };
     if (!(pos.maturity > 0) || !std::isfinite(pos.maturity) || pos.maturity > 100) {
         out.error = ErrorKind::BadMaturity;
-        out.message = "The maturity must be a positive number of years.";
+        out.message =
+            QCoreApplication::translate("CreditMath", "The maturity must be a positive number of years.").toStdString();
         return out;
     }
     out.fit = bootstrap(tenors, spreads, recovery, z, cv);
@@ -411,7 +435,7 @@ Risk position_risk(const std::vector<double>& tenors, const std::vector<double>&
     auto cancelled_result = [&out]() {
         out.ok = false;
         out.error = ErrorKind::Cancelled;
-        out.message = "Cancelled.";
+        out.message = QCoreApplication::translate("CreditMath", "Cancelled.").toStdString();
         return out;
     };
     std::vector<double> up = spreads;

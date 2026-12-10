@@ -8,6 +8,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -22,17 +23,18 @@ static constexpr const char* kFiscalDataColor = "#0EA5E9"; // Treasury blue
 } // namespace
 
 struct FiscalSeries {
-    QString label;
+    const char* label;
     QString command;
     QStringList args;
 };
 
 static const QList<FiscalSeries> kFiscalDataSeries = {
-    {"Debt to the Penny", "debt-to-penny", {"--all"}},
-    {"Avg Interest Rates", "avg-interest-rates", {"--all"}},
-    {"Interest Expense", "interest-expense", {"--all"}},
-    {"US Treasury Exchange Rates", "exchange-rates", {"--limit=250"}},
-    {"Record-Setting Auction Debt", "record-debt", {}},
+    {QT_TRANSLATE_NOOP("fincept::screens::FiscalDataPanel", "Debt to the Penny"), "debt-to-penny", {"--all"}},
+    {QT_TRANSLATE_NOOP("fincept::screens::FiscalDataPanel", "Avg Interest Rates"), "avg-interest-rates", {"--all"}},
+    {QT_TRANSLATE_NOOP("fincept::screens::FiscalDataPanel", "Interest Expense"), "interest-expense", {"--all"}},
+    {QT_TRANSLATE_NOOP("fincept::screens::FiscalDataPanel", "US Treasury Exchange Rates"), "exchange-rates",
+     {"--limit=250"}},
+    {QT_TRANSLATE_NOOP("fincept::screens::FiscalDataPanel", "Record-Setting Auction Debt"), "record-debt", {}},
 };
 
 FiscalDataPanel::FiscalDataPanel(QWidget* parent) : EconPanelBase(kFiscalDataSourceId, kFiscalDataColor, parent) {
@@ -51,7 +53,7 @@ void FiscalDataPanel::build_controls(QHBoxLayout* thl) {
 
     series_combo_ = new QComboBox;
     for (const auto& s : kFiscalDataSeries)
-        series_combo_->addItem(s.label, s.command);
+        series_combo_->addItem(tr(s.label), s.command);
     series_combo_->setMinimumHeight(26);
     series_combo_->setMinimumWidth(240);
 
@@ -63,7 +65,7 @@ void FiscalDataPanel::on_fetch() {
     const int idx = series_combo_->currentIndex();
     const auto& series = kFiscalDataSeries[idx];
 
-    show_loading(tr("Fetching FiscalData: %1…").arg(series.label));
+    show_loading(tr("Fetching FiscalData: %1…").arg(tr(series.label)));
 
     // EconomicsService::execute() prepends `command` to the argv — pass only
     // the extra flags here.
@@ -96,8 +98,9 @@ void FiscalDataPanel::on_result(const QString& request_id, const services::Econo
     }
 
     const int idx = series_combo_->currentIndex();
-    const QString title = "FiscalData: " + (idx >= 0 && idx < kFiscalDataSeries.size() ? kFiscalDataSeries[idx].label
-                                                                                       : request_id.mid(7));
+    const QString title = tr("FiscalData: %1")
+                              .arg(idx >= 0 && idx < kFiscalDataSeries.size() ? tr(kFiscalDataSeries[idx].label)
+                                                                              : request_id.mid(7));
 
     display(rows, title);
     LOG_DEBUG("FiscalDataPanel", QString("Displayed %1 rows: %2").arg(rows.size()).arg(title));
@@ -114,6 +117,10 @@ void FiscalDataPanel::changeEvent(QEvent* event) {
 void FiscalDataPanel::retranslateUi() {
     if (dataset_lbl_)
         dataset_lbl_->setText(tr("DATASET"));
+    if (series_combo_) {
+        for (int i = 0; i < kFiscalDataSeries.size() && i < series_combo_->count(); ++i)
+            series_combo_->setItemText(i, tr(kFiscalDataSeries[i].label));
+    }
     EconPanelBase::retranslateUi();
 }
 

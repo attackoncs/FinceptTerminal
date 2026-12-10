@@ -5,6 +5,8 @@
 #include "screens/data_sources/ConnectorRegistry.h"
 #include "ui/theme/Theme.h"
 
+#include <QCoreApplication>
+
 namespace fincept::screens::datasources {
 
 namespace col = fincept::ui::colors;
@@ -47,29 +49,29 @@ QString connector_code(const ConnectorConfig& cfg) {
 QString connector_transport(const ConnectorConfig& cfg) {
     switch (cfg.category) {
         case Category::Database:
-            return "SQL";
+            return QCoreApplication::translate("DataSourcesHelpers", "SQL");
         case Category::Api:
-            return "REST";
+            return QCoreApplication::translate("DataSourcesHelpers", "REST");
         case Category::File:
-            return "FILE";
+            return QCoreApplication::translate("DataSourcesHelpers", "FILE");
         case Category::Streaming:
-            return "WS";
+            return QCoreApplication::translate("DataSourcesHelpers", "WS");
         case Category::Cloud:
-            return "CLOUD";
+            return QCoreApplication::translate("DataSourcesHelpers", "CLOUD");
         case Category::TimeSeries:
-            return "TSDB";
+            return QCoreApplication::translate("DataSourcesHelpers", "TSDB");
         case Category::MarketData:
-            return "MKT";
+            return QCoreApplication::translate("DataSourcesHelpers", "MKT");
         case Category::SearchAnalytics:
-            return "SRCH";
+            return QCoreApplication::translate("DataSourcesHelpers", "SRCH");
         case Category::DataWarehouse:
-            return "DW";
+            return QCoreApplication::translate("DataSourcesHelpers", "DW");
         case Category::AlternativeData:
-            return "ALT";
+            return QCoreApplication::translate("DataSourcesHelpers", "ALT");
         case Category::OpenBanking:
-            return "OB";
+            return QCoreApplication::translate("DataSourcesHelpers", "OB");
     }
-    return "API";
+    return QCoreApplication::translate("DataSourcesHelpers", "API");
 }
 
 QString persistence_type(const ConnectorConfig& cfg) {
@@ -79,23 +81,23 @@ QString persistence_type(const ConnectorConfig& cfg) {
 QString field_type_label(FieldType type) {
     switch (type) {
         case FieldType::Text:
-            return "Text";
+            return QCoreApplication::translate("DataSourcesHelpers", "Text");
         case FieldType::Password:
-            return "Secret";
+            return QCoreApplication::translate("DataSourcesHelpers", "Secret");
         case FieldType::Number:
-            return "Number";
+            return QCoreApplication::translate("DataSourcesHelpers", "Number");
         case FieldType::Url:
-            return "URL";
+            return QCoreApplication::translate("DataSourcesHelpers", "URL");
         case FieldType::Select:
-            return "Select";
+            return QCoreApplication::translate("DataSourcesHelpers", "Select");
         case FieldType::Textarea:
-            return "Textarea";
+            return QCoreApplication::translate("DataSourcesHelpers", "Textarea");
         case FieldType::Checkbox:
-            return "Bool";
+            return QCoreApplication::translate("DataSourcesHelpers", "Bool");
         case FieldType::File:
-            return "File";
+            return QCoreApplication::translate("DataSourcesHelpers", "File");
     }
-    return "Text";
+    return QCoreApplication::translate("DataSourcesHelpers", "Text");
 }
 
 int total_connections_for_provider(const QVector<DataSource>& rows, const QString& connector_id) {

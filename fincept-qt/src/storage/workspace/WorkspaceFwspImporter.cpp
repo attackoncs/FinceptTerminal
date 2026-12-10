@@ -6,6 +6,7 @@
 #include "core/layout/LayoutTypes.h"
 #include "core/logging/Logger.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -71,7 +72,8 @@ void WorkspaceFwspImporter::run_once_if_needed() {
         w.id = LayoutId::generate();
         w.name = name;
         w.kind = QStringLiteral("user");
-        w.description = QStringLiteral("(Imported from v3 — empty layout, please re-save under this name)");
+        w.description = QCoreApplication::translate(
+            "WorkspaceFwspImporter", "(Imported from v3 — empty layout, please re-save under this name)");
         w.created_at_unix = QDateTime::currentSecsSinceEpoch();
         w.updated_at_unix = w.created_at_unix;
         // No frames / variants / link_state — user must re-save once they

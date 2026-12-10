@@ -131,7 +131,7 @@ void TaskRunService::initialize_deferred() {
         auto& store = TaskRunStore::instance();
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         auto marked = store.mark_unfinished_interrupted(
-            session_start, now, QStringLiteral("The terminal closed while this run was in progress."));
+            session_start, now, trs_tr("The terminal closed while this run was in progress."));
         auto pruned = store.prune_runs(kRetainRuns);
         auto runs = store.load_runs(kRetainRuns);
         auto steps = store.load_steps(kRetainRuns);
@@ -1229,7 +1229,7 @@ void TaskRunService::notify(const TaskRun& run) {
     if (!app_active)
         ui::DesktopNotifier::instance().notify(trs_tr("Fincept agent"), text, static_cast<int>(severity));
     else
-        ui::ToastService::instance().post(severity, text, QStringLiteral("Chat Mode"));
+        ui::ToastService::instance().post(severity, text, trs_tr("Chat Mode"));
 }
 
 void TaskRunService::report_attention() {

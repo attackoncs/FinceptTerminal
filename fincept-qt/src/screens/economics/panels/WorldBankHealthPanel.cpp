@@ -12,6 +12,7 @@
 #include "core/logging/Logger.h"
 #include "services/economics/EconomicsService.h"
 
+#include <QCoreApplication>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -26,16 +27,20 @@ static constexpr const char* kWorldBankHealthColor = "#16A34A"; // green
 } // namespace
 
 struct WbHealthIndicator {
-    QString label;
+    const char* label;
     QString command;
-    QString unit;
+    const char* unit;
 };
 
 static const QList<WbHealthIndicator> kWbHealthIndicators = {
-    {"Life Expectancy", "life_expectancy", "years"},
-    {"Infant Mortality Rate", "infant_mortality", "per 1,000"},
-    {"Literacy Rate (Adult)", "literacy", "%"},
-    {"Gini Index (Inequality)", "gini", "index"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Life Expectancy"), "life_expectancy",
+     QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "years")},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Infant Mortality Rate"), "infant_mortality",
+     QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "per 1,000")},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Literacy Rate (Adult)"), "literacy",
+     QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "%")},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Gini Index (Inequality)"), "gini",
+     QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "index")},
     // WAS: {"Human Development Index", "hdi", "index"} — that was wrong in a way
     // that produced a confident, plausible, and completely different number.
     //
@@ -53,18 +58,37 @@ static const QList<WbHealthIndicator> kWbHealthIndicators = {
     // requires UNDP_API_KEY and returns the UNDP HDR API's own shape, which
     // flatten_wb() — which expects World Bank's `records` array — cannot parse.
     // Wiring it needs a second flattener and a key, and is tracked separately.
-    {"GNI per Capita (PPP, HDI proxy)", "hdi", "int'l $"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "GNI per Capita (PPP, HDI proxy)"), "hdi",
+     QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "int'l $")},
     // SI.POV.DDAY was redefined to the $3.00/day (2021 PPP) line; the title follows the World
     // Bank's own indicator name (see on_result), so a future redefinition shows up there too.
-    {"Poverty Rate ($3.00/day, 2021 PPP)", "poverty", "%"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Poverty Rate ($3.00/day, 2021 PPP)"), "poverty",
+     QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "%")},
 };
 
-static const QList<QPair<QString, QString>> kWbHealthCountries = {
-    {"United States", "US"}, {"China", "CN"},       {"Germany", "DE"}, {"Japan", "JP"},        {"United Kingdom", "GB"},
-    {"France", "FR"},        {"India", "IN"},       {"Brazil", "BR"},  {"Canada", "CA"},       {"South Korea", "KR"},
-    {"Australia", "AU"},     {"Russia", "RU"},      {"Mexico", "MX"},  {"Indonesia", "ID"},    {"Spain", "ES"},
-    {"Italy", "IT"},         {"Netherlands", "NL"}, {"Turkey", "TR"},  {"Saudi Arabia", "SA"}, {"South Africa", "ZA"},
-    {"Nigeria", "NG"},       {"World", "WLD"},
+static const QList<QPair<const char*, QString>> kWbHealthCountries = {
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "United States"), "US"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "China"), "CN"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Germany"), "DE"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Japan"), "JP"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "United Kingdom"), "GB"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "France"), "FR"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "India"), "IN"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Brazil"), "BR"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Canada"), "CA"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "South Korea"), "KR"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Australia"), "AU"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Russia"), "RU"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Mexico"), "MX"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Indonesia"), "ID"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Spain"), "ES"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Italy"), "IT"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Netherlands"), "NL"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Turkey"), "TR"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Saudi Arabia"), "SA"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "South Africa"), "ZA"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "Nigeria"), "NG"},
+    {QT_TRANSLATE_NOOP("fincept::screens::WorldBankHealthPanel", "World"), "WLD"},
 };
 
 QJsonArray WorldBankHealthPanel::flatten_wb(const QJsonObject& response) {
@@ -116,13 +140,13 @@ void WorldBankHealthPanel::build_controls(QHBoxLayout* thl) {
 
     indicator_combo_ = new QComboBox;
     for (const auto& ind : kWbHealthIndicators)
-        indicator_combo_->addItem(ind.label, ind.command);
+        indicator_combo_->addItem(tr(ind.label), ind.command);
     indicator_combo_->setMinimumHeight(26);
     indicator_combo_->setMinimumWidth(200);
 
     country_combo_ = new QComboBox;
     for (const auto& c : kWbHealthCountries)
-        country_combo_->addItem(c.first, c.second);
+        country_combo_->addItem(tr(c.first), c.second);
     country_combo_->setMinimumHeight(26);
     country_combo_->setMinimumWidth(130);
 
@@ -165,14 +189,15 @@ void WorldBankHealthPanel::on_result(const QString& request_id, const services::
 
     const int idx = indicator_combo_->currentIndex();
     const QString unit =
-        (idx >= 0 && idx < kWbHealthIndicators.size()) ? " (" + kWbHealthIndicators[idx].unit + ")" : "";
+        (idx >= 0 && idx < kWbHealthIndicators.size()) ? " (" + tr(kWbHealthIndicators[idx].unit) + ")" : QString();
     // The World Bank's own name for the indicator (it carries the current definition, e.g. the
     // poverty line in force); the combo label is the fallback.
     const QJsonArray records = result.data["records"].toArray();
     const QString wb_name =
         records.isEmpty() ? QString() : records.first().toObject()["indicator"].toObject()["value"].toString();
-    const QString title = "WB Health: " + (wb_name.isEmpty() ? indicator_combo_->currentText() + unit : wb_name) +
-                          " — " + country_combo_->currentText();
+    const QString title = tr("WB Health: %1 — %2")
+                              .arg(wb_name.isEmpty() ? indicator_combo_->currentText() + unit : wb_name,
+                                   country_combo_->currentText());
 
     display(rows, title);
     LOG_DEBUG("WorldBankHealthPanel", QString("Displayed %1 records: %2").arg(rows.size()).arg(title));
@@ -191,6 +216,14 @@ void WorldBankHealthPanel::retranslateUi() {
         indicator_lbl_->setText(tr("INDICATOR"));
     if (country_lbl_)
         country_lbl_->setText(tr("COUNTRY"));
+    if (indicator_combo_) {
+        for (int i = 0; i < kWbHealthIndicators.size() && i < indicator_combo_->count(); ++i)
+            indicator_combo_->setItemText(i, tr(kWbHealthIndicators[i].label));
+    }
+    if (country_combo_) {
+        for (int i = 0; i < kWbHealthCountries.size() && i < country_combo_->count(); ++i)
+            country_combo_->setItemText(i, tr(kWbHealthCountries[i].first));
+    }
     EconPanelBase::retranslateUi();
 }
 

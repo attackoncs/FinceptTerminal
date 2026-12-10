@@ -194,8 +194,9 @@ void WatchlistScreen::launch_lookups(const std::shared_ptr<WatchlistAddBatch>& b
                 }
                 const int done = static_cast<int>(batch->entries.size()) - batch->pending;
                 if (batch->source == WatchlistAddBatch::Source::Import && done % 5 == 0)
-                    self->show_feedback(self->tr("Checking symbols: %1 of %2…").arg(done).arg(batch->entries.size()),
-                                        FeedbackTone::Info, 0);
+                    self->show_feedback(
+                        WatchlistScreen::tr("Checking symbols: %1 of %2…").arg(done).arg(batch->entries.size()),
+                        FeedbackTone::Info, 0);
                 self->launch_lookups(batch);
             });
     }

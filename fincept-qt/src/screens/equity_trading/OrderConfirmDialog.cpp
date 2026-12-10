@@ -46,15 +46,15 @@ constexpr double kFatFingerPct = 10.0;
 QString type_str(OrderType t) {
     switch (t) {
         case OrderType::Market:
-            return QStringLiteral("MARKET");
+            return OrderConfirmDialog::tr("MARKET");
         case OrderType::Limit:
-            return QStringLiteral("LIMIT");
+            return OrderConfirmDialog::tr("LIMIT");
         case OrderType::StopLoss:
-            return QStringLiteral("SL-M");
+            return OrderConfirmDialog::tr("SL-M");
         case OrderType::StopLossLimit:
-            return QStringLiteral("SL");
+            return OrderConfirmDialog::tr("SL");
     }
-    return QStringLiteral("MARKET");
+    return OrderConfirmDialog::tr("MARKET");
 }
 
 // The broker account's currency (its profile's): margin and the converted value are in it.

@@ -81,14 +81,14 @@ QString rap_kind_tag(const QString& kind) {
     if (kind == QLatin1String(agt::kArtefactTable))
         return QStringLiteral("CSV");
     if (kind == QLatin1String(agt::kArtefactSeries))
-        return QStringLiteral("CHART");
+        return RunArtefactsPanel::tr("CHART");
     if (kind == QLatin1String(agt::kArtefactJson))
         return QStringLiteral("JSON");
     if (kind == QLatin1String(agt::kArtefactImage))
         return QStringLiteral("IMG");
     if (kind == QLatin1String(agt::kArtefactText))
         return QStringLiteral("TXT");
-    return QStringLiteral("FILE");
+    return RunArtefactsPanel::tr("FILE");
 }
 
 QColor rap_kind_color(const QString& kind) {
@@ -212,7 +212,9 @@ class RapDelegate : public QStyledItemDelegate {
         const QFont tag_font = ui::fonts::font(-5, QFont::Bold);
         const QFontMetrics tfm(tag_font);
         const QString tag = rap_kind_tag(a->kind);
-        const int box_w = std::max(tfm.horizontalAdvance(QStringLiteral("CHART")) + 8, 30);
+        const int box_w = std::max({30, tfm.horizontalAdvance(RunArtefactsPanel::tr("CHART")) + 8,
+                                    tfm.horizontalAdvance(RunArtefactsPanel::tr("FILE")) + 8,
+                                    tfm.horizontalAdvance(tag) + 8});
         const QRect box(r.left() + 6, r.top() + 6, box_w, tfm.height() + 6);
         const QColor kc = rap_kind_color(a->kind);
         p->setRenderHint(QPainter::Antialiasing, true);

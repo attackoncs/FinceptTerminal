@@ -388,7 +388,7 @@ constexpr int kPlannerHistoryMax = 20;
 void PlannerViewPanel::refill_history_list() {
     history_list_->clear();
     for (const auto& p : plan_history_)
-        history_list_->addItem(QString("%1 (%2 steps)").arg(p.name.isEmpty() ? p.id : p.name).arg(p.steps.size()));
+        history_list_->addItem(tr("%1 (%2 steps)").arg(p.name.isEmpty() ? p.id : p.name).arg(p.steps.size()));
     history_stack_->setCurrentWidget(plan_history_.isEmpty() ? static_cast<QWidget*>(history_empty_) : history_list_);
 }
 
@@ -501,11 +501,11 @@ void PlannerViewPanel::setup_connections() {
             if (!plan.steps[i].result.isEmpty() || !plan.steps[i].error.isEmpty()) {
                 const QString txt = plan.steps[i].result.isEmpty() ? plan.steps[i].error : plan.steps[i].result;
                 show_markdown(result_display_, txt);
-                result_header_->setText(QString("STEP %1: %2").arg(i + 1).arg(plan.steps[i].name.toUpper()));
+                result_header_->setText(tr("STEP %1: %2").arg(i + 1).arg(plan.steps[i].name.toUpper()));
             }
         }
         progress_bar_->setValue(plan.steps.isEmpty() ? 0 : (completed * 100 / plan.steps.size()));
-        progress_label_->setText(QString("%1/%2 steps completed").arg(completed).arg(plan.steps.size()));
+        progress_label_->setText(tr("%1/%2 steps completed").arg(completed).arg(plan.steps.size()));
     });
 
     connect(&svc, &services::AgentService::error_occurred, this, [this](const QString& ctx, const QString& msg) {
@@ -524,17 +524,17 @@ void PlannerViewPanel::setup_connections() {
                 QString("color:%1;font-size:" + fincept::ui::fonts::px(-4) + "px;background:%2;padding:1px 6px;border-radius:2px;")
                     .arg(ui::colors::DANGER(), ui::colors::BG_RAISED()));
             result_display_->setProperty(kPlannerMarkdownProp, QVariant());
-            result_display_->setPlainText("Error: " + msg);
+            result_display_->setPlainText(tr("Error: %1").arg(msg));
         }
     });
 
     connect(steps_table_, &QTableWidget::currentCellChanged, this, [this](int row, int, int, int) {
         if (row >= 0 && row < current_plan_.steps.size()) {
             const auto& s = current_plan_.steps[row];
-            result_header_->setText(QString("STEP %1: %2").arg(row + 1).arg(s.name.toUpper()));
+            result_header_->setText(tr("STEP %1: %2").arg(row + 1).arg(s.name.toUpper()));
             const QString txt = !s.result.isEmpty()  ? s.result
-                                : !s.error.isEmpty() ? "**Error:** " + s.error
-                                                     : "*(not yet executed)*";
+                                : !s.error.isEmpty() ? tr("**Error:** %1").arg(s.error)
+                                                     : tr("*(not yet executed)*");
             show_markdown(result_display_, txt);
         }
     });
@@ -690,7 +690,7 @@ void PlannerViewPanel::populate_plan(const services::ExecutionPlan& plan) {
         update_step_status(i, s.status);
     }
     progress_bar_->setValue(0);
-    progress_label_->setText(QString("0/%1 steps").arg(plan.steps.size()));
+    progress_label_->setText(tr("0/%1 steps").arg(plan.steps.size()));
     fit_step_columns();
     update_plan_page();
 }
@@ -730,7 +730,7 @@ void PlannerViewPanel::add_step() {
     steps_table_->setItem(row, 0, num);
     steps_table_->setItem(row, 1, new QTableWidgetItem(step.name));
     steps_table_->setItem(row, 2, new QTableWidgetItem(step.step_type));
-    auto* st = new QTableWidgetItem("PENDING");
+    auto* st = new QTableWidgetItem(tr("PENDING"));
     st->setTextAlignment(Qt::AlignCenter);
     st->setFlags(st->flags() & ~Qt::ItemIsEditable);
     st->setForeground(QColor(ui::colors::TEXT_TERTIARY()));

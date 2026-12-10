@@ -4,6 +4,7 @@
 
 #include "services/harness/parsers/CursorStreamParser.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -84,29 +85,32 @@ QVector<csp_cad::AgentEvent> CursorStreamParser::parse_line(const QString& line)
                 facts_.model = model.left(200);
             QStringList lines;
             if (!model.isEmpty())
-                lines << QStringLiteral("model: ") + model;
+                lines << QCoreApplication::translate("CursorStreamParser", "model: %1").arg(model);
             if (!facts_.session_id.isEmpty())
-                lines << QStringLiteral("session: ") + facts_.session_id;
+                lines << QCoreApplication::translate("CursorStreamParser", "session: %1").arg(facts_.session_id);
             const QString key_source = o.value(QStringLiteral("apiKeySource")).toString();
             if (!key_source.isEmpty())
-                lines << QStringLiteral("signed in via: ") + key_source.left(40);
+                lines << QCoreApplication::translate("CursorStreamParser", "signed in via: %1").arg(key_source.left(40));
             const QString pm = o.value(QStringLiteral("permissionMode")).toString();
             if (!pm.isEmpty())
-                lines << QStringLiteral("permission mode: ") + pm.left(40);
+                lines << QCoreApplication::translate("CursorStreamParser", "permission mode: %1").arg(pm.left(40));
             const QString cwd = o.value(QStringLiteral("cwd")).toString();
             if (!cwd.isEmpty())
-                lines << QStringLiteral("working folder: ") + cwd;
-            out.append(csp_sps::make_event(csp_cad::EventKind::Status,
-                                           model.isEmpty() ? QStringLiteral("Session started")
-                                                           : QStringLiteral("Session started · ") + model,
-                                           lines.join(QLatin1Char('\n')), false, {}, trimmed));
+                lines << QCoreApplication::translate("CursorStreamParser", "working folder: %1").arg(cwd);
+            out.append(csp_sps::make_event(
+                csp_cad::EventKind::Status,
+                model.isEmpty() ? QCoreApplication::translate("CursorStreamParser", "Session started")
+                                : QCoreApplication::translate("CursorStreamParser", "Session started · %1").arg(model),
+                lines.join(QLatin1Char('\n')), false, {}, trimmed));
         } else {
-            out.append(csp_sps::make_event(csp_cad::EventKind::Status,
-                                           sub.isEmpty() ? QStringLiteral("System") : QStringLiteral("System · ") + sub,
-                                           csp_sps::json_summary(o, {QStringLiteral("type"), QStringLiteral("subtype"),
-                                                                     QStringLiteral("session_id")},
-                                                                 2048),
-                                           false, {}, trimmed));
+            out.append(csp_sps::make_event(
+                csp_cad::EventKind::Status,
+                sub.isEmpty() ? QCoreApplication::translate("CursorStreamParser", "System")
+                              : QCoreApplication::translate("CursorStreamParser", "System · %1").arg(sub),
+                csp_sps::json_summary(o, {QStringLiteral("type"), QStringLiteral("subtype"),
+                                          QStringLiteral("session_id")},
+                                      2048),
+                false, {}, trimmed));
         }
     } else if (type == QLatin1String("user")) {
         // The prompt echoed back — nothing new for the transcript.
@@ -114,7 +118,8 @@ QVector<csp_cad::AgentEvent> CursorStreamParser::parse_line(const QString& line)
         const QString text = message_text(o);
         if (!text.trimmed().isEmpty()) {
             facts_.final_text = text;
-            out.append(csp_sps::make_event(csp_cad::EventKind::Text, QStringLiteral("Assistant"), text));
+            out.append(csp_sps::make_event(csp_cad::EventKind::Text,
+                                           QCoreApplication::translate("CursorStreamParser", "Assistant"), text));
         }
     } else if (type == QLatin1String("tool_call")) {
         on_tool_call(o, trimmed, out);
@@ -122,7 +127,8 @@ QVector<csp_cad::AgentEvent> CursorStreamParser::parse_line(const QString& line)
         on_result(o, trimmed, out);
     } else {
         out.append(csp_sps::make_event(csp_cad::EventKind::Status,
-                                       type.isEmpty() ? QStringLiteral("Event") : type.left(60),
+                                       type.isEmpty() ? QCoreApplication::translate("CursorStreamParser", "Event")
+                                                      : type.left(60),
                                        csp_sps::json_summary(o, {QStringLiteral("type"), QStringLiteral("session_id")}, 4096),
                                        false, {}, trimmed));
     }
@@ -135,7 +141,7 @@ void CursorStreamParser::on_tool_call(const QJsonObject& o, const QString& raw, 
     const CursorCall call = cursor_call(o.value(QStringLiteral("tool_call")).toObject());
     QString name = call.name.isEmpty() ? tool_names_.value(id) : call.name;
     if (name.isEmpty())
-        name = QStringLiteral("Tool call");
+        name = QCoreApplication::translate("CursorStreamParser", "Tool call");
 
     if (sub == QLatin1String("started")) {
         if (!id.isEmpty())
@@ -147,7 +153,8 @@ void CursorStreamParser::on_tool_call(const QJsonObject& o, const QString& raw, 
         return;
     }
     if (sub != QLatin1String("completed")) {
-        out.append(csp_sps::make_event(csp_cad::EventKind::Status, QStringLiteral("Tool call · ") + sub.left(40),
+        out.append(csp_sps::make_event(csp_cad::EventKind::Status,
+                                       QCoreApplication::translate("CursorStreamParser", "Tool call · %1").arg(sub.left(40)),
                                        csp_sps::json_summary(o, {QStringLiteral("type"), QStringLiteral("session_id")}, 2048),
                                        false, id, raw));
         return;
@@ -165,7 +172,7 @@ void CursorStreamParser::on_tool_call(const QJsonObject& o, const QString& raw, 
     } else if (!result.isEmpty()) {
         body = csp_sps::compact_json(result);
     } else {
-        body = QStringLiteral("(completed)");
+        body = QCoreApplication::translate("CursorStreamParser", "(completed)");
     }
     out.append(csp_sps::make_event(csp_cad::EventKind::ToolResult, name, body, failed, id));
 
@@ -174,7 +181,8 @@ void CursorStreamParser::on_tool_call(const QJsonObject& o, const QString& raw, 
         if (path.isEmpty())
             path = call.body.value(QStringLiteral("args")).toObject().value(QStringLiteral("path")).toString();
         if (!path.isEmpty())
-            out.append(csp_sps::make_event(csp_cad::EventKind::FileChange, QStringLiteral("Files changed (1)"),
+            out.append(csp_sps::make_event(csp_cad::EventKind::FileChange,
+                                           QCoreApplication::translate("CursorStreamParser", "Files changed (1)"),
                                            csp_cad::file_change_line(QStringLiteral("write"), path), false, id));
     }
 }
@@ -188,19 +196,24 @@ void CursorStreamParser::on_result(const QJsonObject& o, const QString& raw, QVe
     if (!is_err) {
         facts_.final_text = text;
         if (!text.trimmed().isEmpty())
-            out.append(csp_sps::make_event(csp_cad::EventKind::Final, QStringLiteral("Result"), text));
+            out.append(csp_sps::make_event(csp_cad::EventKind::Final,
+                                           QCoreApplication::translate("CursorStreamParser", "Result"), text));
     } else {
         QString message = text;
         if (message.trimmed().isEmpty())
-            message = QStringLiteral("Run ended: %1").arg(sub.isEmpty() ? QStringLiteral("error") : sub.left(60));
+            message = QCoreApplication::translate("CursorStreamParser", "Run ended: %1")
+                          .arg(sub.isEmpty() ? QCoreApplication::translate("CursorStreamParser", "error") : sub.left(60));
         facts_.result_error = message.left(4000);
-        out.append(csp_sps::make_event(csp_cad::EventKind::Error, QStringLiteral("Run ended — error"), message, true, {},
-                                       raw));
+        out.append(csp_sps::make_event(csp_cad::EventKind::Error,
+                                       QCoreApplication::translate("CursorStreamParser", "Run ended — error"), message,
+                                       true, {}, raw));
     }
     const qint64 duration_ms = csp_sps::json_count(o, {"duration_ms"});
     if (duration_ms > 0)
-        out.append(csp_sps::make_event(csp_cad::EventKind::Status,
-                                       QStringLiteral("Finished in %1 s").arg(static_cast<double>(duration_ms) / 1000.0, 0, 'f', 1)));
+        out.append(csp_sps::make_event(
+            csp_cad::EventKind::Status,
+            QCoreApplication::translate("CursorStreamParser", "Finished in %1 s")
+                .arg(static_cast<double>(duration_ms) / 1000.0, 0, 'f', 1)));
 }
 
 } // namespace fincept::harness

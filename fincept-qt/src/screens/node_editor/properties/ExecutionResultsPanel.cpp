@@ -44,8 +44,8 @@ namespace {
 
 QString erp_duration(int ms) {
     if (ms < 1000)
-        return QString("%1ms").arg(ms);
-    return QString("%1s").arg(ms / 1000.0, 0, 'f', 1);
+        return ExecutionResultsPanel::tr("%1ms").arg(ms);
+    return ExecutionResultsPanel::tr("%1s").arg(ms / 1000.0, 0, 'f', 1);
 }
 
 // Full precision (6 significant digits turned 1234.5678 into 1234.57 and an order
@@ -72,10 +72,6 @@ QString erp_value(const QJsonValue& v) {
     return {};
 }
 
-QString erp_tr(const char* text) {
-    return QCoreApplication::translate("ExecutionResultsPanel", text);
-}
-
 QLabel* erp_label(const QString& text, const char* object_name) {
     auto* l = new QLabel(text);
     l->setObjectName(object_name);
@@ -91,9 +87,9 @@ int erp_header_h() {
 int erp_badge_w() {
     const QFontMetrics fm(ui::fonts::font(-4, QFont::Bold));
     int w = 0;
-    for (const char* t : {"OK", "FAILED", "SKIPPED"})
-        w = qMax(w, fm.horizontalAdvance(erp_tr(t)));
-    w = qMax(w, fm.horizontalAdvance(ExecutionResultsPanel::tr("RUNNING")));
+    for (const QString& t : {ExecutionResultsPanel::tr("OK"), ExecutionResultsPanel::tr("FAILED"),
+                             ExecutionResultsPanel::tr("SKIPPED"), ExecutionResultsPanel::tr("RUNNING")})
+        w = qMax(w, fm.horizontalAdvance(t));
     return qMax(56, w + 8);
 }
 
@@ -259,7 +255,7 @@ QString erp_scalar_text(const QString& key, const QJsonValue& v) {
     if (v.isDouble())
         return erp_format_number(key, v.toDouble());
     if (v.isBool())
-        return v.toBool() ? erp_tr("Yes") : erp_tr("No");
+        return v.toBool() ? ExecutionResultsPanel::tr("Yes") : ExecutionResultsPanel::tr("No");
     if (v.isString())
         return v.toString();
     if (v.isNull() || v.isUndefined())
@@ -309,7 +305,7 @@ QTableWidgetItem* erp_cell(const QString& key, const QJsonValue& v) {
 // Two-column FIELD / VALUE table for scalars that are not headline numbers.
 QWidget* erp_fields_table(const QJsonObject& obj, const QStringList& keys) {
     auto* table = new ui::DataTable;
-    table->set_headers({erp_tr("FIELD"), erp_tr("VALUE")});
+    table->set_headers({ExecutionResultsPanel::tr("FIELD"), ExecutionResultsPanel::tr("VALUE")});
     table->setRowCount(keys.size());
     for (int r = 0; r < keys.size(); ++r) {
         auto* k = new QTableWidgetItem(erp_heading(keys[r]));
@@ -491,7 +487,7 @@ QWidget* erp_render_rows(const QJsonArray& rows, const QStringList& series_hint 
 
     const QStringList columns = erp_row_columns(rows);
     if (columns.isEmpty()) {
-        vl->addWidget(erp_label(erp_tr("No rows"), "resultDim"));
+        vl->addWidget(erp_label(ExecutionResultsPanel::tr("No rows"), "resultDim"));
         return box;
     }
     if (QWidget* chart = erp_series_chart(rows, columns, series_hint))
@@ -518,7 +514,7 @@ QWidget* erp_render_rows(const QJsonArray& rows, const QStringList& series_hint 
     erp_fit_table_height(table, shown);
     vl->addWidget(table);
     if (shown < total)
-        vl->addWidget(erp_label(erp_tr("Showing %1 of %2 rows (newest first) — COPY has them all")
+        vl->addWidget(erp_label(ExecutionResultsPanel::tr("Showing %1 of %2 rows (newest first) — COPY has them all")
                                     .arg(shown)
                                     .arg(total),
                                 "resultDim"));
@@ -540,7 +536,7 @@ QWidget* erp_render_value(const QJsonValue& v, const QString& node_type, int dep
     if (v.isArray()) {
         const QJsonArray arr = v.toArray();
         if (arr.isEmpty())
-            return erp_label(erp_tr("No output (empty list)"), "resultDim");
+            return erp_label(ExecutionResultsPanel::tr("No output (empty list)"), "resultDim");
         bool objects = true, numbers = true;
         for (const QJsonValue& e : arr) {
             objects = objects && e.isObject();
@@ -553,7 +549,7 @@ QWidget* erp_render_value(const QJsonValue& v, const QString& node_type, int dep
             chart->set_x_is_time(false);
             chart->set_show_mode_buttons(false);
             ui::TimeSeriesChart::SeriesSpec spec;
-            spec.name = erp_tr("Value");
+            spec.name = ExecutionResultsPanel::tr("Value");
             for (int i = 0; i < arr.size(); ++i)
                 spec.points.append(QPointF(i, arr[i].toDouble()));
             chart->add_series(spec);
@@ -565,14 +561,14 @@ QWidget* erp_render_value(const QJsonValue& v, const QString& node_type, int dep
         for (int i = 0; i < arr.size() && i < 50; ++i)
             lines << QStringLiteral("• ") + erp_scalar_text(QString(), arr[i]);
         if (arr.size() > 50)
-            lines << erp_tr("… %1 more").arg(arr.size() - 50);
+            lines << ExecutionResultsPanel::tr("… %1 more").arg(arr.size() - 50);
         auto* l = erp_label(lines.join(QLatin1Char('\n')), "resultValue");
         l->setWordWrap(true);
         l->setTextInteractionFlags(Qt::TextSelectableByMouse);
         return l;
     }
     if (v.isNull() || v.isUndefined())
-        return erp_label(erp_tr("No output"), "resultDim");
+        return erp_label(ExecutionResultsPanel::tr("No output"), "resultDim");
     auto* l = erp_label(erp_scalar_text(QString(), v), "resultValue");
     l->setWordWrap(true);
     l->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -619,7 +615,7 @@ QWidget* erp_render_object(const QJsonObject& obj_in, const QString& node_type, 
 
     // Results Display: its data under its label (label / data / display are bookkeeping).
     if (node_type == QLatin1String("output.results_display") && obj.contains(QStringLiteral("data"))) {
-        auto* card = new ui::Card(obj.value(QStringLiteral("label")).toString(erp_tr("Output")));
+        auto* card = new ui::Card(obj.value(QStringLiteral("label")).toString(ExecutionResultsPanel::tr("Output")));
         card->content_layout()->addWidget(erp_render_value(obj.value(QStringLiteral("data")), QString(), depth));
         vl->addWidget(card);
         return box;
@@ -659,7 +655,7 @@ QWidget* erp_render_object(const QJsonObject& obj_in, const QString& node_type, 
         if (!it.key().endsWith(QLatin1String("_passed")) || !it.value().isBool())
             continue;
         const bool pass = it.value().toBool();
-        auto* badge = erp_label(pass ? erp_tr("PASS") : erp_tr("FAIL"), "resultGate");
+        auto* badge = erp_label(pass ? ExecutionResultsPanel::tr("PASS") : ExecutionResultsPanel::tr("FAIL"), "resultGate");
         badge->setProperty("state", pass ? "ok" : "error");
         vl->addWidget(badge, 0, Qt::AlignLeft);
         consumed.insert(it.key());
@@ -722,7 +718,7 @@ QWidget* erp_render_object(const QJsonObject& obj_in, const QString& node_type, 
         vl->addWidget(donut);
         QStringList wkeys = w.keys();
         auto* wt = new ui::DataTable;
-        wt->set_headers({erp_tr("SYMBOL"), erp_tr("WEIGHT")});
+        wt->set_headers({ExecutionResultsPanel::tr("SYMBOL"), ExecutionResultsPanel::tr("WEIGHT")});
         wt->setRowCount(wkeys.size());
         for (int r = 0; r < wkeys.size(); ++r) {
             wt->setItem(r, 0, new QTableWidgetItem(wkeys[r]));
@@ -791,7 +787,7 @@ QWidget* erp_render_object(const QJsonObject& obj_in, const QString& node_type, 
         vl->addWidget(erp_fields_table(obj, scalars));
 
     if (vl->count() == 0)
-        vl->addWidget(erp_label(erp_tr("No output"), "resultDim"));
+        vl->addWidget(erp_label(ExecutionResultsPanel::tr("No output"), "resultDim"));
     return box;
 }
 
@@ -801,10 +797,10 @@ QWidget* erp_raw_toggle(const QJsonValue& output) {
     auto* vl = new QVBoxLayout(box);
     vl->setContentsMargins(0, 0, 0, 0);
     vl->setSpacing(2);
-    auto* btn = new QPushButton(erp_tr("RAW ▸"));
+    auto* btn = new QPushButton(ExecutionResultsPanel::tr("RAW ▸"));
     btn->setObjectName(QStringLiteral("erpLinkBtn"));
     btn->setCursor(Qt::PointingHandCursor);
-    btn->setToolTip(erp_tr("Show the node's raw JSON output"));
+    btn->setToolTip(ExecutionResultsPanel::tr("Show the node's raw JSON output"));
     auto* raw = new QPlainTextEdit;
     raw->setObjectName(QStringLiteral("resultRaw"));
     raw->setReadOnly(true);
@@ -822,11 +818,12 @@ QWidget* erp_raw_toggle(const QJsonValue& output) {
             QString text = output.isObject() ? QString::fromUtf8(QJsonDocument(output.toObject()).toJson(QJsonDocument::Indented))
                                              : QString::fromUtf8(QJsonDocument(output.toArray()).toJson(QJsonDocument::Indented));
             if (text.size() > kErpRawChars)
-                text = text.left(kErpRawChars) + QStringLiteral("\n… ") + erp_tr("(truncated — COPY has the full output)");
+                text = text.left(kErpRawChars) + QStringLiteral("\n… ") +
+                       ExecutionResultsPanel::tr("(truncated — COPY has the full output)");
             raw->setPlainText(text);
         }
         raw->setVisible(show);
-        btn->setText(show ? erp_tr("RAW ▾") : erp_tr("RAW ▸"));
+        btn->setText(show ? ExecutionResultsPanel::tr("RAW ▾") : ExecutionResultsPanel::tr("RAW ▸"));
     });
     return box;
 }
@@ -836,14 +833,16 @@ QWidget* erp_result_card(const NodeExecutionResult& result, const QString& node_
     // The executor marks a node that never ran (branch not taken / gate not passed) with _skipped.
     const bool skipped = ok && result.output.isObject() && result.output.toObject().value("_skipped").toBool(false);
     const QString state = !ok ? QStringLiteral("error") : skipped ? QStringLiteral("skipped") : QStringLiteral("ok");
-    const QString badge = !ok ? erp_tr("FAILED") : skipped ? erp_tr("SKIPPED") : erp_tr("OK");
+    const QString badge = !ok     ? ExecutionResultsPanel::tr("FAILED")
+                          : skipped ? ExecutionResultsPanel::tr("SKIPPED")
+                                    : ExecutionResultsPanel::tr("OK");
     const QString title = node_label.isEmpty() ? result.node_id.left(8) + "…" : node_label;
 
     auto* card = erp_make_card(state, badge, title, result.node_id, skipped ? QString() : erp_duration(result.duration_ms));
     auto* vl = qobject_cast<QVBoxLayout*>(card->layout());
 
     if (!ok) {
-        auto* err = erp_label(result.error.isEmpty() ? erp_tr("Unknown error") : result.error, "resultError");
+        auto* err = erp_label(result.error.isEmpty() ? ExecutionResultsPanel::tr("Unknown error") : result.error, "resultError");
         err->setWordWrap(true);
         err->setTextInteractionFlags(Qt::TextSelectableByMouse);
         vl->addWidget(err);
@@ -853,10 +852,11 @@ QWidget* erp_result_card(const NodeExecutionResult& result, const QString& node_
     if (skipped) {
         // A node may say why it stopped the flow (a Price Alert whose condition is not met).
         const QString reason = result.output.toObject().value("reason").toString();
-        auto* val = erp_label(reason.isEmpty() ? erp_tr("Did not run — an upstream branch or gate did not let data "
-                                                        "through")
-                                               : erp_tr("Not triggered — %1").arg(reason),
-                              "resultDim");
+        auto* val = erp_label(
+            reason.isEmpty()
+                ? ExecutionResultsPanel::tr("Did not run — an upstream branch or gate did not let data through")
+                : ExecutionResultsPanel::tr("Not triggered — %1").arg(reason),
+            "resultDim");
         val->setWordWrap(true);
         vl->addWidget(val);
         return card;
@@ -866,8 +866,9 @@ QWidget* erp_result_card(const NodeExecutionResult& result, const QString& node_
     if (result.output.isObject()) {
         const QString mode = result.output.toObject().value(QStringLiteral("mode")).toString();
         if (node_type.startsWith(QLatin1String("trading.")) && !mode.isEmpty()) {
-            auto* m = erp_label(mode.toUpper() == QLatin1String("LIVE") ? erp_tr("LIVE — real broker order")
-                                                                        : erp_tr("PAPER — simulated"),
+            auto* m = erp_label(mode.toUpper() == QLatin1String("LIVE")
+                                    ? ExecutionResultsPanel::tr("LIVE — real broker order")
+                                    : ExecutionResultsPanel::tr("PAPER — simulated"),
                                 "resultGate");
             m->setProperty("state", mode.toUpper() == QLatin1String("LIVE") ? "error" : "ok");
             vl->addWidget(m, 0, Qt::AlignLeft);
@@ -877,7 +878,8 @@ QWidget* erp_result_card(const NodeExecutionResult& result, const QString& node_
     vl->addWidget(erp_render_value(result.output, node_type, 1));
     if (result.output.isObject() && result.output.toObject().contains(QStringLiteral("exec_ms")))
         vl->addWidget(erp_label(
-            erp_tr("Agent ran in %1").arg(erp_duration(result.output.toObject().value(QStringLiteral("exec_ms")).toInt())),
+            ExecutionResultsPanel::tr("Agent ran in %1")
+                .arg(erp_duration(result.output.toObject().value(QStringLiteral("exec_ms")).toInt())),
             "resultDim"));
     if ((result.output.isObject() && !result.output.toObject().isEmpty()) ||
         (result.output.isArray() && !result.output.toArray().isEmpty()))

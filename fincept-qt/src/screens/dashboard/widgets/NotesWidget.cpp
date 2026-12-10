@@ -267,7 +267,7 @@ void NotesWidget::refresh_data() {
 
         if (!note.priority.isEmpty()) {
             auto* prio = new QLabel(QStringLiteral("●"));
-            prio->setToolTip(QStringLiteral("Priority: ") + note.priority);
+            prio->setToolTip(tr("Priority: %1").arg(note.priority));
             prio->setStyleSheet(
                 QString("color:%1;font-size:" + fincept::ui::fonts::px(-5) + "px;background:transparent;").arg(priority_color(note.priority)));
             bot->addWidget(prio);

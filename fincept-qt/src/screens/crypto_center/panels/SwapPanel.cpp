@@ -513,7 +513,7 @@ void SwapPanel::showEvent(QShowEvent* e) {
     }
     resubscribe_prices();
     show_slippage();
-    route_label_->setText(QStringLiteral("PumpSwap (auto)"));
+    route_label_->setText(tr("PumpSwap (auto)"));
 }
 
 void SwapPanel::hideEvent(QHideEvent* e) {
@@ -867,13 +867,13 @@ void SwapPanel::recompute_estimate() {
     const QString to_sym = resolve_symbol(to_mint_);
     const int dp = is_native_sol(to_mint_) ? 6 : (is_fncpt(to_mint_) ? 2 : 4);
     // The trade's value: amount × the FROM token's spot price, which the feed quotes in USD.
-    const QString out_text = QStringLiteral("≈ %1 %2  (min %3 · ~%4)")
+    const QString out_text = tr("≈ %1 %2  (min %3 · ~%4)")
                                  .arg(swp_format_token(est_out_mid, dp))
                                  .arg(to_sym)
                                  .arg(swp_format_token(est_out_min, dp))
                                  .arg(cc_fmt::money(est_usd, QStringLiteral("USD")));
     out_amount_label_->setText(out_text);
-    route_label_->setText(QStringLiteral("PumpSwap (auto)"));
+    route_label_->setText(tr("PumpSwap (auto)"));
     impact_label_->setText(tr("set by PumpSwap; capped by slippage"));
     show_slippage();
 
@@ -1222,7 +1222,7 @@ void SwapPanel::on_swap_clicked() {
                 summary.title = QObject::tr("SWAP");
                 summary.lede = QObject::tr("Approve in your wallet to forward this transaction "
                                            "to the network. The terminal does not hold any funds.");
-                summary.rows.append({QObject::tr("ROUTE"), QStringLiteral("PumpSwap (pool=auto)"), true});
+                summary.rows.append({QObject::tr("ROUTE"), SwapPanel::tr("PumpSwap (pool=auto)"), true});
                 if (buying_fncpt) {
                     summary.rows.append(
                         {QObject::tr("YOU PAY"), QStringLiteral("%1 SOL").arg(swp_format_token(ui_amount, 6)), true});
@@ -1356,7 +1356,7 @@ void SwapPanel::on_swap_clicked() {
                         return;
                     self->set_busy(false);
                     self->status_label_->setTextFormat(Qt::PlainText);
-                    self->status_label_->setText(self->tr("Cancelled."));
+                    self->status_label_->setText(SwapPanel::tr("Cancelled."));
                 });
                 dlg->setAttribute(Qt::WA_DeleteOnClose);
                 dlg->open();

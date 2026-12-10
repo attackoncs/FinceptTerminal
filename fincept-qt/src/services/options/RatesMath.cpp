@@ -2,6 +2,8 @@
 
 #include "services/options/OptionModels.h"
 
+#include <QCoreApplication>
+
 #include <algorithm>
 #include <cmath>
 
@@ -256,7 +258,9 @@ SwaptionResult rm_swaption(const ZeroCurve& c, double expiry, double tenor, doub
     out.forward_rate = s.par_rate;
     out.payments = s.payments;
     if (!(s.annuity > 0) || !(tenor > 0)) {
-        out.message = "The swap has no payments: check the expiry and the tenor.";
+        out.message =
+            QCoreApplication::translate("RatesMath", "The swap has no payments: check the expiry and the tenor.")
+                .toStdString();
         return out;
     }
     const double F = s.par_rate;
@@ -277,7 +281,10 @@ SwaptionResult rm_swaption(const ZeroCurve& c, double expiry, double tenor, doub
         return out;
     }
     if (!(F > 0) || !(k > 0)) {
-        out.message = "Black-76 needs a positive forward swap rate and strike; use the Bachelier (normal) model.";
+        out.message = QCoreApplication::translate(
+                          "RatesMath",
+                          "Black-76 needs a positive forward swap rate and strike; use the Bachelier (normal) model.")
+                          .toStdString();
         return out;
     }
     const models::Greeks g = models::black76_full(payer, F, k, T, 0.0, std::max(vol, 0.0));
@@ -351,14 +358,16 @@ BondCurveResult bond_on_curve(const ZeroCurve& c, const BondSpec& b, double z) {
 SpreadSolve z_spread(const ZeroCurve& c, const BondSpec& b, double dirty_price) {
     SpreadSolve out;
     if (!(dirty_price > 0)) {
-        out.message = "Enter a positive market price.";
+        out.message = QCoreApplication::translate("RatesMath", "Enter a positive market price.").toStdString();
         return out;
     }
     std::vector<double> t, cf;
     double prev = 0;
     rm_bond_flows(b, &t, &cf, &prev);
     if (t.empty() || c.empty()) {
-        out.message = "The bond has no cash flows left or no curve is loaded.";
+        out.message =
+            QCoreApplication::translate("RatesMath", "The bond has no cash flows left or no curve is loaded.")
+                .toStdString();
         return out;
     }
     // f(z) = price(z) − target is decreasing in z. Bracket, then bisection with a secant step.
@@ -378,7 +387,10 @@ SpreadSolve z_spread(const ZeroCurve& c, const BondSpec& b, double dirty_price) 
         fhi = f(hi);
     }
     if (!(flo >= 0 && fhi <= 0)) {
-        out.message = "No spread over the curve reprices this price: check the price, the coupon and the maturity.";
+        out.message = QCoreApplication::translate(
+                          "RatesMath",
+                          "No spread over the curve reprices this price: check the price, the coupon and the maturity.")
+                          .toStdString();
         return out;
     }
     for (int it = 0; it < 200; ++it) {
@@ -415,7 +427,8 @@ double asset_swap_spread(const ZeroCurve& c, const BondSpec& b, double market_di
 CarryResult futures_carry(const CarryInputs& in) {
     CarryResult out;
     if (!(in.spot > 0) || !(in.years > 0)) {
-        out.message = "Spot and the time to delivery must be positive.";
+        out.message =
+            QCoreApplication::translate("RatesMath", "Spot and the time to delivery must be positive.").toStdString();
         return out;
     }
     for (const CashFlowAt& f : in.income)
@@ -423,7 +436,9 @@ CarryResult futures_carry(const CarryInputs& in) {
             out.pv_income += f.amount * std::exp(-in.rate * f.time);
     const double base = in.spot - out.pv_income;
     if (!(base > 0)) {
-        out.message = "The income is worth more than the spot price: check the amounts.";
+        out.message = QCoreApplication::translate("RatesMath",
+                                                  "The income is worth more than the spot price: check the amounts.")
+                          .toStdString();
         return out;
     }
     const double T = in.years;

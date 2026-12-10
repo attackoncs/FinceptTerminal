@@ -3,6 +3,7 @@
 #include "services/workflow/ExpressionEngine.h"
 #include "services/workflow/NodeRegistry.h"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -107,18 +108,22 @@ void json_value_to_xml(QXmlStreamWriter& w, const QString& name, const QJsonValu
 void register_data_format_nodes(NodeRegistry& registry) {
     registry.register_type({
         .type_id = "format.json",
-        .display_name = "JSON",
-        .category = "Data Format",
-        .description = "Parse, stringify, or query JSON data",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "JSON"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Format"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Parse, stringify, or query JSON data"),
         .icon_text = "{}",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"operation", "Operation", "select", "parse", {"parse", "stringify", "query"}, ""},
-                {"query", "JSON Path", "string", "$", {}, "JSONPath query (for query operation)"},
+                {"operation", QCoreApplication::translate("WorkflowNodes", "Operation"), "select", "parse",
+                 {"parse", "stringify", "query"}, ""},
+                {"query", QCoreApplication::translate("WorkflowNodes", "JSON Path"), "string", "$", {},
+                 QCoreApplication::translate("WorkflowNodes", "JSONPath query (for query operation)")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -177,12 +182,12 @@ void register_data_format_nodes(NodeRegistry& registry) {
                         raw = obj.value("text").toString(obj.value("json_string").toString());
                     }
                     if (raw.isEmpty()) {
-                        cb(false, {}, "format.json parse: no string input to parse");
+                        cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.json parse: no string input to parse"));
                         return;
                     }
                     auto doc = QJsonDocument::fromJson(raw.toUtf8());
                     if (doc.isNull()) {
-                        cb(false, {}, "format.json parse: invalid JSON");
+                        cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.json parse: invalid JSON"));
                         return;
                     }
                     cb(true, doc.isObject() ? QJsonValue(doc.object()) : QJsonValue(doc.array()), {});
@@ -203,7 +208,7 @@ void register_data_format_nodes(NodeRegistry& registry) {
                         path = path.mid(1);
 
                     if (!input.isObject() && !input.isArray()) {
-                        cb(false, {}, "format.json query: input must be an object or array");
+                        cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.json query: input must be an object or array"));
                         return;
                     }
                     const QJsonValue found = ExpressionEngine::resolve_path(input, path);
@@ -220,17 +225,20 @@ void register_data_format_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "format.xml",
-        .display_name = "XML",
-        .category = "Data Format",
-        .description = "Parse or generate XML data",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "XML"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Format"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Parse or generate XML data"),
         .icon_text = "{}",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Data In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Data In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"operation", "Operation", "select", "parse", {"parse", "generate"}, ""},
+                {"operation", QCoreApplication::translate("WorkflowNodes", "Operation"), "select", "parse",
+                 {"parse", "generate"}, ""},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -241,7 +249,7 @@ void register_data_format_nodes(NodeRegistry& registry) {
                 if (op == "generate") {
                     // JSON → XML string.
                     if (!input.isObject() && !input.isArray()) {
-                        cb(false, {}, "format.xml generate: input must be an object or array");
+                        cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.xml generate: input must be an object or array"));
                         return;
                     }
                     QString xml_out;
@@ -276,7 +284,7 @@ void register_data_format_nodes(NodeRegistry& registry) {
                     raw = obj.value("xml").toString(obj.value("text").toString());
                 }
                 if (raw.trimmed().isEmpty()) {
-                    cb(false, {}, "format.xml parse: no XML string input to parse");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.xml parse: no XML string input to parse"));
                     return;
                 }
                 QXmlStreamReader xml(raw);
@@ -284,8 +292,9 @@ void register_data_format_nodes(NodeRegistry& registry) {
                 }
                 if (xml.hasError() || xml.atEnd()) {
                     cb(false, {},
-                       xml.hasError() ? QString("format.xml parse: %1").arg(xml.errorString())
-                                      : QStringLiteral("format.xml parse: no root element"));
+                       xml.hasError()
+                           ? QCoreApplication::translate("WorkflowNodes", "format.xml parse: %1").arg(xml.errorString())
+                           : QCoreApplication::translate("WorkflowNodes", "format.xml parse: no root element"));
                     return;
                 }
                 const QString root_name = xml.name().toString();
@@ -298,46 +307,56 @@ void register_data_format_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "format.html_extract",
-        .display_name = "HTML Extract",
-        .category = "Data Format",
-        .description = "Extract data from HTML using CSS selectors",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "HTML Extract"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Format"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Extract data from HTML using CSS selectors"),
         .icon_text = "{}",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "HTML In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "HTML In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
                 // Simple selectors only: the LAST part of "div.price > span" is matched (tag,
                 // .class, #id); ancestor parts are not checked.
-                {"selector", "Selector", "string", "", {}, "tag, .class, #id or tag.class (e.g. span.price)", true},
-                {"attribute", "Extract", "string", "text", {}, "text, html, or an attribute name (href, src, ...)"},
+                {"selector", QCoreApplication::translate("WorkflowNodes", "Selector"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "tag, .class, #id or tag.class (e.g. span.price)"), true},
+                {"attribute", QCoreApplication::translate("WorkflowNodes", "Extract"), "string", "text", {},
+                 QCoreApplication::translate("WorkflowNodes", "text, html, or an attribute name (href, src, ...)")},
             },
         .execute = nullptr,
     });
 
     registry.register_type({
         .type_id = "format.compare_datasets",
-        .display_name = "Compare Datasets",
-        .category = "Data Format",
-        .description = "Compare two datasets and find differences",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Compare Datasets"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Format"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Compare two datasets and find differences"),
         .icon_text = "{}",
         .accent_color = "#0891b2",
         .version = 1,
         .inputs =
             {
-                {"input_a", "Dataset A", PortDirection::Input, ConnectionType::Main},
-                {"input_b", "Dataset B", PortDirection::Input, ConnectionType::Main},
+                {"input_a", QCoreApplication::translate("WorkflowNodes", "Dataset A"), PortDirection::Input,
+                 ConnectionType::Main},
+                {"input_b", QCoreApplication::translate("WorkflowNodes", "Dataset B"), PortDirection::Input,
+                 ConnectionType::Main},
             },
         .outputs =
             {
-                {"output_added", "Added", PortDirection::Output, ConnectionType::Main},
-                {"output_removed", "Removed", PortDirection::Output, ConnectionType::Main},
-                {"output_changed", "Changed", PortDirection::Output, ConnectionType::Main},
+                {"output_added", QCoreApplication::translate("WorkflowNodes", "Added"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_removed", QCoreApplication::translate("WorkflowNodes", "Removed"), PortDirection::Output,
+                 ConnectionType::Main},
+                {"output_changed", QCoreApplication::translate("WorkflowNodes", "Changed"), PortDirection::Output,
+                 ConnectionType::Main},
             },
         .parameters =
             {
-                {"key_field", "Key Field", "string", "id", {}, "Field to match records by"},
+                {"key_field", QCoreApplication::translate("WorkflowNodes", "Key Field"), "string", "id", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field to match records by")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
@@ -405,25 +424,28 @@ void register_data_format_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "format.csv_parse",
-        .display_name = "CSV Parse",
-        .category = "Data Format",
-        .description = "Parse CSV string to structured data",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "CSV Parse"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Format"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Parse CSV string to structured data"),
         .icon_text = "{}",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "CSV In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "CSV In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"delimiter", "Delimiter", "select", ",", {",", ";", "\\t", "|"}, ""},
-                {"has_header", "Has Header Row", "boolean", true, {}, ""},
+                {"delimiter", QCoreApplication::translate("WorkflowNodes", "Delimiter"), "select", ",",
+                 {",", ";", "\\t", "|"}, ""},
+                {"has_header", QCoreApplication::translate("WorkflowNodes", "Has Header Row"), "boolean", true, {}, ""},
                 // "Encoding" was offered and never read: the input already arrives as text.
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 if (inputs.isEmpty()) {
-                    cb(false, {}, "format.csv_parse: no input");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.csv_parse: no input"));
                     return;
                 }
 
@@ -436,7 +458,7 @@ void register_data_format_nodes(NodeRegistry& registry) {
                     csv_text = input.toObject().value("text").toString(input.toObject().value("content").toString());
                 }
                 if (csv_text.isEmpty()) {
-                    cb(false, {}, "format.csv_parse: empty or non-string input");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.csv_parse: empty or non-string input"));
                     return;
                 }
 
@@ -518,32 +540,38 @@ void register_data_format_nodes(NodeRegistry& registry) {
 
     registry.register_type({
         .type_id = "format.regex_extract",
-        .display_name = "Regex Extract",
-        .category = "Data Format",
-        .description = "Extract data using regular expression patterns",
+        .display_name = QCoreApplication::translate("WorkflowNodes", "Regex Extract"),
+        .category = QCoreApplication::translate("WorkflowNodes", "Data Format"),
+        .description = QCoreApplication::translate("WorkflowNodes", "Extract data using regular expression patterns"),
         .icon_text = "{}",
         .accent_color = "#0891b2",
         .version = 1,
-        .inputs = {{"input_0", "Text In", PortDirection::Input, ConnectionType::Main}},
-        .outputs = {{"output_main", "Main", PortDirection::Output, ConnectionType::Main}},
+        .inputs = {{"input_0", QCoreApplication::translate("WorkflowNodes", "Text In"), PortDirection::Input,
+                    ConnectionType::Main}},
+        .outputs = {{"output_main", QCoreApplication::translate("WorkflowNodes", "Main"), PortDirection::Output,
+                     ConnectionType::Main}},
         .parameters =
             {
-                {"pattern", "Regex Pattern", "string", "", {}, "e.g. (\\d+\\.\\d+)", true},
-                {"field", "Source Field", "string", "text", {}, "Field containing text"},
-                {"group", "Capture Group", "number", 0, {}, "0=full match, 1+=groups"},
-                {"all_matches", "All Matches", "boolean", false, {}, "Return all matches as array"},
+                {"pattern", QCoreApplication::translate("WorkflowNodes", "Regex Pattern"), "string", "", {},
+                 QCoreApplication::translate("WorkflowNodes", "e.g. (\\d+\\.\\d+)"), true},
+                {"field", QCoreApplication::translate("WorkflowNodes", "Source Field"), "string", "text", {},
+                 QCoreApplication::translate("WorkflowNodes", "Field containing text")},
+                {"group", QCoreApplication::translate("WorkflowNodes", "Capture Group"), "number", 0, {},
+                 QCoreApplication::translate("WorkflowNodes", "0=full match, 1+=groups")},
+                {"all_matches", QCoreApplication::translate("WorkflowNodes", "All Matches"), "boolean", false, {},
+                 QCoreApplication::translate("WorkflowNodes", "Return all matches as array")},
             },
         .execute =
             [](const QJsonObject& params, const QVector<QJsonValue>& inputs,
                std::function<void(bool, QJsonValue, QString)> cb) {
                 if (inputs.isEmpty()) {
-                    cb(false, {}, "format.regex_extract: no input");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.regex_extract: no input"));
                     return;
                 }
 
                 QString pattern_str = params.value("pattern").toString();
                 if (pattern_str.isEmpty()) {
-                    cb(false, {}, "format.regex_extract: pattern is required");
+                    cb(false, {}, QCoreApplication::translate("WorkflowNodes", "format.regex_extract: pattern is required"));
                     return;
                 }
 
@@ -570,7 +598,9 @@ void register_data_format_nodes(NodeRegistry& registry) {
                         }
                     }
                     if (fv.isUndefined()) {
-                        cb(false, {}, QString("format.regex_extract: field '%1' not found in the input").arg(field));
+                        cb(false, {},
+                           QCoreApplication::translate("WorkflowNodes", "format.regex_extract: field '%1' not found in the input")
+                               .arg(field));
                         return;
                     }
                     source_text = fv.isString() ? fv.toString() : ExpressionEngine::value_to_string(fv);
@@ -578,7 +608,9 @@ void register_data_format_nodes(NodeRegistry& registry) {
 
                 QRegularExpression re(pattern_str);
                 if (!re.isValid()) {
-                    cb(false, {}, "format.regex_extract: invalid regex: " + re.errorString());
+                    cb(false, {},
+                       QCoreApplication::translate("WorkflowNodes", "format.regex_extract: invalid regex: %1")
+                           .arg(re.errorString()));
                     return;
                 }
 

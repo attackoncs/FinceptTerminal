@@ -8,6 +8,7 @@
 #include "services/harness/adapters/AdapterSupport.h"
 #include "services/harness/parsers/AcpUpdateParser.h"
 
+#include <QCoreApplication>
 #include <QRegularExpression>
 
 namespace fincept::harness {
@@ -26,12 +27,14 @@ using namespace grok_adapter_detail;
 
 GrokAdapter::GrokAdapter() {
     desc_.id = QStringLiteral("grok");
-    desc_.display_name = QStringLiteral("Grok Build");
+    desc_.display_name = QCoreApplication::translate("GrokAdapter", "Grok Build");
     desc_.vendor = QStringLiteral("xAI");
     desc_.install_url = QStringLiteral("https://x.ai");
     desc_.docs_url = QStringLiteral("https://x.ai");
-    desc_.signin_hint = QStringLiteral("Run `grok login` in a terminal (on a remote or headless machine: "
-                                       "`grok login --device-auth`).");
+    desc_.signin_hint = QCoreApplication::translate(
+        "GrokAdapter",
+        "Run `grok login` in a terminal (on a remote or headless machine: "
+        "`grok login --device-auth`).");
     desc_.signin_command = QStringLiteral("grok login");
     desc_.executable_names = {QStringLiteral("grok")};
     desc_.transport = Transport::PrintJsonl; // one process per run; each line is an ACP session update
@@ -55,7 +58,8 @@ GrokAdapter::GrokAdapter() {
     c.full_access = false;
     desc_.run_mcp_server_name = QString::fromLatin1(kMcpServerName); // "fincept_community" (EditionIdentity.h)
     desc_.beta = true;
-    desc_.beta_note = QStringLiteral("Written from grok --help; not yet checked against a recorded run");
+    desc_.beta_note =
+        QCoreApplication::translate("GrokAdapter", "Written from grok --help; not yet checked against a recorded run");
 }
 
 QStringList GrokAdapter::candidate_paths(const DetectContext& ctx) const {
@@ -92,13 +96,13 @@ AuthStatus GrokAdapter::parse_auth(int exit_code, const QByteArray& out, const Q
         a.state = AuthState::SignedOut; // "You are not authenticated." (grok 1.0.41, exit code 0)
     } else if (exit_code != 0) {
         a.state = AuthState::Error;
-        a.note = QStringLiteral("`grok models` exited with code %1.").arg(exit_code);
+        a.note = QCoreApplication::translate("GrokAdapter", "`grok models` exited with code %1.").arg(exit_code);
     } else if (text.contains(QLatin1String("Available models:"), Qt::CaseInsensitive)) {
         a.state = AuthState::SignedIn;
-        a.note = QStringLiteral("inferred from `grok models`");
+        a.note = QCoreApplication::translate("GrokAdapter", "inferred from `grok models`");
     } else {
         a.state = AuthState::Unknown;
-        a.note = QStringLiteral("The sign-in status could not be read.");
+        a.note = QCoreApplication::translate("GrokAdapter", "The sign-in status could not be read.");
     }
     return a;
 }
@@ -177,7 +181,8 @@ QVector<ModelInfo> GrokAdapter::builtin_models(const QString& version) const {
     a.id = QStringLiteral("grok-4.6");
     a.label = a.id;
     a.is_default = true;
-    a.description = QStringLiteral("Listed by grok %1").arg(QLatin1String(kGrokRecordedVersion));
+    a.description =
+        QCoreApplication::translate("GrokAdapter", "Listed by grok %1").arg(QLatin1String(kGrokRecordedVersion));
     ModelInfo b;
     b.id = QStringLiteral("grok-4.5");
     b.label = b.id;
@@ -195,47 +200,52 @@ QStringList GrokAdapter::efforts(const QString& model, const QString& version) c
 LaunchPlan GrokAdapter::build_command(const RunSpec& spec, const Installation& inst) const {
     LaunchPlan plan;
     if (spec.chat) {
-        plan.error = QStringLiteral("Chat calls through Grok Build are not available yet.");
+        plan.error = QCoreApplication::translate("GrokAdapter", "Chat calls through Grok Build are not available yet.");
         return plan;
     }
     if (spec.permission == PermissionMode::FullAccess) {
-        plan.error = QStringLiteral("Full access is not available for Grok Build runs.");
+        plan.error = QCoreApplication::translate("GrokAdapter", "Full access is not available for Grok Build runs.");
         return plan;
     }
     if (spec.mcp) {
-        plan.error = QStringLiteral("Grok Build has no per-run MCP option. Add the terminal's MCP server to Grok "
-                                    "Build under CONNECT, or run without terminal tools.");
+        plan.error = QCoreApplication::translate(
+            "GrokAdapter",
+            "Grok Build has no per-run MCP option. Add the terminal's MCP server to Grok "
+            "Build under CONNECT, or run without terminal tools.");
         return plan;
     }
     if (!spec.effort.isEmpty()) {
-        plan.error = QStringLiteral("Grok Build does not list its reasoning-effort values, so none can be chosen.");
+        plan.error = QCoreApplication::translate(
+            "GrokAdapter", "Grok Build does not list its reasoning-effort values, so none can be chosen.");
         return plan;
     }
     if (!spec.json_schema.isEmpty()) {
-        plan.error = QStringLiteral("A response schema is not available for Grok Build runs.");
+        plan.error = QCoreApplication::translate("GrokAdapter", "A response schema is not available for Grok Build runs.");
         return plan;
     }
     if (spec.prompt.trimmed().isEmpty()) {
-        plan.error = QStringLiteral("The prompt is empty.");
+        plan.error = QCoreApplication::translate("GrokAdapter", "The prompt is empty.");
         return plan;
     }
     if (!spec.model.isEmpty() && !gad_sup::valid_model_id(spec.model)) {
-        plan.error = QStringLiteral("The model name “%1” is not valid.").arg(spec.model.left(60));
+        plan.error =
+            QCoreApplication::translate("GrokAdapter", "The model name “%1” is not valid.").arg(spec.model.left(60));
         return plan;
     }
     if (!spec.resume_session_id.isEmpty() && !gad_sup::valid_session_id(spec.resume_session_id)) {
-        plan.error = QStringLiteral("The session id to resume is not valid.");
+        plan.error = QCoreApplication::translate("GrokAdapter", "The session id to resume is not valid.");
         return plan;
     }
     if (spec.max_turns < 0 || spec.max_turns > gad_cad::kRunMaxTurnsLimit) {
-        plan.error = QStringLiteral("The turn limit must be between 1 and %1.").arg(gad_cad::kRunMaxTurnsLimit);
+        plan.error = QCoreApplication::translate("GrokAdapter", "The turn limit must be between 1 and %1.")
+                         .arg(gad_cad::kRunMaxTurnsLimit);
         return plan;
     }
 
     const bool through_cmd = inst.via == Installation::CmdShim;
     QString rules = through_cmd ? gad_cad::cmd_safe_text(spec.system_prompt) : spec.system_prompt;
     if (rules.size() > gad_sup::kArgvTextBudgetChars) {
-        plan.error = QStringLiteral("The run's system prompt is too long for a command line.");
+        plan.error = QCoreApplication::translate("GrokAdapter", "The run's system prompt is too long for a command line.");
         return plan;
     }
     rules = gad_sup::argv_text(rules);
@@ -248,7 +258,7 @@ LaunchPlan GrokAdapter::build_command(const RunSpec& spec, const Installation& i
     const bool via_file = through_cmd || spec.prompt.size() + rules.size() > gad_sup::kArgvTextBudgetChars;
     if (via_file) {
         if (spec.temp_dir.isEmpty()) {
-            plan.error = QStringLiteral("No folder was given for the run's prompt file.");
+            plan.error = QCoreApplication::translate("GrokAdapter", "No folder was given for the run's prompt file.");
             return plan;
         }
         TempFile file;
@@ -282,7 +292,7 @@ LaunchPlan GrokAdapter::mcp_config_for_run(const McpEndpoint& endpoint, const Ru
     Q_UNUSED(endpoint);
     Q_UNUSED(spec);
     LaunchPlan plan;
-    plan.error = QStringLiteral("Grok Build has no per-run MCP option.");
+    plan.error = QCoreApplication::translate("GrokAdapter", "Grok Build has no per-run MCP option.");
     return plan;
 }
 
@@ -313,9 +323,11 @@ std::optional<McpRegistration> GrokAdapter::mcp_registration(const McpEndpoint& 
                      QStringLiteral("http"),       endpoint.name,         endpoint.url,
                      QStringLiteral("-H"),         gad_sup::placeholder_bearer_header()};
     r.token_from_env = false;
-    r.note = QStringLiteral("Grok Build stores the token as a literal header, so the terminal cannot add it for you "
-                            "without putting the token on a command line. Run the command yourself (copying it fills "
-                            "in the token) and run it again whenever the token changes.");
+    r.note = QCoreApplication::translate(
+        "GrokAdapter",
+        "Grok Build stores the token as a literal header, so the terminal cannot add it for you "
+        "without putting the token on a command line. Run the command yourself (copying it fills "
+        "in the token) and run it again whenever the token changes.");
     return r;
 }
 
