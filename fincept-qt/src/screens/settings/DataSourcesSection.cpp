@@ -6,11 +6,13 @@
 #include "core/logging/Logger.h"
 #include "screens/settings/SettingsRowHelpers.h"
 #include "screens/settings/SettingsStyles.h"
+#include "services/equity/EquityResearchService.h"
 #include "storage/repositories/DataSourceRepository.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/EmptyState.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -147,6 +149,43 @@ QWidget* DataSourcesSection::build_content() {
     info->setStyleSheet(QString("color:%1;background:transparent;").arg(ui::colors::TEXT_SECONDARY()));
     vl->addWidget(info);
     vl->addSpacing(4);
+
+    {
+        using EquityService = services::equity::EquityResearchService;
+        using Provider = EquityService::MarketDataProvider;
+        auto& service = EquityService::instance();
+        auto* panel = make_panel(tr("EQUITY RESEARCH"));
+        auto* layout = qobject_cast<QVBoxLayout*>(panel->layout());
+        auto* row = new QHBoxLayout;
+        row->setContentsMargins(12, 4, 12, 0);
+        auto* label = new QLabel(tr("Overview data provider"), panel);
+        auto* provider = new QComboBox(panel);
+        label->setBuddy(provider);
+        provider->addItem(tr("Yahoo Finance"), static_cast<int>(Provider::Yahoo));
+        provider->addItem(tr("Massive (Polygon.io)"), static_cast<int>(Provider::Massive));
+        provider->setCurrentIndex(provider->findData(static_cast<int>(service.market_data_provider())));
+        row->addWidget(label);
+        row->addWidget(provider);
+        row->addStretch();
+        layout->addLayout(row);
+
+        auto* note = new QLabel(tr("Applies to quotes, price charts and company profiles. "
+                                   "Massive supports US listings and uses the Polygon.io key in Credentials. "
+                                   "Quote availability and history depend on your plan."), panel);
+        note->setWordWrap(true);
+        note->setContentsMargins(12, 0, 12, 8);
+        layout->addWidget(note);
+        connect(provider, &QComboBox::currentIndexChanged, panel, [panel, provider](int index) {
+            auto& equity = EquityService::instance();
+            const auto saved = equity.set_market_data_provider(static_cast<Provider>(provider->itemData(index).toInt()));
+            if (saved.is_err()) {
+                const QSignalBlocker blocker(provider);
+                provider->setCurrentIndex(provider->findData(static_cast<int>(equity.market_data_provider())));
+                QMessageBox::warning(panel, tr("Data Sources"), tr("Could not save the overview data provider."));
+            }
+        });
+        vl->addWidget(panel);
+    }
 
     // Stats strip
     auto result = DataSourceRepository::instance().list_all();

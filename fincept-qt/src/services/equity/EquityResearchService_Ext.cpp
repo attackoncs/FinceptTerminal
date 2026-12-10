@@ -291,26 +291,31 @@ void EquityResearchService::fetch_price_history(const QString& symbol, const QSt
         done(false, {}, tr("No symbol to download."));
         return;
     }
-    // Screens never call PythonRunner themselves (rule D1/P6): the CSV export dialog asks here.
-    run_python("yfinance_data.py", {"historical_period", sym, period, interval},
-               [this, sym, period, interval, done](bool ok, const QString& out) {
-                   if (!ok) {
-                       LOG_WARN("EquityResearch", QString("Price history export failed for %1 (%2/%3)")
-                                                      .arg(sym, period, interval));
-                       done(false, {}, out.trimmed().isEmpty() ? tr("The price history request failed.")
-                                                               : out.trimmed().left(300));
-                       return;
-                   }
-                   const QJsonDocument doc = QJsonDocument::fromJson(python::extract_json(out).toUtf8());
-                   if (doc.isObject() && doc.object().contains(QStringLiteral("error"))) {
-                       done(false, {}, doc.object().value(QStringLiteral("error")).toString());
-                       return;
-                   }
-                   QVector<Candle> candles = parse_candles(doc.array());
-                   std::sort(candles.begin(), candles.end(),
-                             [](const Candle& a, const Candle& b) { return a.timestamp < b.timestamp; });
-                   done(true, candles, {});
-               });
+    // CSV export and intraday charts share the selected provider.
+    const auto revision = market_data_revision_;
+    run_market_data({"historical_period", sym, period, interval},
+                    [this, sym, period, interval, revision, done](bool ok, const QString& out, const QString&) {
+                        if (revision != market_data_revision_) {
+                            done(false, {}, tr("The market data provider changed. Please retry."));
+                            return;
+                        }
+                        if (!ok) {
+                            LOG_WARN("EquityResearch", QString("Price history export failed for %1 (%2/%3)")
+                                                           .arg(sym, period, interval));
+                            done(false, {}, out.trimmed().isEmpty() ? tr("The price history request failed.")
+                                                                    : out.trimmed().left(300));
+                            return;
+                        }
+                        const QJsonDocument doc = QJsonDocument::fromJson(python::extract_json(out).toUtf8());
+                        if (doc.isObject() && doc.object().contains(QStringLiteral("error"))) {
+                            done(false, {}, doc.object().value(QStringLiteral("error")).toString());
+                            return;
+                        }
+                        QVector<Candle> candles = parse_candles(doc.array());
+                        std::sort(candles.begin(), candles.end(),
+                                  [](const Candle& a, const Candle& b) { return a.timestamp < b.timestamp; });
+                        done(true, candles, {});
+                    });
 }
 
 } // namespace fincept::services::equity

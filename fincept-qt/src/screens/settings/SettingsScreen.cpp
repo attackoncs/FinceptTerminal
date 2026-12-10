@@ -260,7 +260,7 @@ SettingsScreen::SettingsScreen(QWidget* parent) : QWidget(parent) {
              QStringLiteral("pin lock auto-lock timeout inactivity audit log attempts lockout minimize destructive "
                             "ai tools permissions"));
     make_btn(QStringLiteral("Data Sources"), 4,
-             QStringLiteral("connections connectors websocket rest sql providers enable disable delete bulk"));
+             QStringLiteral("connections connectors websocket rest sql providers enable disable delete bulk equity research overview yahoo finance massive polygon market data"));
     make_btn(QStringLiteral("LLM Config"), 5,
              QStringLiteral("ai model llm provider profile temperature max tokens system prompt tool rounds base url "
                             "fetch test connection mcp tools ") +

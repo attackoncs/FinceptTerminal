@@ -6,6 +6,10 @@ and forex data via the Polygon.io REST API.
 import sys
 import json
 import os
+import re
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import parse_qsl, urlsplit
+from zoneinfo import ZoneInfo
 import requests
 from typing import Dict, Any, Optional, List
 
@@ -33,11 +37,19 @@ def _make_request(endpoint: str, params: Dict = None) -> Any:
         response.raise_for_status()
         data = response.json()
     except requests.exceptions.RequestException as e:
-        return {"error": fc.request_error(SERVICE, e, KEY_ENV, API_KEY)}
+        error = {"error": fc.request_error(SERVICE, e, KEY_ENV, API_KEY)}
+        status = e.response.status_code if e.response is not None else None
+        if status == 429:
+            error["code"] = "rate_limited"
+        elif status == 404:
+            error["code"] = "not_found"
+        elif isinstance(e, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
+            error["code"] = "network"
+        return error
     except ValueError:
         return {"error": f"{SERVICE} returned a response that is not JSON"}
     # Polygon reports some failures (e.g. plan limits) as 200 + status "ERROR".
-    if isinstance(data, dict) and str(data.get("status", "")).upper() == "ERROR":
+    if isinstance(data, dict) and str(data.get("status", "")).upper() in {"ERROR", "NOT_AUTHORIZED", "NOT_FOUND"}:
         return {"error": f"{SERVICE}: {fc.scrub(data.get('error') or data.get('message') or 'request failed', API_KEY)}"}
     return data
 
@@ -74,6 +86,136 @@ def get_crypto_daily(ticker: str, date: str) -> Any:
     return _make_request(endpoint)
 
 
+# Equity Research consumes the same quote/info/candle JSON shape for every provider.
+_MASSIVE = "https://api.massive.com"
+_NO_DATA = {"error": "Massive returned no data for this symbol and request.", "code": "no_data"}
+_INTERVALS = {
+    "1m": (1, "minute"), "5m": (5, "minute"), "15m": (15, "minute"),
+    "30m": (30, "minute"), "1h": (1, "hour"),
+    "1d": (1, "day"), "1wk": (1, "week"), "1mo": (1, "month"),
+}
+_DAYS = {
+    "1d": 1, "5d": 5, "1mo": 31, "3mo": 92, "6mo": 183,
+    "1y": 365, "2y": 730, "5y": 1826, "10y": 3652,
+}
+
+
+def _research_ticker(symbol):
+    # Reject Yahoo venue suffixes, indices and currency/crypto pairs explicitly.
+    # US share classes such as BRK-B are represented as BRK.B at Massive.
+    ticker = symbol.upper().replace("-", ".")
+    if re.fullmatch(r"[A-Z][A-Z0-9]*(?:\.[AB])?", ticker):
+        return ticker
+    return None
+
+
+def _research_quote(symbol, ticker):
+    response = _make_request(f"{_MASSIVE}/v2/snapshot/locale/us/markets/stocks/tickers/{ticker}")
+    if "error" in response:
+        return response
+    snapshot = response.get("ticker") or {}
+    trade, minute = snapshot.get("lastTrade") or {}, snapshot.get("min") or {}
+    day, previous = snapshot.get("day") or {}, snapshot.get("prevDay") or {}
+    price = trade.get("p") or minute.get("c") or day.get("c")
+    timestamp = (trade.get("t") or 0) // 1_000_000_000 or (minute.get("t") or 0) // 1000
+    if not price:
+        # A cleared snapshot can still carry the last completed session.
+        price, timestamp = previous.get("c"), (previous.get("t") or 0) // 1000
+        day = {}
+    if not price:
+        return _NO_DATA
+    close = previous.get("c") or 0
+    change = price - close if close else 0
+    return {
+        "symbol": symbol, "price": price, "timestamp": timestamp,
+        "change": change, "change_percent": 100 * change / close if close else 0,
+        "open": day.get("o"), "high": day.get("h"), "low": day.get("l"),
+        "volume": day.get("v"), "previous_close": close,
+    }
+
+
+def _research_info(symbol, ticker):
+    response = _make_request(f"{_MASSIVE}/v3/reference/tickers/{ticker}")
+    if "error" in response:
+        return response
+    info = response.get("results") or {}
+    if not info:
+        return _NO_DATA
+    return {
+        "symbol": symbol, "company_name": info.get("name"), "description": info.get("description"),
+        "currency": (info.get("currency_name") or "").upper(), "exchange": info.get("primary_exchange"),
+        "website": info.get("homepage_url"), "industry": info.get("sic_description"),
+        "market_cap": info.get("market_cap"), "employees": info.get("total_employees"),
+        "shares_outstanding": info.get("weighted_shares_outstanding"),
+    }
+
+
+def _research_history(ticker, period, interval):
+    if interval not in _INTERVALS or (period not in _DAYS and period != "max"):
+        return {"error": "Unsupported Massive history period or interval."}
+    multiplier, timespan = _INTERVALS[interval]
+    today = date.today()
+    if timespan in ("minute", "hour"):
+        # Preserve the export dialog's 60-day intraday bound. Widen the initial
+        # 1D/5D request to cover weekends, then keep the latest available sessions.
+        cap = 60
+        lookback = {"1d": 7, "5d": 15}.get(period, min(_DAYS.get(period, cap), cap))
+        starts = [today - timedelta(days=lookback)]
+    elif period == "max":
+        # Retry with shorter ranges only when the plan rejects the requested timeframe.
+        starts = [date(1900, 1, 1), *(today - timedelta(days=days) for days in (7300, 3650, 1825, 729))]
+    else:
+        starts = [today - timedelta(days=_DAYS[period])]
+    for start in starts:
+        path = f"/v2/aggs/ticker/{ticker}/range/{multiplier}/{timespan}/{start}/{today}"
+        response = _make_request(_MASSIVE + path, {"adjusted": "true", "sort": "asc", "limit": 50000})
+        if "timeframe" not in response.get("error", "").lower():
+            break
+    rows = []
+    seen_cursors = set()
+    while True:
+        if "error" in response:
+            return response
+        rows.extend(response.get("results") or [])
+        if not response.get("next_url"):
+            break
+        next_url = urlsplit(response["next_url"])
+        cursor = dict(parse_qsl(next_url.query)).get("cursor")
+        if next_url.path != path or not cursor or cursor in seen_cursors:
+            return {"error": "Massive returned an invalid history cursor."}
+        seen_cursors.add(cursor)
+        response = _make_request(_MASSIVE + path, {"cursor": cursor})
+    if not rows:
+        return _NO_DATA
+    if period in ("1d", "5d") and timespan in ("minute", "hour"):
+        exchange_tz = ZoneInfo("America/New_York")
+        sessions = [
+            datetime.fromtimestamp(bar["t"] / 1000, timezone.utc).astimezone(exchange_tz).date()
+            for bar in rows
+        ]
+        keep = set(sorted(set(sessions))[-_DAYS[period]:])
+        rows = [bar for bar, session in zip(rows, sessions) if session in keep]
+    return [
+        {"timestamp": bar["t"] // 1000, "open": bar["o"], "high": bar["h"],
+         "low": bar["l"], "close": bar["c"], "volume": bar.get("v", 0)}
+        for bar in rows
+    ]
+
+
+def _research_data(command, symbol, *args):
+    ticker = _research_ticker(symbol)
+    if not ticker:
+        return {"error": "Massive Stocks supports US-listed securities. Use Yahoo Finance for this symbol.",
+                "code": "unsupported"}
+    if command == "research_quote":
+        return _research_quote(symbol, ticker)
+    if command == "research_info":
+        return _research_info(symbol, ticker)
+    if command == "research_historical_period":
+        return _research_history(ticker, *args)
+    return {"error": f"Unknown research command: {command}"}
+
+
 def main(args=None):
     if args is None:
         args = sys.argv[1:]
@@ -83,7 +225,9 @@ def main(args=None):
     command = args[0]
     result = {"error": f"Unknown command: {command}"}
 
-    if command == "aggregates":
+    if command.startswith("research_"):
+        result = _research_data(*args)
+    elif command == "aggregates":
         ticker = args[1] if len(args) > 1 else "AAPL"
         multiplier = args[2] if len(args) > 2 else "1"
         timespan = args[3] if len(args) > 3 else "day"

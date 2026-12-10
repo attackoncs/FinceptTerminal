@@ -88566,6 +88566,30 @@ Click CREATE to build your first data mapping.</source>
     <context>
         <name>fincept::screens::DataSourcesSection</name>
         <message>
+            <source>EQUITY RESEARCH</source>
+            <translation>股票研究</translation>
+        </message>
+        <message>
+            <source>Overview data provider</source>
+            <translation>概览数据源</translation>
+        </message>
+        <message>
+            <source>Yahoo Finance</source>
+            <translation>雅虎财经</translation>
+        </message>
+        <message>
+            <source>Massive (Polygon.io)</source>
+            <translation>Massive（Polygon.io）</translation>
+        </message>
+        <message>
+            <source>Applies to quotes, price charts and company profiles. Massive supports US listings and uses the Polygon.io key in Credentials. Quote availability and history depend on your plan.</source>
+            <translation>适用于报价、价格图表和公司资料。Massive 支持美股，使用「凭据」中的 Polygon.io 密钥。报价与历史数据的可用范围取决于套餐。</translation>
+        </message>
+        <message>
+            <source>Could not save the overview data provider.</source>
+            <translation>无法保存概览数据源设置。</translation>
+        </message>
+        <message>
             <source>%1 connection(s) could not be updated — see the log.</source>
             <translation>有 %1 个连接无法更新 — 请查看日志。</translation>
         </message>
@@ -97166,6 +97190,14 @@ Short-Term Energy Outlook 需要 EIA_API_KEY 环境变量</translation>
     <context>
         <name>fincept::screens::EquityOverviewTab</name>
         <message>
+            <source>SPY (S&amp;P 500 ETF)</source>
+            <translation>SPY（标普 500 ETF）</translation>
+        </message>
+        <message>
+            <source>Symbol to compare (e.g. MSFT):</source>
+            <translation>要比较的股票代码（如 MSFT）：</translation>
+        </message>
+        <message>
             <source>
 EPS %1</source>
             <translation>
@@ -98108,6 +98140,22 @@ EPS %1</source>
     </context>
     <context>
         <name>fincept::screens::EquityResearchScreen</name>
+        <message>
+            <source>Export price history for &lt;b&gt;%1&lt;/b&gt; as CSV.</source>
+            <translation>将 &lt;b&gt;%1&lt;/b&gt; 的历史价格导出为 CSV。</translation>
+        </message>
+        <message>
+            <source>Intraday intervals (below 1d) cover roughly the last 60 days. Times are UTC. Price adjustments depend on the selected provider.</source>
+            <translation>分时数据覆盖最近约 60 天。时间为 UTC，复权方式取决于所选数据源。</translation>
+        </message>
+        <message>
+            <source>Fetching price history…</source>
+            <translation>正在获取历史价格…</translation>
+        </message>
+        <message>
+            <source>Download price history (CSV)</source>
+            <translation>下载历史价格（CSV）</translation>
+        </message>
         <message>
             <source>+ WATCHLIST</source>
             <translation>+ 自选</translation>

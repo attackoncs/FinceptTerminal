@@ -39,6 +39,7 @@ namespace fincept::screens {
 
 namespace er_ui {
 class StatusStrip;
+struct Benchmark;
 class Segmented;
 } // namespace er_ui
 
@@ -69,6 +70,7 @@ class EquityOverviewTab : public QWidget {
     // Data
     void on_load_failed(const services::equity::LoadFailure& f);
     void request_all();
+    er_ui::Benchmark benchmark() const;
     void render_info();
     void render_quote();
     void render_company();
@@ -90,6 +92,7 @@ class EquityOverviewTab : public QWidget {
 
     // State
     QString current_symbol_;
+    quint64 market_data_revision_ = 0;
     services::equity::StockInfo info_;
     services::equity::QuoteData quote_;
     services::equity::EquityEvents events_;

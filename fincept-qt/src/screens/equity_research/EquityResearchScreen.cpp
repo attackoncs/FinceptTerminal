@@ -177,6 +177,13 @@ EquityResearchScreen::EquityResearchScreen(QWidget* parent) : QWidget(parent) {
     auto& svc = services::equity::EquityResearchService::instance();
     connect(&svc, &services::equity::EquityResearchService::quote_loaded, this, &EquityResearchScreen::on_quote_loaded);
     connect(&svc, &services::equity::EquityResearchService::info_loaded, this, &EquityResearchScreen::on_info_loaded);
+    connect(&svc, &services::equity::EquityResearchService::market_data_provider_changed, this, [this]() {
+        if (current_symbol_.isEmpty())
+            return;
+        const QString symbol = current_symbol_;
+        current_symbol_.clear(); // reload the same ticker under the new provider
+        load_symbol(symbol, /*publish_to_group=*/false);
+    });
     // Financials feed the Valuation tab (DCF / scoring models).
     connect(&svc, &services::equity::EquityResearchService::financials_loaded, this,
             &EquityResearchScreen::on_financials_loaded);
@@ -693,7 +700,9 @@ void EquityResearchScreen::load_symbol(const QString& requested, bool publish_to
     last_price_ = 0.0; // stale until the new symbol's quote arrives
 
     ++load_seq_; // any lookup still running belongs to the previous entry
-    resolve_allowed_ = allow_resolve;
+    auto& svc = services::equity::EquityResearchService::instance();
+    resolve_allowed_ =
+        allow_resolve && svc.market_data_provider() == services::equity::EquityResearchService::MarketDataProvider::Yahoo;
     resolve_tried_for_.clear();
     symbol_not_found_ = false;
     resolved_from_ = resolved_from;
@@ -716,7 +725,6 @@ void EquityResearchScreen::load_symbol(const QString& requested, bool publish_to
 
     // Quote + fundamentals for the header bar (cached for 30 s / 5 min; a request already
     // in flight from a tab is shared, not repeated).
-    auto& svc = services::equity::EquityResearchService::instance();
     svc.load_quote_only(symbol);
     svc.load_info_only(symbol);
 
@@ -997,7 +1005,7 @@ void EquityResearchScreen::on_download_csv_clicked() {
     root->setContentsMargins(16, 16, 16, 16);
     root->setSpacing(10);
 
-    auto* title = new QLabel(tr("Export Yahoo Finance price history for <b>%1</b> as CSV.").arg(symbol.toHtmlEscaped()), dlg);
+    auto* title = new QLabel(tr("Export price history for <b>%1</b> as CSV.").arg(symbol.toHtmlEscaped()), dlg);
     title->setWordWrap(true);
     root->addWidget(title);
 
@@ -1013,8 +1021,8 @@ void EquityResearchScreen::on_download_csv_clicked() {
     form->addRow(tr("Interval:"), interval_combo);
     root->addLayout(form);
 
-    auto* note = new QLabel(tr("Intraday intervals (below 1d) are only available for roughly the last 60 days. "
-                               "Times are UTC; prices are as Yahoo reports them (split-adjusted)."),
+    auto* note = new QLabel(tr("Intraday intervals (below 1d) cover roughly the last 60 days. "
+                               "Times are UTC. Price adjustments depend on the selected provider."),
                             dlg);
     note->setObjectName(QStringLiteral("erCsvNote"));
     note->setWordWrap(true);
@@ -1053,7 +1061,7 @@ void EquityResearchScreen::on_download_csv_clicked() {
                     status->setVisible(true);
                 };
                 set_busy(true);
-                set_status(tr("Fetching from Yahoo Finance…"), false);
+                set_status(tr("Fetching price history…"), false);
 
                 // QPointer guard: the dialog may be closed before the fetch returns.
                 QPointer<QDialog> guard(dlg);
@@ -1148,7 +1156,7 @@ void EquityResearchScreen::retranslateUi() {
     }
     if (csv_btn_) {
         csv_btn_->setText(tr("↓ CSV"));
-        csv_btn_->setToolTip(tr("Download price history (CSV) from Yahoo Finance"));
+        csv_btn_->setToolTip(tr("Download price history (CSV)"));
     }
     if (watch_btn_) {
         watch_btn_->setText(tr("+ WATCHLIST"));
@@ -1240,6 +1248,9 @@ void EquityResearchScreen::hub_subscribe_broker_quote() {
     hub_unsubscribe_broker_quote();
 
     if (current_symbol_.isEmpty())
+        return;
+    if (services::equity::EquityResearchService::instance().market_data_provider() !=
+        services::equity::EquityResearchService::MarketDataProvider::Yahoo)
         return;
     if (!current_symbol_.endsWith(QStringLiteral(".NS")) && !current_symbol_.endsWith(QStringLiteral(".BO")))
         return;

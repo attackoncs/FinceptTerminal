@@ -1,5 +1,6 @@
 // src/services/equity/EquityResearchService.h
 #pragma once
+#include "core/result/Result.h"
 #include "services/equity/EquityResearchModels.h"
 
 #include <QHash>
@@ -62,6 +63,11 @@ class EquityResearchService : public QObject {
   public:
     static EquityResearchService& instance();
 
+    enum class MarketDataProvider { Yahoo, Massive };
+    MarketDataProvider market_data_provider() const { return market_data_provider_; }
+    quint64 market_data_revision() const { return market_data_revision_; }
+    Result<void> set_market_data_provider(MarketDataProvider provider);
+
     // ── Async API — results delivered via signals ─────────────────────────────
     /// Fetches quote + info + historical in parallel (three Python calls).
     /// Used by the UI panels that need all three. Tool handlers that only
@@ -91,8 +97,8 @@ class EquityResearchService : public QObject {
     /// supply the key at fetch time.
     QString configured_newsapi_key() const;
 
-    /// One-shot OHLCV pull for the "Download price data (CSV)" dialog — any yfinance
-    /// period/interval (intraday included), never cached, never broadcast (one caller,
+    /// One-shot OHLCV pull for CSV export and intraday charts through the selected provider.
+    /// Never cached or broadcast (one caller,
     /// one result). `done(ok, candles, error)` runs on the service thread; `candles` is
     /// ascending by time. Implemented in EquityResearchService_Ext.cpp.
     using HistoryCallback = std::function<void(bool ok, QVector<Candle> candles, QString error)>;
@@ -122,6 +128,7 @@ class EquityResearchService : public QObject {
     void fetch_risk_free(const QString& currency, RiskFreeCallback done);
 
   signals:
+    void market_data_provider_changed();
     void events_loaded(fincept::services::equity::EquityEvents events);
     void quote_loaded(fincept::services::equity::QuoteData quote);
     void info_loaded(fincept::services::equity::StockInfo info);
@@ -148,11 +155,16 @@ class EquityResearchService : public QObject {
     explicit EquityResearchService(QObject* parent = nullptr);
     Q_DISABLE_COPY(EquityResearchService)
 
+    MarketDataProvider market_data_provider_ = MarketDataProvider::Yahoo;
+    quint64 market_data_revision_ = 0;
+
     // ── Python helpers ────────────────────────────────────────────────────────
     void run_python(const QString& script, const QStringList& args, std::function<void(bool, const QString&)> cb);
     /// run_python plus the failure class: on failure `code` is the script's "code" field, or
     /// a best-effort reading of the message for an older script ("" when unclear).
     using PyCodedCallback = std::function<void(bool ok, const QString& out_or_error, const QString& code)>;
+    QString market_data_cache_prefix() const;
+    void run_market_data(const QStringList& args, PyCodedCallback cb);
     void run_python_coded(const QString& script, const QStringList& args, PyCodedCallback cb);
     /// Emit error_occurred + load_failed for one failed leg. `message` falls back to
     /// `fallback` when empty.

@@ -112,9 +112,11 @@ EquityOverviewTab::EquityOverviewTab(QWidget* parent) : QWidget(parent) {
 }
 
 void EquityOverviewTab::set_symbol(const QString& symbol) {
-    if (symbol == current_symbol_)
+    const auto revision = services::equity::EquityResearchService::instance().market_data_revision();
+    if (symbol == current_symbol_ && revision == market_data_revision_)
         return;
     current_symbol_ = symbol;
+    market_data_revision_ = revision;
     info_ = {};
     quote_ = {};
     events_ = {};
@@ -136,6 +138,17 @@ void EquityOverviewTab::set_symbol(const QString& symbol) {
     request_all();
 }
 
+er_ui::Benchmark EquityOverviewTab::benchmark() const {
+    auto bench = er_ui::benchmark_for(current_symbol_);
+    if (services::equity::EquityResearchService::instance().market_data_provider() ==
+        services::equity::EquityResearchService::MarketDataProvider::Massive) {
+        if (bench.symbol == QLatin1String("^GSPC") && current_symbol_ != QLatin1String("SPY"))
+            return {QStringLiteral("SPY"), tr("SPY (S&P 500 ETF)")};
+        return {};
+    }
+    return bench;
+}
+
 void EquityOverviewTab::request_all() {
     if (current_symbol_.isEmpty())
         return;
@@ -146,8 +159,9 @@ void EquityOverviewTab::request_all() {
     svc.load_quote_only(current_symbol_);
     svc.load_info_only(current_symbol_);
     svc.load_historical_only(current_symbol_, QString::fromLatin1(kOvDailyPeriod));
-    svc.fetch_events(current_symbol_);
-    const auto bench = er_ui::benchmark_for(current_symbol_);
+    if (svc.market_data_provider() == services::equity::EquityResearchService::MarketDataProvider::Yahoo)
+        svc.fetch_events(current_symbol_);
+    const auto bench = benchmark();
     if (!bench.symbol.isEmpty())
         svc.load_historical_only(bench.symbol, QString::fromLatin1(kOvDailyPeriod));
 }
@@ -388,7 +402,8 @@ QWidget* EquityOverviewTab::build_side_panels() {
 // ═════════════════════════════════════════════════════════════════════════════
 
 void EquityOverviewTab::on_quote_loaded(services::equity::QuoteData q) {
-    if (q.symbol != current_symbol_)
+    if (q.symbol != current_symbol_ ||
+        market_data_revision_ != services::equity::EquityResearchService::instance().market_data_revision())
         return;
     quote_ = q;
     quote_loaded_ = true;
@@ -400,7 +415,8 @@ void EquityOverviewTab::on_quote_loaded(services::equity::QuoteData q) {
 }
 
 void EquityOverviewTab::on_info_loaded(services::equity::StockInfo info) {
-    if (info.symbol != current_symbol_)
+    if (info.symbol != current_symbol_ ||
+        market_data_revision_ != services::equity::EquityResearchService::instance().market_data_revision())
         return;
     info_ = info;
     info_loaded_ = true;
@@ -426,7 +442,9 @@ void EquityOverviewTab::schedule_rebuild() {
 }
 
 void EquityOverviewTab::on_events_loaded(services::equity::EquityEvents events) {
-    if (events.symbol != current_symbol_)
+    if (events.symbol != current_symbol_ ||
+        services::equity::EquityResearchService::instance().market_data_provider() !=
+            services::equity::EquityResearchService::MarketDataProvider::Yahoo)
         return;
     events_ = events;
     events_loaded_ = true;
@@ -436,7 +454,8 @@ void EquityOverviewTab::on_events_loaded(services::equity::EquityEvents events) 
 }
 
 void EquityOverviewTab::on_historical_loaded(QString symbol, QString period, QVector<services::equity::Candle> candles) {
-    if (period != QLatin1String(kOvDailyPeriod) || candles.isEmpty())
+    if (period != QLatin1String(kOvDailyPeriod) || candles.isEmpty() ||
+        market_data_revision_ != services::equity::EquityResearchService::instance().market_data_revision())
         return;
     if (symbol == current_symbol_) {
         daily_ = ov_tm::normalize_daily(candles);
@@ -450,7 +469,7 @@ void EquityOverviewTab::on_historical_loaded(QString symbol, QString period, QVe
             schedule_rebuild();
         return;
     }
-    const auto bench = er_ui::benchmark_for(current_symbol_);
+    const auto bench = benchmark();
     if (symbol == bench.symbol || compare_symbols_.contains(symbol)) {
         compare_data_.insert(symbol, ov_tm::normalize_daily(candles));
         if (symbol == bench.symbol)
@@ -461,7 +480,8 @@ void EquityOverviewTab::on_historical_loaded(QString symbol, QString period, QVe
 }
 
 void EquityOverviewTab::on_load_failed(const services::equity::LoadFailure& f) {
-    if (f.symbol != current_symbol_)
+    if (f.symbol != current_symbol_ ||
+        market_data_revision_ != services::equity::EquityResearchService::instance().market_data_revision())
         return;
     const bool relevant = f.leg == QLatin1String("Quote") || f.leg == QLatin1String("Info") ||
                           (f.leg == QLatin1String("Historical") && f.period == QLatin1String(kOvDailyPeriod));
@@ -702,7 +722,7 @@ void EquityOverviewTab::render_returns() {
     if (daily_.size() < 2)
         return;
     const auto b = ov_tm::bars_from_candles(daily_);
-    const auto bench = er_ui::benchmark_for(current_symbol_);
+    const auto bench = benchmark();
     const auto bench_it = compare_data_.constFind(bench.symbol);
     const bool has_bench = bench_it != compare_data_.constEnd() && bench_it->size() > 1;
     const ov_tm::Bars bb = has_bench ? ov_tm::bars_from_candles(*bench_it) : ov_tm::Bars{};
@@ -1005,11 +1025,11 @@ void EquityOverviewTab::load_intraday(const QString& preset) {
         chart_->set_state(ui::TimeSeriesChart::State::Loading, tr("Loading intraday bars…"));
     QPointer<EquityOverviewTab> self = this;
     services::equity::EquityResearchService::instance().fetch_price_history(
-        sym, period, interval, [self, sym, preset](bool ok, QVector<services::equity::Candle> candles, QString error) {
+        sym, period, interval, [self, sym, preset, revision = market_data_revision_](bool ok, QVector<services::equity::Candle> candles, QString error) {
             QMetaObject::invokeMethod(
                 qApp,
-                [self, sym, preset, ok, candles, error]() {
-                    if (!self || self->current_symbol_ != sym)
+                [self, sym, preset, revision, ok, candles, error]() {
+                    if (!self || self->current_symbol_ != sym || self->market_data_revision_ != revision)
                         return;
                     if (!ok || candles.isEmpty()) {
                         if (self->chart_)
@@ -1068,7 +1088,7 @@ void EquityOverviewTab::add_comparison(const QString& symbol) {
 
 void EquityOverviewTab::show_compare_menu() {
     QMenu menu(this);
-    const auto bench = er_ui::benchmark_for(current_symbol_);
+    const auto bench = benchmark();
     if (!bench.symbol.isEmpty()) {
         auto* a = menu.addAction(tr("Benchmark: %1 (%2)").arg(bench.name, bench.symbol));
         a->setEnabled(!compare_symbols_.contains(bench.symbol));
@@ -1076,7 +1096,7 @@ void EquityOverviewTab::show_compare_menu() {
     }
     connect(menu.addAction(tr("Add symbol…")), &QAction::triggered, this, [this]() {
         bool ok = false;
-        const QString s = QInputDialog::getText(this, tr("Compare"), tr("Symbol to compare (Yahoo form, e.g. MSFT, BT-A.L):"),
+        const QString s = QInputDialog::getText(this, tr("Compare"), tr("Symbol to compare (e.g. MSFT):"),
                                                 QLineEdit::Normal, QString(), &ok);
         if (ok)
             add_comparison(s);

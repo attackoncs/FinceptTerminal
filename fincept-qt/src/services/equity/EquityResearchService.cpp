@@ -9,6 +9,7 @@
 #include "services/news/NewsNlpEngine.h"
 #include "storage/cache/CacheManager.h"
 #include "storage/repositories/DataSourceRepository.h"
+#include "storage/repositories/SettingsRepository.h"
 #include "trading/AccountManager.h"
 #include "trading/BrokerInterface.h"
 #include "trading/BrokerRegistry.h"
@@ -36,6 +37,8 @@
 namespace fincept::services::equity {
 
 namespace {
+
+const auto kMarketDataProviderSetting = QStringLiteral("equity_market_data_provider");
 
 // yfinance symbol → broker region. ".NS"/".BO" are Indian (NSE/BSE); a bare
 // ticker with no exchange suffix is a US listing (yfinance convention, e.g.
@@ -347,7 +350,42 @@ EquityResearchService& EquityResearchService::instance() {
     return inst;
 }
 
-EquityResearchService::EquityResearchService(QObject* parent) : QObject(parent) {}
+EquityResearchService::EquityResearchService(QObject* parent) : QObject(parent) {
+    const auto saved = SettingsRepository::instance().get(kMarketDataProviderSetting);
+    if (saved.is_ok() && saved.value() == QLatin1String("massive"))
+        market_data_provider_ = MarketDataProvider::Massive;
+}
+
+Result<void> EquityResearchService::set_market_data_provider(MarketDataProvider provider) {
+    auto saved = SettingsRepository::instance().set(
+        kMarketDataProviderSetting,
+        provider == MarketDataProvider::Massive ? QStringLiteral("massive") : QStringLiteral("yahoo"),
+        QStringLiteral("data_sources"));
+    if (saved.is_ok() && provider != market_data_provider_) {
+        market_data_provider_ = provider;
+        ++market_data_revision_;
+        quote_inflight_.clear();
+        info_inflight_.clear();
+        historical_inflight_.clear();
+        emit market_data_provider_changed();
+    }
+    return saved;
+}
+
+QString EquityResearchService::market_data_cache_prefix() const {
+    return market_data_provider_ == MarketDataProvider::Massive ? QStringLiteral("equity:massive:")
+                                                               : QStringLiteral("equity:");
+}
+
+void EquityResearchService::run_market_data(const QStringList& args, PyCodedCallback cb) {
+    if (market_data_provider_ == MarketDataProvider::Massive) {
+        QStringList provider_args = args;
+        provider_args[0].prepend(QStringLiteral("research_"));
+        run_python_coded(QStringLiteral("polygon_io_data.py"), provider_args, std::move(cb));
+        return;
+    }
+    run_python_coded(QStringLiteral("yfinance_data.py"), args, std::move(cb));
+}
 
 // ── Python helper ─────────────────────────────────────────────────────────────
 void EquityResearchService::run_python(const QString& script, const QStringList& args,
@@ -397,7 +435,8 @@ void EquityResearchService::report_failure(const QString& symbol, const QString&
 void EquityResearchService::load_quote_only(const QString& symbol) {
     if (symbol.isEmpty())
         return;
-    const QVariant qcv = fincept::CacheManager::instance().get("equity:quote:" + symbol);
+    const QString cache_key = market_data_cache_prefix() + "quote:" + symbol;
+    const QVariant qcv = fincept::CacheManager::instance().get(cache_key);
     if (!qcv.isNull()) {
         emit quote_loaded(parse_quote(QJsonDocument::fromJson(qcv.toString().toUtf8()).object()));
         return;
@@ -407,8 +446,11 @@ void EquityResearchService::load_quote_only(const QString& symbol) {
     if (equity_svc_inflight_busy(quote_inflight_, symbol, kInflightMaxAgeMs))
         return;
     quote_inflight_.insert(symbol, QDateTime::currentMSecsSinceEpoch());
-    run_python_coded("yfinance_data.py", {"quote", symbol}, [this, symbol](bool ok, const QString& out,
-                                                                           const QString& code) {
+    const auto revision = market_data_revision_;
+    run_market_data({"quote", symbol}, [this, symbol, cache_key, revision](bool ok, const QString& out,
+                                                                        const QString& code) {
+        if (revision != market_data_revision_)
+            return;
         quote_inflight_.remove(symbol);
         const QString fallback = tr("Failed to fetch the quote for %1").arg(symbol);
         if (!ok) {
@@ -427,8 +469,7 @@ void EquityResearchService::load_quote_only(const QString& symbol) {
             return;
         }
         fincept::CacheManager::instance().put(
-            "equity:quote:" + symbol, QVariant(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact))),
-            kQuoteTtlSec, "equity");
+            cache_key, QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)), kQuoteTtlSec, "equity");
         emit quote_loaded(parse_quote(obj));
     });
 }
@@ -436,7 +477,7 @@ void EquityResearchService::load_quote_only(const QString& symbol) {
 void EquityResearchService::load_info_only(const QString& symbol) {
     if (symbol.isEmpty())
         return;
-    const QString cache_key = "equity:info:" + symbol;
+    const QString cache_key = market_data_cache_prefix() + "info:" + symbol;
     const QVariant icv = fincept::CacheManager::instance().get(cache_key);
     if (!icv.isNull()) {
         const QJsonObject cached = QJsonDocument::fromJson(icv.toString().toUtf8()).object();
@@ -449,8 +490,11 @@ void EquityResearchService::load_info_only(const QString& symbol) {
     if (equity_svc_inflight_busy(info_inflight_, symbol, kInflightMaxAgeMs))
         return; // header bar + Overview + Analysis all ask on open — one daemon call serves them
     info_inflight_.insert(symbol, QDateTime::currentMSecsSinceEpoch());
-    run_python_coded("yfinance_data.py", {"info", symbol}, [this, symbol](bool ok, const QString& out,
-                                                                          const QString& code) {
+    const auto revision = market_data_revision_;
+    run_market_data({"info", symbol}, [this, symbol, cache_key, revision](bool ok, const QString& out,
+                                                                       const QString& code) {
+        if (revision != market_data_revision_)
+            return;
         info_inflight_.remove(symbol);
         const QString fallback = tr("Failed to fetch company information for %1").arg(symbol);
         if (!ok) {
@@ -465,13 +509,12 @@ void EquityResearchService::load_info_only(const QString& symbol) {
         }
         if (eqrs_info_is_blank(obj)) {
             report_failure(symbol, QStringLiteral("Info"), {},
-                           tr("Yahoo Finance has no company information for %1").arg(symbol),
+                           tr("No company information returned for %1").arg(symbol),
                            QStringLiteral("not_found"), fallback);
             return;
         }
         fincept::CacheManager::instance().put(
-            "equity:info:" + symbol, QVariant(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact))),
-            kInfoTtlSec, "equity");
+            cache_key, QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)), kInfoTtlSec, "equity");
         emit info_loaded(parse_info(obj));
     });
 }
@@ -479,7 +522,8 @@ void EquityResearchService::load_info_only(const QString& symbol) {
 void EquityResearchService::load_historical_only(const QString& symbol, const QString& period) {
     if (symbol.isEmpty())
         return;
-    const QString cache_key = "equity:candles:" + symbol + ":" + period;
+    const QString cache_key = market_data_cache_prefix() + "candles:" + symbol + ":" + period;
+    const auto revision = market_data_revision_;
     if (equity_svc_inflight_busy(historical_inflight_, cache_key, kInflightMaxAgeMs))
         return; // the pending load broadcasts historical_loaded to every listener
     historical_inflight_.insert(cache_key, QDateTime::currentMSecsSinceEpoch());
@@ -489,11 +533,13 @@ void EquityResearchService::load_historical_only(const QString& symbol, const QS
     // inside the click that switched symbols (cache hit) or the daemon's reply — and froze
     // the UI for 0.3–0.6 s per history (ui_stalls.log). All of it now runs on a worker; only
     // the emit (or the failure report) comes back to the GUI thread.
-    auto finish = [this, symbol, period, cache_key](QVector<Candle> candles, QString message, QString code) {
+    auto finish = [this, symbol, period, cache_key, revision](QVector<Candle> candles, QString message, QString code) {
         QMetaObject::invokeMethod(
             this,
-            [this, symbol, period, cache_key, candles = std::move(candles), message = std::move(message),
+            [this, symbol, period, cache_key, revision, candles = std::move(candles), message = std::move(message),
              code = std::move(code)]() {
+                if (revision != market_data_revision_)
+                    return;
                 historical_inflight_.remove(cache_key);
                 if (!candles.isEmpty()) {
                     emit historical_loaded(symbol, period, candles);
@@ -504,10 +550,14 @@ void EquityResearchService::load_historical_only(const QString& symbol, const QS
             },
             Qt::QueuedConnection);
     };
-    auto fetch = [this, symbol, period, cache_key, finish]() {
-        run_python_coded(
-            "yfinance_data.py", {"historical_period", symbol, period, "1d"},
-            [this, symbol, period, cache_key, finish](bool ok, const QString& out, const QString& code) {
+    auto fetch = [this, symbol, period, cache_key, revision, finish]() {
+        if (revision != market_data_revision_)
+            return;
+        run_market_data(
+            {"historical_period", symbol, period, "1d"},
+            [this, symbol, period, cache_key, revision, finish](bool ok, const QString& out, const QString& code) {
+                if (revision != market_data_revision_)
+                    return;
                 if (!ok) {
                     finish({}, out, code);
                     return;
