@@ -271,6 +271,10 @@ _NEEDS_LIBRARY = ('run_backtest', 'optimize', 'walk_forward', 'monte_carlo', 'in
                   'test_connection')
 
 
+from base.configured_history import use_configured_history
+
+
+@use_configured_history
 def dispatch(command: str, args: dict) -> dict:
     import btp_engine as E
     if command in _NEEDS_LIBRARY:

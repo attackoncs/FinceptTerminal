@@ -192,6 +192,7 @@ void CryptoTradingScreen::on_exchange_changed(const QString& exchange) {
     LOG_DEBUG(TAG, QString("Exchange changed: %1 → %2").arg(exchange_id_, exchange));
     exchange_id_ = exchange;
     exchange_btn_->setText(exchange.toUpper());
+    update_chart_exchange_label();
     if (ws_transport_) {
         ws_transport_->setText(tr("DAEMON"));
         ws_transport_->setToolTip(tr("ws_stream.py via ccxt.pro — Python subprocess"));
@@ -232,7 +233,6 @@ void CryptoTradingScreen::on_exchange_changed(const QString& exchange) {
 
     // Reset fetch guards — a prior in-flight fetch from the old exchange must
     // not suppress the first fetch against the new exchange.
-    candles_fetching_.store(false);
     live_inflight_.store(0);
 
     // Re-initialize — attaches this screen to the new exchange's session (and

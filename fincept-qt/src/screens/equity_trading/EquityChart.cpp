@@ -11,17 +11,19 @@
 //  * Bottom-edge time tag at the cursor's time
 //  * Always-visible "last price" tag pinned to the right axis at the
 //    most recent close -- colour-coded green/red by the latest direction
-//  * Time-axis label format auto-scales with the timeframe
-//    (HH:mm / MMM dd HH:mm / MMM dd / MMM yy)
+//  * Time-axis labels resolve gap-free chart slots to the underlying session dates
 //  * Generous bottom margin so the time-axis labels stop being clipped
 //  * Mouse wheel = zoom price axis; drag = pan
 
 #include "screens/equity_trading/EquityChart.h"
+#include "screens/equity_trading/EquityChartDates.h"
 
+#include "screens/equity_trading/EquityHistoryWindow.h"
 #include "ui/charts/CandleData.h"
 #include "ui/charts/ChartOverlayManager.h"
 #include "ui/charts/HorizontalLineLayer.h"
 #include "ui/charts/IndicatorPicker.h"
+#include "ui/charts/ChartStrategyGraphics.h"
 #include "ui/charts/layers/BollingerLayer.h"
 #include "ui/charts/layers/EmaLayer.h"
 #include "ui/charts/layers/PivotLayer.h"
@@ -95,21 +97,6 @@ qint64 tf_slot_ms(const QString& tf) {
     if (tf == QLatin1String("1w"))
         return 7 * 24 * 60 * 60'000;
     return 60'000;
-}
-
-// Choose a time-axis label format that fits the chart's time span without
-// overlapping ticks. Driven by total span, not just the timeframe, so a
-// 120-bar 1d chart shows months/years rather than redundant day labels.
-QString time_format_for(qint64 span_ms) {
-    constexpr qint64 kHour = 60LL * 60 * 1000;
-    constexpr qint64 kDay = 24 * kHour;
-    if (span_ms <= 6 * kHour)
-        return QStringLiteral("HH:mm");
-    if (span_ms <= 3 * kDay)
-        return QStringLiteral("MMM dd HH:mm");
-    if (span_ms <= 90 * kDay)
-        return QStringLiteral("MMM dd");
-    return QStringLiteral("MMM yy");
 }
 
 // Pixel clamps for the candle body. Qt derives the body width from the candle
@@ -288,13 +275,19 @@ EquityChart::EquityChart(QWidget* parent) : QWidget(parent) {
     chart_->addSeries(series_);
 
     time_axis_ = new QDateTimeAxis;
-    time_axis_->setFormat(QStringLiteral("HH:mm"));
+    time_axis_->setLabelsVisible(false); // Qt would label compressed slots as calendar time.
     time_axis_->setLabelsColor(QColor(colors::TEXT_SECONDARY()));
     time_axis_->setLabelsFont(scene_font());
     time_axis_->setGridLineColor(QColor(colors::BORDER_DIM()));
     time_axis_->setMinorGridLineColor(QColor(colors::BG_RAISED()));
     time_axis_->setLinePenColor(QColor(colors::BORDER_DIM()));
     time_axis_->setTickCount(6);
+    for (int i = 0; i < time_axis_->tickCount(); ++i) {
+        auto* tick = new QGraphicsSimpleTextItem(chart_);
+        tick->setAcceptedMouseButtons(Qt::NoButton);
+        tick->hide();
+        time_ticks_.append(tick);
+    }
     chart_->addAxis(time_axis_, Qt::AlignBottom);
     series_->attachAxis(time_axis_);
 
@@ -377,10 +370,18 @@ EquityChart::EquityChart(QWidget* parent) : QWidget(parent) {
     overlay_mgr_ = new fincept::ui::ChartOverlayManager(this);
     overlay_mgr_->set_chart(chart_view_->scene(), chart_);
 
-    connect(chart_, &QChart::plotAreaChanged, this, [this](const QRectF&) { overlay_mgr_->reposition_all(); });
+    connect(chart_, &QChart::plotAreaChanged, this, [this](const QRectF&) {
+        overlay_mgr_->reposition_all();
+        apply_tf_axis_format();
+    });
 
     indicator_picker_ = new fincept::ui::IndicatorPicker(overlay_mgr_, this);
     layout->insertWidget(layout->indexOf(chart_view_), indicator_picker_);
+    strategy_selector_ = new fincept::ui::ChartStrategySelector(this);
+    layout->insertWidget(layout->indexOf(chart_view_), strategy_selector_);
+    auto* strategy_graphics = new fincept::ui::ChartStrategyGraphics(chart_, series_);
+    connect(strategy_selector_, &fincept::ui::ChartStrategySelector::overlays_changed, strategy_graphics,
+            &fincept::ui::ChartStrategyGraphics::set_tracks);
 
     connect(indicator_picker_, &fincept::ui::IndicatorPicker::indicator_requested, this, [this](const QString& id) {
         using namespace fincept::ui;
@@ -450,6 +451,7 @@ void EquityChart::refresh_theme() {
             ema->set_color(ema_color(ema->period()));
     }
 
+    apply_tf_axis_format();
     update_last_price_marker(); // last-price line + tag colours
 }
 
@@ -473,6 +475,8 @@ void EquityChart::set_active_tf(int idx) {
             st->polish(tf_buttons_[i]);
         }
     }
+    if (active_tf_ != idx)
+        strategy_selector_->clear_candles();
     active_tf_ = idx;
     emit timeframe_changed(TF_LABELS[idx]);
 }
@@ -486,10 +490,18 @@ QWidget* EquityChart::plot_widget() const {
 }
 
 void EquityChart::set_candles(const QVector<trading::BrokerCandle>& candles) {
+    // Keep existing candle coordinates stable across a prepend or live rollover.
+    const auto slot = tf_slot_ms(TF_LABELS[active_tf_]);
+    const auto old_first = candles_.isEmpty() ? 0 : candles_.first().timestamp;
+    const auto anchor = std::lower_bound(candles.cbegin(), candles.cend(), old_first,
+        [](const auto& bar, qint64 stamp) { return bar.timestamp < stamp; });
+    if (old_first && slot == synth_slot_ms_ && anchor != candles.cend() && anchor->timestamp == old_first) {
+        synth_base_ts_ -= (anchor - candles.cbegin()) * slot;
+    } else {
+        nav_.reset();
+        synth_base_ts_ = candles.isEmpty() ? 0 : candles.first().timestamp;
+    }
     candles_ = candles;
-    // A wholesale replacement means a new symbol/timeframe — a window the user
-    // panned over the previous series no longer maps to anything.
-    nav_.reset();
     rebuild_chart();
 
     // Overlay layers must use synthetic timestamps so their QLineSeries
@@ -501,9 +513,19 @@ void EquityChart::set_candles(const QVector<trading::BrokerCandle>& candles) {
         synth_candles.append({synth_ts_for(i), c.open, c.high, c.low, c.close, c.volume});
     }
     overlay_mgr_->set_candles(std::move(synth_candles));
+    auto strategy_bars = fincept::ui::CandleData::from_broker_candles(candles_);
+    for (qsizetype i = 0; i < strategy_bars.size(); ++i) {
+        strategy_bars[i].source_timestamp = strategy_bars[i].timestamp;
+        strategy_bars[i].timestamp = synth_ts_for(static_cast<int>(i));
+    }
+    strategy_selector_->set_candles(strategy_bars);
 
     apply_tf_axis_format();
     update_last_price_marker();
+}
+
+void EquityChart::set_strategy_market(const QString& symbol, const QString& exchange) {
+    strategy_selector_->set_market(symbol, exchange);
 }
 
 void EquityChart::update_last_candle(const trading::BrokerCandle& candle) {
@@ -537,48 +559,21 @@ void EquityChart::update_last_candle(const trading::BrokerCandle& candle) {
         rebuild_chart();
     }
 
-    // Grow the price axis when the tick pierces the current bounds. Passing
-    // the sets' own raw synthetic range leaves the time axis untouched.
-    if (bounds_dirty_)
-        recompute_bounds();
-    if (cached_min_price_ > 0.0 && (candle.low < cached_min_price_ || candle.high > cached_max_price_)) {
-        cached_min_price_ = std::min(cached_min_price_, candle.low);
-        cached_max_price_ = std::max(cached_max_price_, candle.high);
-        const auto cur = series_->sets();
-        if (!cur.isEmpty())
-            update_axes(cached_min_price_, cached_max_price_, static_cast<qint64>(cur.first()->timestamp()),
-                        static_cast<qint64>(cur.last()->timestamp()));
-    }
+    if (synth_ts_for(candles_.size() - 1) <= last_max_time_ &&
+        (candle.low < price_axis_->min() || candle.high > price_axis_->max()))
+        fit_visible_prices(last_min_time_, last_max_time_);
 
     update_last_price_marker();
 }
 
-void EquityChart::recompute_bounds() {
-    const auto& sets = series_->sets();
-    if (sets.isEmpty()) {
-        cached_min_price_ = -1;
-        cached_max_price_ = -1;
-        bounds_dirty_ = false;
-        return;
-    }
-    double mn = 1e18, mx = 0;
-    for (const auto* s : sets) {
-        mn = std::min(mn, s->low());
-        mx = std::max(mx, s->high());
-    }
-    cached_min_price_ = mn;
-    cached_max_price_ = mx;
-    bounds_dirty_ = false;
-}
-
 void EquityChart::clear() {
+    strategy_selector_->clear_candles();
     candles_.clear();
+    apply_tf_axis_format();
     nav_.reset();
     series_->clear();
     if (last_price_line_)
         last_price_line_->clear();
-    cached_min_price_ = cached_max_price_ = -1;
-    bounds_dirty_ = true;
     if (last_tag_bg_)
         last_tag_bg_->setVisible(false);
     if (last_tag_txt_)
@@ -609,55 +604,14 @@ void EquityChart::clear_position_line() {
         overlay_mgr_->reposition_all();
 }
 
-void EquityChart::update_axes(double min_price, double max_price, qint64 min_time, qint64 max_time) {
-    if (min_price >= max_price)
+void EquityChart::update_axes(qint64 min_time, qint64 max_time) {
+    if (min_time > max_time)
         return;
 
-    // Expand price range to include overlay levels (pivots, S/R)
-    double overlay_min = 0, overlay_max = 0;
-    if (overlay_mgr_->overlay_price_range(overlay_min, overlay_max)) {
-        min_price = std::min(min_price, overlay_min);
-        max_price = std::max(max_price, overlay_max);
-    }
-
-    const double padding = (max_price - min_price) * 0.06;
-    const double p_min = min_price - padding;
-    const double p_max = max_price + padding;
-
-    if (p_min != last_min_price_ || p_max != last_max_price_) {
-        price_axis_->setRange(p_min, p_max);
-        last_min_price_ = p_min;
-        last_max_price_ = p_max;
-    }
-
-    // Synthetic timestamps advance one `synth_slot_ms_` per candle; fall back
-    // to the timeframe's real slot before the first rebuild has run.
-    const qint64 slot = synth_slot_ms_ > 0 ? synth_slot_ms_ : tf_slot_ms(TF_LABELS[active_tf_]);
-    qint64 effective_min = min_time;
-    qint64 effective_max = max_time;
-    if (min_time >= max_time) {
-        effective_max = min_time + slot;
-    } else {
-        // Add half-a-slot of right padding so the latest candle isn't pinned
-        // to the right edge of the plot -- looks more like a real terminal.
-        effective_max = max_time + slot / 2;
-    }
-
-    // Floor the window at MIN_VISIBLE_SLOTS so a short series (a freshly
-    // opened symbol, a broker that returned two bars) renders as candles at
-    // the right edge instead of blocks spanning the plot (#338).
-    const qint64 min_span = MIN_VISIBLE_SLOTS * slot;
-    if (effective_max - effective_min < min_span)
-        effective_min = effective_max - min_span;
-
-    // The user's own pan/zoom wins over the auto-fit until they double-click.
-    nav_.set_extent(effective_min, effective_max, slot);
-    if (nav_.active()) {
-        effective_min = nav_.min();
-        effective_max = nav_.max();
-    } else {
-        nav_.seed(effective_min, effective_max);
-    }
+    fit_history(nav_, min_time, max_time, synth_slot_ms_);
+    const qint64 effective_min = nav_.min();
+    const qint64 effective_max = nav_.max();
+    fit_visible_prices(effective_min, effective_max);
 
     if (effective_min != last_min_time_ || effective_max != last_max_time_) {
         time_axis_->setRange(QDateTime::fromMSecsSinceEpoch(effective_min),
@@ -669,6 +623,24 @@ void EquityChart::update_axes(double min_price, double max_price, qint64 min_tim
     overlay_mgr_->reposition_all();
 }
 
+void EquityChart::fit_visible_prices(qint64 lo, qint64 hi) {
+    if (candles_.isEmpty() || !display_count_)
+        return;
+    double low = 1e18, high = 0;
+    const int end = candle_index_from_synth(hi);
+    for (int i = candle_index_from_synth(lo + synth_slot_ms_ / 2); i <= end; ++i) {
+        const auto& bar = candles_[i];
+        if (bar.low > 0 && bar.high >= bar.low) {
+            low = std::min(low, bar.low);
+            high = std::max(high, bar.high);
+        }
+    }
+    if (high < low)
+        return;
+    const double pad = std::max((high - low) * 0.06, high * 0.001);
+    price_axis_->setRange(low - pad, high + pad);
+}
+
 void EquityChart::apply_view_range() {
     if (!time_axis_ || !nav_.active())
         return;
@@ -677,6 +649,7 @@ void EquityChart::apply_view_range() {
     if (hi <= lo)
         return;
     time_axis_->setRange(QDateTime::fromMSecsSinceEpoch(lo), QDateTime::fromMSecsSinceEpoch(hi));
+    fit_visible_prices(lo, hi);
     last_min_time_ = lo;
     last_max_time_ = hi;
     apply_tf_axis_format();
@@ -685,8 +658,11 @@ void EquityChart::apply_view_range() {
 }
 
 void EquityChart::zoom_time(double factor, qint64 anchor_ts) {
-    if (nav_.zoom(factor, anchor_ts))
+    if (!candles_.isEmpty() && nav_.zoom(factor, anchor_ts)) {
         apply_view_range();
+        if (factor > 1 && nav_.min() <= synth_base_ts_ + 5 * synth_slot_ms_)
+            emit older_history_requested(candles_.first().timestamp);
+    }
 }
 
 void EquityChart::pan_time_pixels(int dx) {
@@ -698,8 +674,11 @@ void EquityChart::pan_time_pixels(int dx) {
         return;
     // Drag right -> walk back in time.
     const auto delta = static_cast<qint64>(-dx * (static_cast<double>(span) / plot_w));
-    if (nav_.pan(delta))
+    if (!candles_.isEmpty() && nav_.pan(delta)) {
         apply_view_range();
+        if (delta < 0 && nav_.min() <= synth_base_ts_ + 5 * synth_slot_ms_)
+            emit older_history_requested(candles_.first().timestamp);
+    }
 }
 
 void EquityChart::reset_view() {
@@ -712,13 +691,33 @@ void EquityChart::reset_view() {
 }
 
 void EquityChart::apply_tf_axis_format() {
-    if (!time_axis_ || candles_.isEmpty())
+    for (auto* tick : time_ticks_)
+        tick->hide();
+    if (candles_.isEmpty() || time_ticks_.size() < 2 || last_max_time_ <= last_min_time_)
         return;
-    // Use real time span (not synthetic) to pick the right label format.
-    const int64_t real_first = candles_[display_start_].timestamp;
-    const int64_t real_last = candles_.last().timestamp;
-    const qint64 real_span = std::max<qint64>(0, real_last - real_first);
-    time_axis_->setFormat(time_format_for(real_span));
+
+    const QRectF plot = chart_->plotArea();
+    qreal next_left = plot.left();
+    for (int i = 0; i < time_ticks_.size(); ++i) {
+        const double fraction = double(i) / (time_ticks_.size() - 1);
+        const auto* bar = candle_near_synth(last_min_time_ + qRound64(fraction * (last_max_time_ - last_min_time_)));
+        if (!bar)
+            continue;
+        auto* tick = time_ticks_[i];
+        tick->setFont(time_axis_->labelsFont());
+        tick->setBrush(time_axis_->labelsColor());
+        tick->setText(chart_dates::label(bar->timestamp, synth_slot_ms_));
+        const qreal width = tick->boundingRect().width();
+        if (width > plot.width())
+            continue;
+        const qreal left = std::clamp(plot.left() + fraction * plot.width() - width / 2,
+                                      plot.left(), plot.right() - width);
+        if (left < next_left)
+            continue;
+        tick->setPos(left, plot.bottom() + 4);
+        tick->show();
+        next_left = left + width + 8;
+    }
 }
 
 int64_t EquityChart::synth_ts_for(int candle_index) const {
@@ -726,45 +725,38 @@ int64_t EquityChart::synth_ts_for(int candle_index) const {
 }
 
 int EquityChart::candle_index_from_synth(int64_t synth_ts) const {
-    // display_count_ is 0 when every loaded candle failed validation; clamp(lo > hi) is UB.
     if (synth_slot_ms_ <= 0 || display_count_ <= 0)
         return display_start_;
-    int idx = display_start_ + static_cast<int>((synth_ts - synth_base_ts_) / synth_slot_ms_);
+    const int idx = display_start_ + static_cast<int>((synth_ts - synth_base_ts_) / synth_slot_ms_);
     return std::clamp(idx, display_start_, display_start_ + display_count_ - 1);
 }
 
 const trading::BrokerCandle* EquityChart::candle_near_synth(int64_t synth_ts) const {
-    const int idx = candle_index_from_synth(synth_ts);
-    if (idx >= 0 && idx < candles_.size())
-        return &candles_[idx];
+    const int offset = chart_dates::nearest_slot(synth_ts, synth_base_ts_, synth_slot_ms_, display_count_);
+    if (offset >= 0 && display_start_ + offset < candles_.size())
+        return &candles_[display_start_ + offset];
     return nullptr;
 }
 
 void EquityChart::rebuild_chart() {
     series_->clear();
-    last_min_price_ = last_max_price_ = -1;
     last_min_time_ = last_max_time_ = -1;
-    cached_min_price_ = cached_max_price_ = -1;
-    bounds_dirty_ = true;
 
     if (candles_.isEmpty())
         return;
 
-    const int start = std::max(0, static_cast<int>(candles_.size()) - MAX_VISIBLE);
-    display_start_ = start;
-    display_count_ = 0;
+    display_start_ = 0;
+    display_count_ = static_cast<int>(candles_.size());
 
     synth_slot_ms_ = tf_slot_ms(TF_LABELS[active_tf_]);
-    synth_base_ts_ = candles_[start].timestamp;
 
-    double min_price = 1e18, max_price = 0;
     qint64 min_synth = INT64_MAX, max_synth = 0;
 
     // Collect the sets and add them in ONE append() — one chart relayout
     // instead of one per candle (this runs on every new bar).
     QList<QCandlestickSet*> sets;
-    sets.reserve(candles_.size() - start);
-    for (int i = start; i < candles_.size(); ++i) {
+    sets.reserve(display_count_);
+    for (int i = 0; i < candles_.size(); ++i) {
         const auto& c = candles_[i];
         if (c.open <= 0.0 || c.high <= 0.0 || c.low <= 0.0 || c.close <= 0.0 || c.timestamp <= 0)
             continue;
@@ -773,10 +765,7 @@ void EquityChart::rebuild_chart() {
 
         const int64_t synth = synth_ts_for(i);
         sets.append(new QCandlestickSet(c.open, c.high, c.low, c.close, synth));
-        ++display_count_;
 
-        min_price = std::min(min_price, c.low);
-        max_price = std::max(max_price, c.high);
         if (synth < min_synth)
             min_synth = synth;
         if (synth > max_synth)
@@ -785,13 +774,7 @@ void EquityChart::rebuild_chart() {
     if (!sets.isEmpty())
         series_->append(sets);
 
-    if (min_price < max_price) {
-        cached_min_price_ = min_price;
-        cached_max_price_ = max_price;
-        bounds_dirty_ = false;
-    }
-
-    update_axes(min_price, max_price, min_synth, max_synth);
+    update_axes(min_synth, max_synth);
 }
 
 void EquityChart::update_last_price_marker() {
@@ -886,14 +869,16 @@ void EquityChart::on_hover_position(const QPointF& chart_value_pos, const QPoint
 
     // -- Time tag (below plot) -----------------------------------------------
     // Map synthetic timestamp back to real timestamp for display.
+    const auto* hit = candle_near_synth(static_cast<qint64>(chart_value_pos.x()));
+    if (!hit) {
+        time_tag_bg_->hide();
+        time_tag_txt_->hide();
+        ohlc_tooltip_->hide();
+        return;
+    }
+    const QString time_str = chart_dates::label(hit->timestamp, synth_slot_ms_);
     {
-        const qint64 synth_ms = static_cast<qint64>(chart_value_pos.x());
-        const auto* nearest = candle_near_synth(synth_ms);
-        const qint64 real_ms = nearest ? nearest->timestamp : synth_ms;
-        const int64_t real_first = (display_start_ < candles_.size()) ? candles_[display_start_].timestamp : 0;
-        const int64_t real_last = candles_.isEmpty() ? 0 : candles_.last().timestamp;
-        const QString fmt = time_format_for(std::max<qint64>(0, real_last - real_first));
-        time_tag_txt_->setText(QDateTime::fromMSecsSinceEpoch(real_ms).toString(fmt));
+        time_tag_txt_->setText(time_str);
         const QRectF tb = time_tag_txt_->boundingRect();
         const qreal w = tb.width() + 2 * kPadX;
         const qreal h = tb.height() + 2 * kPadY;
@@ -907,15 +892,10 @@ void EquityChart::on_hover_position(const QPointF& chart_value_pos, const QPoint
     }
 
     // -- OHLC tooltip --------------------------------------------------------
-    // Map synthetic timestamp to candle index for direct lookup.
-    const qint64 synth_cursor = static_cast<qint64>(chart_value_pos.x());
-    const trading::BrokerCandle* hit = candle_near_synth(synth_cursor);
-    if (hit) {
+    {
         const bool up = hit->close >= hit->open;
         const double pct = (hit->close - hit->open) / std::max(1e-12, hit->open) * 100.0;
         const QString chg = fincept::ui::formatting::pct(pct);
-        const QString time_str =
-            QDateTime::fromMSecsSinceEpoch(hit->timestamp).toString(QStringLiteral("MMM dd  HH:mm"));
         const QString dir_color =
             up ? QString::fromLatin1(colors::POSITIVE()) : QString::fromLatin1(colors::NEGATIVE());
         const QString dim = QString::fromLatin1(colors::TEXT_TERTIARY());

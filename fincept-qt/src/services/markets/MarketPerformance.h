@@ -63,7 +63,9 @@ struct PerformanceStats {
 /// `live_price` (optional, > 0): the current quote, so changes run to the live
 /// price rather than the last close. `periods_per_year`: 252 for exchange-traded
 /// instruments; pass 365 for crypto (QuoteData::quote_type == "CRYPTOCURRENCY").
+/// Set `max_anchor_gap_days` to reject closes too far before the anchor and
+/// require a prior session when a series has only one observation.
 PerformanceStats compute_performance(const QVector<HistoryPoint>& daily, double live_price = kMarketDataAbsent,
-                                     int periods_per_year = 252);
+                                     int periods_per_year = 252, int max_anchor_gap_days = -1);
 
 } // namespace fincept::services

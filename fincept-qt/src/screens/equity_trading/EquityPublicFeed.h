@@ -5,7 +5,7 @@
 // account's AccountDataStream. When no usable broker stream exists (no account,
 // no credentials, an expired token, a broker that refuses market data, a session
 // that dropped) this feed serves the same panels from the app's public data path,
-// MarketDataService's Yahoo Finance topics on the DataHub:
+// MarketDataService's topics on the DataHub:
 //
 //   market:quote:<YAHOO>                        -> watchlist rows, ticker bar
 //   market:history:<YAHOO>:<period>:<interval>  -> chart candles
@@ -16,9 +16,9 @@
 // and the error text all come from the hub and MarketDataService; this class runs
 // no polling timer of its own.
 //
-// It also owns the two decisions the screen needs to pick a source: whether the
-// focused account can serve market data (assess_broker_feed) and how a broker
-// symbol maps to a Yahoo ticker (yahoo_symbol).
+// It also checks whether the focused account can serve market data
+// (assess_broker_feed) and maps broker symbols to the shared feed's canonical
+// ticker (yahoo_symbol).
 //
 // Deliberately not a Q_OBJECT: it is only a DataHub subscription owner (lifetime
 // guard + connection context), so it needs no moc.
@@ -100,6 +100,7 @@ class EquityPublicFeed : public QObject {
                            const QVector<trading::BrokerCandle>& candles)>
             chart_candles;
         std::function<void(const QString& symbol, const QString& timeframe, const QString& reason)> chart_error;
+        std::function<void(bool retry)> chart_page_stopped;
     };
 
     explicit EquityPublicFeed(QObject* parent = nullptr);
@@ -124,6 +125,7 @@ class EquityPublicFeed : public QObject {
         QString unsupported_reason; // shown when yahoo is empty
     };
     void set_watch(const QVector<Target>& targets);
+    void request_older(qint64 before_ms);
     void set_chart(const Target& target, const QString& timeframe);
 
     // Re-deliver what is known for one watched symbol right now — its fresh cached
@@ -141,7 +143,9 @@ class EquityPublicFeed : public QObject {
     void report_unsupported();
 
     void bind_chart(const QString& previous_topic);
-    void on_history(const QVariant& value);
+    void on_history(const QVariant& value, const QString& page_period = {});
+    void finish_page(bool retry);
+    void cancel_page();
     void on_chart_error(const QString& error);
 
     void on_topic_timeout(const QString& topic);
@@ -160,6 +164,11 @@ class EquityPublicFeed : public QObject {
     QString chart_tf_;
     QString chart_yahoo_;
     QString chart_unsupported_;
+    QVector<trading::BrokerCandle> chart_history_;
+    QString chart_source_;
+    QString loaded_period_;
+    QString page_topic_;
+    quint64 page_id_ = 0;
     QString chart_topic_; // empty when the charted symbol has no public equivalent
     HistorySpec chart_spec_;
     bool chart_bound_ = false;

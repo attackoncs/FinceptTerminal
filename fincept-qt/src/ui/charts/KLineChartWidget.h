@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QQueue>
 #include <QString>
+#include <QVector>
 #include <QWidget>
 
 #ifdef HAS_QT_WEBENGINE
@@ -13,15 +14,23 @@ class QWebEngineView;
 
 namespace fincept::ui {
 
+struct ChartStrategyOverlay;
+
 class KLineChartWidget : public QWidget {
     Q_OBJECT
   public:
     explicit KLineChartWidget(QWidget* parent = nullptr);
 
     void set_candles(const QJsonArray& candles);
+    void history_exhausted() { history_exhausted_ = true; }
+    void history_retry() {
+        history_before_ = 0;
+        history_exhausted_ = false;
+    }
     void update_candle(const QJsonObject& candle);
     void add_indicator(const QString& name, const QString& pane_id = QString());
     void remove_indicator(const QString& name, const QString& pane_id = QString());
+    void set_strategy_tracks(const ChartStrategyOverlay& overlay);
     // Draw/clear a locked dashed horizontal line at an open position's entry price.
     void set_position_line(double price, const QString& label, const QString& color_hex);
     void clear_position_line();
@@ -60,6 +69,7 @@ class KLineChartWidget : public QWidget {
 
   signals:
     void chart_ready();
+    void older_history_requested(qint64 before_ms);
     // The embedded Chromium renderer died, or the chart page failed to load
     // (#411: a deployment missing resources/v8_context_snapshot.bin aborts every
     // renderer at startup, leaving a permanently blank view). The widget is inert
@@ -81,6 +91,11 @@ class KLineChartWidget : public QWidget {
 
   private:
     void ensure_web_view();
+    void check_history_boundary();
+    quint64 history_revision_ = 0;
+    qint64 history_before_ = 0;
+    bool history_exhausted_ = false;
+    [[maybe_unused]] bool checking_history_ = false;
     void install_chart_event_filter(); // (re)attach the proxy filter once it exists
     void emit_trade(bool is_buy, double price);
     void run_js(const QString& js);

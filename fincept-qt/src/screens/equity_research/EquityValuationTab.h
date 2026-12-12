@@ -198,6 +198,7 @@ class EquityValuationTab : public QWidget {
 
     // ── State ────────────────────────────────────────────────────────────────
     QString current_symbol_;
+    quint64 market_data_revision_ = 0;
     QString prefilled_for_;
     services::equity::StockInfo last_info_;
     services::equity::FinancialsData last_financials_;

@@ -1,19 +1,25 @@
 #pragma once
 #include "core/result/Result.h"
 #include "datahub/Producer.h"
+#include "services/equity/EquityMarketData.h"
 #include "services/markets/MarketDataTypes.h" // QuoteData, InfoData, HistoryPoint, TickerDef, ...
 
 #include <QHash>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
 #include <QSet>
 #include <QTimer>
 #include <QVector>
 
+#include <chrono>
 #include <functional>
+#include <optional>
 
 namespace fincept::services {
+
+enum class SharedMarketAsset;
 
 /// Fetches market data via Python/yfinance and produces the `market:*` DataHub
 /// topics:
@@ -45,6 +51,18 @@ class MarketDataService : public QObject, public fincept::datahub::Producer {
     using QuoteCallback = std::function<void(bool, QVector<QuoteData>)>;
 
     static MarketDataService& instance();
+
+    static equity::MarketDataProvider configured_source(equity::MarketDataKind kind);
+    static QString configured_source_name(bool history = false);
+    static QString history_source_name(const QString& symbol, const QString& interval);
+    static bool configured_quote_covers(const QString& symbol);
+    static bool yahoo_for_uncovered_markets();
+    Result<void> set_configured_source(equity::MarketDataKind kind, equity::MarketDataProvider provider);
+    static std::optional<equity::MarketDataProvider> configured_asset_source(SharedMarketAsset asset);
+    Result<void> set_configured_asset_source(SharedMarketAsset asset, std::optional<equity::MarketDataProvider> provider);
+    Result<void> set_yahoo_for_uncovered_markets(bool enabled);
+    void probe_crypto_quote(equity::MarketDataProvider provider, const QString& symbol,
+                            std::function<void(QJsonObject, QString)> callback);
 
     /// DataHub topic of `symbol`'s quote: "market:quote:<SYM>" (value: QuoteData).
     static QString quote_topic(const QString& symbol);
@@ -149,11 +167,19 @@ class MarketDataService : public QObject, public fincept::datahub::Producer {
   private:
     MarketDataService();
     void flush_batch();
+    void refresh_configured_topics();
+    void refresh_configured_topic(const QString& topic, equity::MarketDataProvider provider,
+                                  const QString& symbol, const QString& period = {}, const QString& interval = {});
+    using FeedCallback = std::function<void(QJsonDocument, QString, std::chrono::milliseconds)>;
+    void request_configured_feed(equity::MarketDataProvider provider, const QStringList& args, FeedCallback callback);
+    QHash<QString, qint64> next_feed_request_ms_;
+    QSet<QString> feeds_in_flight_;
 
     /// Internal: publish the per-symbol result to the hub and clear
     /// in_flight for the matching topic. Called from inside `flush_batch`.
     /// Also teaches currency_prefix() the symbol's currency (see remember_quote_currency).
-    void publish_quote_to_hub(const QuoteData& q);
+    void publish_quote_to_hub(const QuoteData& q, equity::MarketDataProvider provider = equity::MarketDataProvider::Yahoo);
+    QHash<QString, equity::MarketDataProvider> configured_hub_quotes_;
     /// A quote that says its currency (and is not FX / an index, matching what
     /// quote_names records) fills the in-memory currency cache, so
     /// currency_prefix() knows it before / without a quote_names call.

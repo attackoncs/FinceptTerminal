@@ -8,6 +8,7 @@
 #include "python/PythonSetupManager.h"
 #include "python/PythonWorker.h"
 #include "storage/secure/SecureStorage.h"
+#include "storage/repositories/SettingsRepository.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -194,7 +195,7 @@ static const QStringList kManagedCredentialKeys = {
     "ALPHA_VANTAGE_API_KEY", "POLYGON_API_KEY",    "DATABENTO_API_KEY", "FRED_API_KEY",       "NEWSAPI_KEY",
     "BINANCE_API_KEY",       "BINANCE_SECRET_KEY", "KRAKEN_API_KEY",    "KRAKEN_SECRET_KEY",
     "FINNHUB_API_KEY",       "TIINGO_API_KEY",     "QUANDL_API_KEY",    "POLYMARKET_API_KEY", "POLYMARKET_SECRET",
-    "POLYMARKET_PASSPHRASE", "POLYMARKET_WALLET",
+    "POLYMARKET_PASSPHRASE", "POLYMARKET_WALLET",  "FINAGE_API_KEY",
 // Keyed data-connector provider keys (auto-generated; see MCP data_* tools /
 // Settings › Credentials). Kept in sync with CredentialsSection.cpp CRED_KEYS
 // via the same shared X-macro include.
@@ -1189,6 +1190,18 @@ void PythonRunner::start_next() {
         QElapsedTimer spawn_clock;
         spawn_clock.start();
         QProcessEnvironment env = build_python_env();
+        const bool backtest = req.script.startsWith(QLatin1String("Analytics/backtesting/")) ||
+                              req.script == QLatin1String("backtest_market_history.py");
+        if (req.script == QLatin1String("equity_market_data.py") || backtest) {
+            const auto port = SettingsRepository::instance().get(QStringLiteral("futu_opend_port"));
+            if (port.is_ok() && !port.value().isEmpty())
+                env.insert(QStringLiteral("FINCEPT_FUTU_OPEND_PORT"), port.value());
+        }
+        if (backtest) {
+            const auto python = PythonSetupManager::instance().python_path(QStringLiteral("venv-numpy2"));
+            if (QFileInfo::exists(python))
+                env.insert(QStringLiteral("FINCEPT_BACKTEST_HISTORY_PYTHON"), python);
+        }
         const qint64 env_ms = spawn_clock.elapsed();
 
         // NOTE: do NOT prepend parent-of-pkg (e.g. <scripts>/fincept_mcp) to

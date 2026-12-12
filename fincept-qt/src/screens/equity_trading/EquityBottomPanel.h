@@ -17,6 +17,7 @@
 #include <QWidget>
 
 class QDateEdit;
+class QPushButton;
 
 namespace fincept::screens::equity {
 
@@ -253,7 +254,7 @@ class EquityBottomPanel : public QWidget {
     QLabel* positions_total_pnl_label_ = nullptr;
     QLabel* positions_win_label_ = nullptr;
     QLabel* positions_loss_label_ = nullptr;
-    class QPushButton* win_squareoff_btn_ = nullptr;
+    QPushButton* win_squareoff_btn_ = nullptr;
     class QPushButton* loss_squareoff_btn_ = nullptr;
     QString currency_; // account ISO code (set_currency); empty = unknown, amounts without a unit
 

@@ -1,7 +1,6 @@
 #include "ui/widgets/ProAnalytics.h"
 
 #include "auth/AuthManager.h"
-#include "auth/AuthTypes.h"
 #include "core/agent/AgentRiskMarkers.h"
 #include "core/logging/Logger.h"
 #include "network/http/HttpClient.h"
@@ -12,25 +11,28 @@
 #include "ui/widgets/PlanHint.h"
 #include "ui/widgets/ThemeHelpers.h"
 
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHash>
-#include <QHeaderView>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QStackedWidget>
-#include <QTableWidget>
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
 #include <utility>
 
 namespace fincept::ui {
@@ -39,13 +41,24 @@ namespace {
 
 constexpr const char* kProAnalyticsTag = "ProAnalytics";
 constexpr const char* kProAnalyticsCategory = "pro_analytics";
-constexpr int kProAnalyticsStatColumns = 4;
 constexpr int kProAnalyticsMaxHoldings = 15;
 
-/// "positive" / "negative" / "neutral" from the server, anything else neutral.
-QString pro_analytics_tone(const QJsonValue& v) {
-    const QString t = v.toString();
-    return (t == QLatin1String("positive") || t == QLatin1String("negative")) ? t : QStringLiteral("neutral");
+bool pro_analytics_supports_local(pro::Kind kind) {
+    return kind == pro::Kind::PortfolioRisk || kind == pro::Kind::TechnicalRating ||
+           kind == pro::Kind::MarketPulse;
+}
+
+bool valid_history_symbol(const QString& symbol) {
+    static const QRegularExpression pattern(QStringLiteral("^[A-Z0-9^][A-Z0-9.^=\\-]{0,31}$"));
+    return pattern.match(symbol.trimmed().toUpper()).hasMatch();
+}
+
+QString local_report_title(pro::Kind kind) {
+    if (kind == pro::Kind::MarketPulse)
+        return QCoreApplication::translate("fincept::ui::pro", "Market pulse report");
+    return kind == pro::Kind::TechnicalRating
+        ? QCoreApplication::translate("fincept::ui::pro", "Technical indicators")
+        : pro::title(kind);
 }
 
 QString pro_analytics_segment(const QString& symbol) {
@@ -177,16 +190,24 @@ QPushButton* make_button(Kind kind, std::function<Request()> provider, QWidget* 
     btn->setCursor(Qt::PointingHandCursor);
     btn->setFocusPolicy(Qt::TabFocus);
     btn->setStyleSheet(pro_analytics_button_sheet());
-    btn->setText(QCoreApplication::translate("fincept::ui::pro", "PRO  ") + title(kind).toUpper());
-    btn->setAccessibleName(
+    const bool local_available = pro_analytics_supports_local(kind);
+    btn->setText(local_available ? local_report_title(kind).toUpper()
+        : QCoreApplication::translate("fincept::ui::pro", "PRO  ") + title(kind).toUpper());
+    btn->setAccessibleName(local_available ? local_report_title(kind) :
         QCoreApplication::translate("fincept::ui::pro", "Open the Pro analytics report: %1").arg(title(kind)));
     auto sync = [btn, kind]() {
         const auto& access = fincept::billing::PlanAccess::instance();
-        const bool on = available();
+        const bool cloud_available = available();
+        const bool on = cloud_available || pro_analytics_supports_local(kind);
         if (btn->isHidden() == on) // only on a real change
             btn->setVisible(on);
         if (!on)
             return;
+        if (pro_analytics_supports_local(kind)) {
+            btn->setToolTip(QCoreApplication::translate("fincept::ui::pro", "Open local or cloud analytics for %1")
+                                .arg(local_report_title(kind)));
+            return;
+        }
         btn->setToolTip(
             access.included(QLatin1String(kProAnalyticsCategory))
                 ? QCoreApplication::translate("fincept::ui::pro", "%1 — included with your Pro plan.\n%2")
@@ -237,8 +258,8 @@ ProAnalyticsPanel::ProAnalyticsPanel(QWidget* parent) : QWidget(parent) {
     intro_cost_->setObjectName(QStringLiteral("paIntroCost"));
     intro_cost_->setWordWrap(true);
     il->addWidget(intro_cost_);
-    auto* hint = new PlanHintLabel(QLatin1String(kProAnalyticsCategory), intro);
-    il->addWidget(hint);
+    plan_hint_ = new PlanHintLabel(QLatin1String(kProAnalyticsCategory), intro);
+    il->addWidget(plan_hint_);
     auto* irow = new QHBoxLayout;
     irow->setContentsMargins(0, 6, 0, 0);
     run_btn_ = enterprise::make_cta_button(QString(), QString(), enterprise::CtaStyle::Primary, intro);
@@ -269,6 +290,7 @@ ProAnalyticsPanel::ProAnalyticsPanel(QWidget* parent) : QWidget(parent) {
     error_label_->setObjectName(QStringLiteral("paState"));
     error_label_->setProperty("tone", "error");
     error_label_->setWordWrap(true);
+    error_label_->setTextFormat(Qt::PlainText);
     error_label_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     fl->addWidget(error_label_);
     auto* frow = new QHBoxLayout;
@@ -303,6 +325,11 @@ ProAnalyticsPanel::ProAnalyticsPanel(QWidget* parent) : QWidget(parent) {
 }
 
 void ProAnalyticsPanel::sync_risk_markers() {
+    if (local_calculation_) {
+        run_btn_->setProperty(fincept::core::agent::kAgentRiskProperty, QVariant());
+        retry_btn_->setProperty(fincept::core::agent::kAgentRiskProperty, QVariant());
+        return;
+    }
     pro_analytics_mark_spend(run_btn_);
     pro_analytics_mark_spend(retry_btn_);
 }
@@ -333,6 +360,11 @@ bool ProAnalyticsPanel::request_ready(QString* why) const {
                     *why = tr("Enter a symbol above, then run the report.");
                 return false;
             }
+            if (local_calculation_ && !valid_history_symbol(request_.symbol)) {
+                if (why)
+                    *why = tr("Enter a valid exchange ticker for daily history.");
+                return false;
+            }
             return true;
         case pro::Kind::PortfolioRisk:
             if (request_.symbols.isEmpty()) {
@@ -345,6 +377,23 @@ bool ProAnalyticsPanel::request_ready(QString* why) const {
                     *why = tr("The report covers up to %1 holdings — remove some, then run it.")
                                .arg(kProAnalyticsMaxHoldings);
                 return false;
+            }
+            if (local_calculation_) {
+                for (const auto& symbol : request_.symbols) {
+                    if (!valid_history_symbol(symbol)) {
+                        if (why)
+                            *why = tr("Check the holding symbols. Enter exchange tickers separated by commas.");
+                        return false;
+                    }
+                }
+                const auto& weights = request_.weights;
+                if (!weights.isEmpty() && (weights.size() != request_.symbols.size() ||
+                    std::any_of(weights.begin(), weights.end(), [](double w) { return !std::isfinite(w) || w < 0; }) ||
+                    std::none_of(weights.begin(), weights.end(), [](double w) { return w > 0; }))) {
+                    if (why)
+                        *why = tr("Enter one nonnegative weight per holding. At least one weight must be positive.");
+                    return false;
+                }
             }
             return true;
         case pro::Kind::MarketPulse:
@@ -383,24 +432,49 @@ QString ProAnalyticsPanel::request_path() const {
 void ProAnalyticsPanel::set_request(const pro::Request& request, bool autorun) {
     request_ = request;
     ++generation_; // an answer still on its way belongs to the previous subject
+    stop_history_collection();
     // Included with the plan: nothing to pay, so the report runs as the window
     // opens. On Free it costs credits and waits for RUN.
-    if (autorun && request_ready(nullptr) &&
+    if (!local_calculation_ && autorun && request_ready(nullptr) &&
         fincept::billing::PlanAccess::instance().included(QLatin1String(kProAnalyticsCategory)))
         run();
     else
         show_intro();
 }
 
+void ProAnalyticsPanel::set_local_calculation(bool enabled) {
+    if (local_calculation_ == enabled)
+        return;
+    local_calculation_ = enabled;
+    ++generation_;
+    stop_history_collection();
+    sync_risk_markers();
+    show_intro();
+}
+
 void ProAnalyticsPanel::show_intro() {
     const auto& access = fincept::billing::PlanAccess::instance();
     const fincept::billing::PlanPrice* price = access.price(QLatin1String(kProAnalyticsCategory));
     const bool included = access.included(QLatin1String(kProAnalyticsCategory));
-    intro_title_->setText(pro::title(request_.kind));
+    intro_title_->setText(local_calculation_ ? local_report_title(request_.kind) : pro::title(request_.kind));
     QString why;
     const bool ready = request_ready(&why);
-    intro_text_->setText(ready ? pro::description(request_.kind) : pro::description(request_.kind) + QLatin1Char('\n') + why);
-    if (included)
+    QString description = pro::description(request_.kind);
+    const bool local_pulse = local_calculation_ && request_.kind == pro::Kind::MarketPulse;
+    if (local_pulse)
+        description = tr("Summarize daily breadth for regional large caps, sectors and global indices, "
+                         "with a cross-asset quote snapshot.");
+    else if (local_calculation_)
+        description = request_.kind == pro::Kind::TechnicalRating
+            ? tr("Calculate SMA 20, SMA 50, SMA 200 and Wilder RSI 14 from daily closing prices.")
+            : tr("Measure portfolio volatility, drawdown and historical risk using daily closing prices and your weights.");
+    intro_text_->setText(ready ? description : description + QLatin1Char('\n') + why);
+    plan_hint_->setVisible(!local_calculation_);
+    if (local_pulse)
+        intro_cost_->setText(tr("Uses your shared quote sources. The local report uses no Fincept credits."));
+    else if (local_calculation_)
+        intro_cost_->setText(tr("Computed locally using the market history sources in Settings. No Fincept credits used."));
+    else if (included)
         intro_cost_->setText(tr("Included with your Pro plan — no credits used."));
     else if (price)
         intro_cost_->setText(tr("A Pro analytics report: %1 on Free, included with Pro. Computed on the Fincept "
@@ -408,7 +482,7 @@ void ProAnalyticsPanel::show_intro() {
                                  .arg(price->free_price));
     else
         intro_cost_->setText(tr("Computed on the Fincept server."));
-    run_btn_->setText(tr("RUN REPORT"));
+    run_btn_->setText(local_calculation_ ? tr("CALCULATE") : tr("RUN REPORT"));
     run_btn_->setEnabled(ready);
     pages_->setCurrentIndex(Intro);
 }
@@ -421,9 +495,25 @@ void ProAnalyticsPanel::show_error(const QString& message, bool out_of_credits) 
 }
 
 void ProAnalyticsPanel::run() {
+    emit input_sync_requested();
     QString why;
     if (!request_ready(&why)) {
         show_intro();
+        return;
+    }
+    if (local_calculation_ && pro_analytics_supports_local(request_.kind)) {
+        stop_history_collection();
+        pages_->setCurrentIndex(Loading);
+        const auto generation = ++generation_;
+        if (request_.kind == pro::Kind::MarketPulse) {
+            loading_label_->setText(request_.include_market_history
+                ? tr("Loading market pulse quotes and daily history…")
+                : tr("Loading market pulse quotes from your data sources…"));
+            run_local_market_pulse(generation);
+        } else {
+            loading_label_->setText(tr("Loading daily closes from your market data sources…"));
+            run_local_report(generation);
+        }
         return;
     }
     if (!auth::AuthManager::instance().is_authenticated()) {
@@ -431,6 +521,7 @@ void ProAnalyticsPanel::run() {
         return;
     }
     const quint64 generation = ++generation_;
+    loading_label_->setText(tr("Computing the report on the Fincept server…"));
     pages_->setCurrentIndex(Loading);
     LOG_DEBUG(kProAnalyticsTag, QString("Report requested (kind %1)").arg(static_cast<int>(request_.kind)));
     fincept::HttpClient::instance().get(
@@ -465,133 +556,12 @@ void ProAnalyticsPanel::run() {
         this);
 }
 
-void ProAnalyticsPanel::show_report(const QJsonObject& data, const QJsonObject& meta) {
-    const QJsonObject report = data.value(QStringLiteral("report")).toObject();
-    auto* host = new QWidget(result_scroll_);
-    host->setObjectName(QStringLiteral("paResult"));
-    auto* vl = new QVBoxLayout(host);
-    vl->setContentsMargins(20, 16, 20, 20);
-    vl->setSpacing(10);
-
-    auto* headline = new QLabel(report.value(QStringLiteral("headline")).toString(), host);
-    headline->setObjectName(QStringLiteral("paHeadline"));
-    headline->setProperty("tone", pro_analytics_tone(report.value(QStringLiteral("tone"))));
-    headline->setWordWrap(true);
-    headline->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    vl->addWidget(headline);
-
-    // "as of" from the response meta: when the underlying data was fetched.
-    QStringList meta_bits;
-    const QString as_of = meta.value(QStringLiteral("as_of")).toString();
-    if (!as_of.isEmpty())
-        meta_bits << tr("Data as of %1").arg(auth::format_local_stamp(as_of, true));
-    if (meta.value(QStringLiteral("delayed_minutes")).toInt() > 0)
-        meta_bits << tr("%1-minute delayed").arg(meta.value(QStringLiteral("delayed_minutes")).toInt());
-    if (meta.value(QStringLiteral("stale")).toBool())
-        meta_bits << tr("source unavailable — showing the last good data");
-    if (!meta_bits.isEmpty()) {
-        auto* meta_label = new QLabel(meta_bits.join(QStringLiteral("  ·  ")), host);
-        meta_label->setObjectName(QStringLiteral("paMeta"));
-        vl->addWidget(meta_label);
-    }
-
-    // Stat tiles.
-    const QJsonArray stats = report.value(QStringLiteral("stats")).toArray();
-    if (!stats.isEmpty()) {
-        auto* grid = new QGridLayout;
-        grid->setContentsMargins(0, 4, 0, 4);
-        grid->setSpacing(8);
-        int i = 0;
-        for (const auto& v : stats) {
-            const QJsonObject s = v.toObject();
-            auto* tile = new QFrame(host);
-            tile->setObjectName(QStringLiteral("paTile"));
-            auto* tl = new QVBoxLayout(tile);
-            tl->setContentsMargins(10, 8, 10, 8);
-            tl->setSpacing(2);
-            auto* label = new QLabel(s.value(QStringLiteral("label")).toString().toUpper(), tile);
-            label->setObjectName(QStringLiteral("paTileLabel"));
-            label->setWordWrap(true);
-            tl->addWidget(label);
-            auto* value = new QLabel(s.value(QStringLiteral("value")).toString(), tile);
-            value->setObjectName(QStringLiteral("paTileValue"));
-            value->setProperty("tone", pro_analytics_tone(s.value(QStringLiteral("tone"))));
-            value->setTextInteractionFlags(Qt::TextSelectableByMouse);
-            tl->addWidget(value);
-            const QString hint_text = s.value(QStringLiteral("hint")).toString();
-            if (!hint_text.isEmpty()) {
-                auto* hint = new QLabel(hint_text, tile);
-                hint->setObjectName(QStringLiteral("paTileHint"));
-                hint->setWordWrap(true);
-                tl->addWidget(hint);
-            }
-            tl->addStretch();
-            grid->addWidget(tile, i / kProAnalyticsStatColumns, i % kProAnalyticsStatColumns);
-            ++i;
-        }
-        for (int c = 0; c < kProAnalyticsStatColumns; ++c)
-            grid->setColumnStretch(c, 1);
-        vl->addLayout(grid);
-    }
-
-    // Tables.
-    const int row_height = metrics::row_height(-1, 22);
-    for (const auto& v : report.value(QStringLiteral("tables")).toArray()) {
-        const QJsonObject t = v.toObject();
-        const QJsonArray columns = t.value(QStringLiteral("columns")).toArray();
-        const QJsonArray rows = t.value(QStringLiteral("rows")).toArray();
-        if (columns.isEmpty() || rows.isEmpty())
-            continue;
-        auto* section = new QLabel(t.value(QStringLiteral("title")).toString().toUpper(), host);
-        section->setObjectName(QStringLiteral("paSection"));
-        vl->addSpacing(4);
-        vl->addWidget(section);
-        auto* table = new QTableWidget(static_cast<int>(rows.size()), static_cast<int>(columns.size()), host);
-        table->setObjectName(QStringLiteral("paTable"));
-        table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-        table->setSelectionMode(QAbstractItemView::NoSelection);
-        table->setFocusPolicy(Qt::NoFocus);
-        table->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        table->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        table->verticalHeader()->setVisible(false);
-        table->verticalHeader()->setDefaultSectionSize(row_height);
-        table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-        table->horizontalHeader()->setHighlightSections(false);
-        QStringList heads;
-        for (const auto& c : columns)
-            heads << c.toString();
-        table->setHorizontalHeaderLabels(heads);
-        for (int r = 0; r < rows.size(); ++r) {
-            const QJsonArray cells = rows.at(r).toArray();
-            for (int c = 0; c < columns.size() && c < cells.size(); ++c) {
-                auto* item = new QTableWidgetItem(cells.at(c).toString());
-                item->setTextAlignment((c == 0 ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter);
-                table->setItem(r, c, item);
-            }
-        }
-        // The whole table is shown (the page scrolls, not the table).
-        table->setFixedHeight(table->horizontalHeader()->sizeHint().height() + row_height * static_cast<int>(rows.size()) +
-                              2 * table->frameWidth() + 2);
-        vl->addWidget(table);
-    }
-
-    for (const auto& v : report.value(QStringLiteral("notes")).toArray()) {
-        auto* note = new QLabel(v.toString(), host);
-        note->setObjectName(QStringLiteral("paNote"));
-        note->setWordWrap(true);
-        vl->addWidget(note);
-    }
-    vl->addStretch();
-
-    result_scroll_->setWidget(host); // deletes the previous report
-    pages_->setCurrentIndex(Result);
-}
-
 // ── ProAnalyticsDialog ───────────────────────────────────────────────────────
 
 ProAnalyticsDialog::ProAnalyticsDialog(pro::Kind kind, QWidget* parent) : QDialog(parent), kind_(kind) {
     setObjectName(QStringLiteral("proAnalyticsDialog"));
-    setWindowTitle(tr("Pro analytics — %1").arg(pro::title(kind)));
+    setWindowTitle(pro_analytics_supports_local(kind) ? local_report_title(kind)
+                                                   : tr("Pro analytics — %1").arg(pro::title(kind)));
     setModal(false);
     resize(metrics::width(940), metrics::height(700));
     setStyleSheet(QString("QDialog#proAnalyticsDialog{background:%1;}"
@@ -643,23 +613,49 @@ ProAnalyticsDialog::ProAnalyticsDialog(pro::Kind kind, QWidget* parent) : QDialo
     } else {
         add_label(tr("MARKET PULSE — ALL ASSET CLASSES"));
     }
+    if (pro_analytics_supports_local(kind_)) {
+        local_calculation_ = new QCheckBox(tr("Local calculation"), bar);
+        local_calculation_->setChecked(true);
+        bl->addWidget(local_calculation_);
+    }
+    if (kind_ == pro::Kind::MarketPulse) {
+        market_history_ = new QCheckBox(tr("Include historical changes"), bar);
+        market_history_->setToolTip(tr("Load shared daily history for the cross-asset snapshot, regional benchmark and "
+                                       "sectors to calculate 1-week, 1-month, year-to-date and 1-year changes."));
+        bl->addWidget(market_history_);
+    }
     auto* refresh = enterprise::make_cta_button(tr("RUN / REFRESH"), QString(), enterprise::CtaStyle::Outline, bar);
     refresh->setObjectName(QStringLiteral("proAnalyticsRefresh"));
     refresh->setAccessibleName(tr("Run or refresh the report for the inputs above"));
     refresh_btn_ = refresh;
-    pro_analytics_mark_spend(refresh_btn_);
-    connect(&fincept::billing::PlanAccess::instance(), &fincept::billing::PlanAccess::changed, this,
-            [this]() { pro_analytics_mark_spend(refresh_btn_); });
-    connect(refresh, &QPushButton::clicked, this, [this]() {
-        apply_inputs();
-        panel_->run();
-    });
+    const auto sync_refresh = [this]() {
+        if (local_calculation_ && local_calculation_->isChecked())
+            refresh_btn_->setProperty(fincept::core::agent::kAgentRiskProperty, QVariant());
+        else
+            pro_analytics_mark_spend(refresh_btn_);
+    };
+    sync_refresh();
+    connect(&fincept::billing::PlanAccess::instance(), &fincept::billing::PlanAccess::changed, this, sync_refresh);
     bl->addWidget(refresh);
     bl->addStretch(1);
     root->addWidget(bar);
 
     panel_ = new ProAnalyticsPanel(this);
     root->addWidget(panel_, 1);
+    connect(refresh, &QPushButton::clicked, panel_, &ProAnalyticsPanel::run);
+    connect(panel_, &ProAnalyticsPanel::input_sync_requested, this, &ProAnalyticsDialog::apply_inputs);
+    if (local_calculation_) {
+        panel_->set_local_calculation(true);
+        connect(local_calculation_, &QCheckBox::toggled, this, [this, sync_refresh](bool enabled) {
+            panel_->set_local_calculation(enabled);
+            if (market_history_)
+                market_history_->setVisible(enabled);
+            apply_inputs();
+            sync_refresh();
+        });
+    }
+    if (market_history_)
+        connect(market_history_, &QCheckBox::toggled, this, &ProAnalyticsDialog::apply_inputs);
 
     if (symbol_edit_)
         connect(symbol_edit_, &QLineEdit::returnPressed, refresh, &QPushButton::click);
@@ -683,6 +679,8 @@ void ProAnalyticsDialog::set_request(const pro::Request& request) {
                 weights << QString::number(w, 'g', 6);
         weights_edit_->setText(weights.join(QStringLiteral(", ")));
     }
+    if (market_history_)
+        r.include_market_history = market_history_->isChecked();
     panel_->set_request(r);
 }
 
@@ -699,7 +697,10 @@ void ProAnalyticsDialog::apply_inputs() {
         }
         bool ok = true;
         QVector<double> weights;
-        for (const QString& part : weights_edit_->text().split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+        const auto entered_weights = weights_edit_->text().trimmed();
+        const auto split_mode = panel_->local_calculation() ? Qt::KeepEmptyParts : Qt::SkipEmptyParts;
+        const auto parts = entered_weights.isEmpty() ? QStringList{} : entered_weights.split(QLatin1Char(','), split_mode);
+        for (const QString& part : parts) {
             bool one = false;
             const double w = part.trimmed().toDouble(&one);
             ok = ok && one && w >= 0;
@@ -707,9 +708,13 @@ void ProAnalyticsDialog::apply_inputs() {
         }
         if (ok && weights.size() == r.symbols.size())
             r.weights = weights; // otherwise equal weights (the server normalises)
+        else if (panel_->local_calculation() && !entered_weights.isEmpty())
+            r.weights = {std::numeric_limits<double>::quiet_NaN()};
     } else if (symbol_edit_) {
         r.symbol = symbol_edit_->text().trimmed().toUpper();
     }
+    if (market_history_)
+        r.include_market_history = market_history_->isChecked();
     panel_->set_request(r, /*autorun=*/false); // RUN / REFRESH runs it right after
 }
 

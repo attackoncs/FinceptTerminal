@@ -1,5 +1,4 @@
-// EquityPublicFeed.cpp — see header. Public (Yahoo Finance, via DataHub) market
-// data for the Equity Trading screen when no broker stream can serve it.
+// EquityPublicFeed.cpp — shared market data for the Equity Trading screen via DataHub.
 #include "screens/equity_trading/EquityPublicFeed.h"
 
 #include "core/logging/Logger.h"
@@ -121,6 +120,7 @@ EquityPublicFeed::EquityPublicFeed(QObject* parent) : QObject(parent) {
 }
 
 EquityPublicFeed::~EquityPublicFeed() {
+    sinks_ = {};
     stop();
 }
 
@@ -141,6 +141,8 @@ void EquityPublicFeed::start() {
 void EquityPublicFeed::stop() {
     if (!active_)
         return;
+    if (!page_topic_.isEmpty())
+        finish_page(true);
     active_ = false;
     ++generation_;
     datahub::DataHub::instance().unsubscribe(this); // data + error subscriptions alike
@@ -300,7 +302,7 @@ void EquityPublicFeed::on_quote_error(const QString& yahoo, const QString& error
     if (!sinks_.quote_error)
         return;
     const QString reason = error.trimmed().isEmpty()
-                               ? QCoreApplication::translate("EquityPublicFeed", "Yahoo Finance returned no quote.")
+                               ? QCoreApplication::translate("EquityPublicFeed", "The shared market data feed returned no quote.")
                                : error.trimmed();
     for (const QString& sym : watch_.value(yahoo))
         sinks_.quote_error(sym, reason);
@@ -349,6 +351,12 @@ void EquityPublicFeed::set_chart(const Target& target, const QString& timeframe)
     const QString topic = target.yahoo.isEmpty() ? QString() : eqpf_history_topic(target.yahoo, spec);
     const bool unchanged = chart_bound_ && symbol == chart_symbol_ && timeframe == chart_tf_ && topic == chart_topic_;
 
+    if (symbol != chart_symbol_ || timeframe != chart_tf_ || topic != chart_topic_) {
+        cancel_page();
+        chart_history_.clear();
+        loaded_period_.clear();
+        chart_source_.clear();
+    }
     const QString previous_topic = chart_bound_ ? chart_topic_ : QString();
     chart_symbol_ = symbol;
     chart_tf_ = timeframe;
@@ -400,9 +408,80 @@ void EquityPublicFeed::bind_chart(const QString& previous_topic) {
     });
 }
 
-void EquityPublicFeed::on_history(const QVariant& value) {
-    if (!value.canConvert<QVector<services::HistoryPoint>>())
+void EquityPublicFeed::cancel_page() {
+    if (page_topic_.isEmpty())
         return;
+    ++page_id_;
+    auto& hub = datahub::DataHub::instance();
+    hub.unsubscribe(this, page_topic_);
+    hub.unsubscribe_errors(this, page_topic_);
+    page_topic_.clear();
+}
+
+void EquityPublicFeed::finish_page(bool retry) {
+    cancel_page();
+    if (sinks_.chart_page_stopped)
+        sinks_.chart_page_stopped(retry);
+}
+
+void EquityPublicFeed::request_older(qint64 before_ms) {
+    if (!page_topic_.isEmpty())
+        return;
+    auto spec = chart_spec_;
+    spec.period = loaded_period_;
+    using services::equity::MarketDataProvider;
+    const auto is_source = [this](MarketDataProvider provider) {
+        return chart_source_ == QLatin1String(services::equity::equity_market_data_source(provider)->name);
+    };
+    const bool futu = is_source(MarketDataProvider::Futu);
+    const bool date_page = futu || (spec.intraday && is_source(MarketDataProvider::Longbridge));
+    if (futu)
+        spec.period = futu_history_page(chart_yahoo_, before_ms, spec);
+    else
+        spec.period = date_page ? longbridge_history_page(chart_yahoo_, before_ms) : older_history_period(spec);
+    if (!active_ || !chart_bound_ || chart_history_.isEmpty() ||
+        before_ms != chart_history_.first().timestamp || spec.period.isEmpty()) {
+        finish_page(false);
+        return;
+    }
+
+    if (chart_source_ != services::MarketDataService::history_source_name(chart_yahoo_, spec.interval))
+        return finish_page(true);
+
+    // Keep the short, live history subscription running. A one-time page only
+    // supplies older bars once and never overwrites the newest prices.
+    page_topic_ = eqpf_history_topic(chart_yahoo_, spec);
+    const auto id = ++page_id_;
+    auto& hub = datahub::DataHub::instance();
+    if (date_page) {
+        datahub::TopicPolicy page_policy;
+        page_policy.refresh_timeout_ms = 100'000; // Allow rate-limit waits within the runner budget.
+        page_policy.drop_on_idle = true; // The chart and disk cache retain the page.
+        hub.set_policy(page_topic_, page_policy);
+    }
+    hub.subscribe(this, page_topic_, [this, id, period = spec.period](const QVariant& value) {
+        if (active_ && id == page_id_)
+            on_history(value, period);
+    });
+    hub.subscribe_errors(this, page_topic_, [this, id, date_page](const QString& error) {
+        if (active_ && id == page_id_) {
+            if (chart_source_ != services::MarketDataService::history_source_name(chart_yahoo_, chart_spec_.interval))
+                return finish_page(true);
+            if (date_page && error.contains(QLatin1String("[history_end]")))
+                return finish_page(false);
+            LOG_WARN(eqpf_kTag, QString("Older history unavailable for %1: %2").arg(page_topic_, error));
+            finish_page(true);
+        }
+    });
+}
+
+void EquityPublicFeed::on_history(const QVariant& value, const QString& page_period) {
+    const bool page = !page_period.isEmpty();
+    if (!value.canConvert<QVector<services::HistoryPoint>>()) {
+        if (page)
+            finish_page(true);
+        return;
+    }
     const auto points = value.value<QVector<services::HistoryPoint>>();
 
     QVector<trading::BrokerCandle> candles;
@@ -429,13 +508,34 @@ void EquityPublicFeed::on_history(const QVariant& value) {
     }
 
     if (candles.isEmpty()) {
+        if (page)
+            return finish_page(false);
         on_chart_error(QCoreApplication::translate("EquityPublicFeed",
-                                                   "Yahoo Finance returned no usable price history for %1 (%2, %3).")
+                                                   "The shared market data feed returned no usable price history for %1 (%2, %3).")
                            .arg(chart_yahoo_, chart_spec_.period, chart_spec_.interval));
         return;
     }
+    const auto source = services::MarketDataService::history_source_name(chart_yahoo_, chart_spec_.interval);
+    if (page) {
+        if (source != chart_source_ || chart_history_.isEmpty())
+            return finish_page(true);
+        if (candles.first().timestamp >= chart_history_.first().timestamp)
+            return finish_page(false);
+        cancel_page();
+        loaded_period_ = page_period;
+        chart_history_ = history_with_prefix(candles, chart_history_);
+    } else {
+        if (source != chart_source_) {
+            if (!page_topic_.isEmpty())
+                finish_page(true);
+            chart_history_.clear();
+            chart_source_ = source;
+            loaded_period_ = chart_spec_.period;
+        }
+        chart_history_ = loaded_period_ == chart_spec_.period ? candles : history_with_prefix(chart_history_, candles);
+    }
     if (sinks_.chart_candles)
-        sinks_.chart_candles(chart_symbol_, chart_tf_, candles);
+        sinks_.chart_candles(chart_symbol_, chart_tf_, chart_history_);
 }
 
 void EquityPublicFeed::on_chart_error(const QString& error) {
@@ -443,7 +543,7 @@ void EquityPublicFeed::on_chart_error(const QString& error) {
         return;
     const QString reason =
         error.trimmed().isEmpty()
-            ? QCoreApplication::translate("EquityPublicFeed", "Yahoo Finance returned no price history for %1.")
+            ? QCoreApplication::translate("EquityPublicFeed", "The shared market data feed returned no price history for %1.")
                   .arg(chart_yahoo_)
             : error.trimmed();
     sinks_.chart_error(chart_symbol_, chart_tf_, reason);
@@ -451,7 +551,7 @@ void EquityPublicFeed::on_chart_error(const QString& error) {
 
 void EquityPublicFeed::on_topic_timeout(const QString& topic) {
     const QString reason = QCoreApplication::translate(
-        "EquityPublicFeed", "Yahoo Finance did not answer in time - retrying automatically.");
+        "EquityPublicFeed", "The shared market data feed did not answer in time. Retrying automatically.");
     static const QString kQuote = QStringLiteral("market:quote:");
     if (topic.startsWith(kQuote)) {
         const QString yahoo = topic.mid(kQuote.size());
@@ -459,6 +559,8 @@ void EquityPublicFeed::on_topic_timeout(const QString& topic) {
             on_quote_error(yahoo, reason);
         return;
     }
+    if (!page_topic_.isEmpty() && topic == page_topic_)
+        return finish_page(true);
     if (chart_bound_ && topic == chart_topic_)
         on_chart_error(reason);
 }

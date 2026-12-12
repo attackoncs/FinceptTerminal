@@ -110,14 +110,24 @@ EquityTechnicalsTab::EquityTechnicalsTab(QWidget* parent) : QWidget(parent) {
 }
 
 void EquityTechnicalsTab::set_symbol(const QString& symbol) {
-    if (symbol == current_symbol_)
+    auto& service = services::equity::EquityResearchService::instance();
+    const auto revision = service.market_data_revision();
+    if ((symbol == current_symbol_ && revision == market_data_revision_))
         return;
+    market_data_revision_ = revision;
     current_symbol_ = symbol;
     currency_.clear();
     daily_.clear();
     hourly_.clear();
     bench_.clear();
     daily_loaded_ = false;
+    const auto* source = services::equity::equity_market_data_source(
+        service.market_data_provider(services::equity::MarketDataKind::History));
+    frame_seg_->set_enabled(QStringLiteral("1h"), source->intraday);
+    if (!source->intraday && frame_ == Frame::Hourly) {
+        frame_ = Frame::Daily;
+        frame_seg_->set_current(QStringLiteral("d"));
+    }
     render();
     request(false);
 }
@@ -174,11 +184,11 @@ void EquityTechnicalsTab::load_hourly() {
     status_->show_loading(tr("Loading hourly bars…"));
     services::equity::EquityResearchService::instance().fetch_price_history(
         sym, QStringLiteral("3mo"), QStringLiteral("1h"),
-        [self, sym](bool ok, QVector<services::equity::Candle> candles, QString error) {
+        [self, sym, revision = market_data_revision_](bool ok, QVector<services::equity::Candle> candles, QString error) {
             QMetaObject::invokeMethod(
                 qApp,
-                [self, sym, ok, candles, error]() {
-                    if (!self || self->current_symbol_ != sym)
+                [self, sym, revision, ok, candles, error]() {
+                    if (!self || self->current_symbol_ != sym || self->market_data_revision_ != revision)
                         return;
                     if (!ok || candles.isEmpty()) {
                         self->status_->show_error(tr("No hourly bars: %1").arg(error.left(160)), error);

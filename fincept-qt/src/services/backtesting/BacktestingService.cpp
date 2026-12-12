@@ -5,6 +5,7 @@
 #include "core/logging/Logger.h"
 #include "python/PythonRunner.h"
 #include "services/backtesting/BacktestBrokerData.h"
+#include "services/markets/MarketDataService.h"
 #include "storage/cache/CacheManager.h"
 
 #include <QCoreApplication>
@@ -62,13 +63,17 @@ quint64 BacktestingService::execute(const QString& provider, const QString& comm
     QFile::remove(cancel_flag_path(run_id)); // stale flag from a recycled pid
     QJsonObject run_args = args;
     run_args["cancelFile"] = QDir::toNativeSeparators(cancel_flag_path(run_id));
+    const auto history = MarketDataService::configured_source(equity::MarketDataKind::History);
+    const auto* feed = equity::equity_market_data_source(history);
+    run_args["historyDataSource"] = QString::fromLatin1(feed->id);
+    run_args["historyDataSourceName"] = QString::fromLatin1(feed->name);
 
     const QJsonArray symbols = args.value("symbols").toArray();
 
     // Broker data is wired for VectorBT only (v1). Skip for metadata calls
     // (get_indicators sends empty args → no symbols) and when no Indian broker
     // is connected — those paths are byte-for-byte the original behaviour.
-    const bool wants_broker =
+    const bool wants_broker = history == equity::MarketDataProvider::Yahoo &&
         provider == QLatin1String("vectorbt") && !symbols.isEmpty() && BacktestBrokerData::has_active_indian_broker();
     if (!wants_broker) {
         dispatch_python(run_id, provider, command, run_args);

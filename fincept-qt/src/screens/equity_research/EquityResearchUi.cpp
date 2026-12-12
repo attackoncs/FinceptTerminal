@@ -1,6 +1,7 @@
 // src/screens/equity_research/EquityResearchUi.cpp
 #include "screens/equity_research/EquityResearchUi.h"
 
+#include "services/equity/EquityResearchService.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/ThemeHelpers.h"
 
@@ -369,6 +370,12 @@ Benchmark benchmark_for(const QString& symbol) {
         return {};
     const qsizetype dot = s.lastIndexOf(QLatin1Char('.'));
     const QString suffix = dot >= 0 ? s.mid(dot + 1) : QString();
+    using namespace services::equity;
+    if (EquityResearchService::instance().market_data_provider(MarketDataKind::History) != MarketDataProvider::Yahoo) {
+        if (suffix.isEmpty() && s != QLatin1String("SPY"))
+            return {QStringLiteral("SPY"), QObject::tr("SPY (S&P 500 ETF)")};
+        return {};
+    }
     for (const auto& e : kEntries)
         if (suffix == QLatin1String(e.suffix))
             return {QString::fromLatin1(e.index), QString::fromUtf8(e.name)};

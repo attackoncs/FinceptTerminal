@@ -34626,6 +34626,18 @@ to reset your PIN and regain access.</source>
             <translation>Yahoo Finance · 延迟未知</translation>
         </message>
         <message>
+            <source>Default quote source: %1</source>
+            <translation>默认报价源：%1</translation>
+        </message>
+        <message>
+            <source>Asset classes can use separate sources in Data Sources settings.</source>
+            <translation>可在数据源设置中为不同资产类别选择独立来源。</translation>
+        </message>
+        <message>
+            <source>Largest reported delay: %1 min</source>
+            <translation>已报告的最长延迟：%1 分钟</translation>
+        </message>
+        <message>
             <source>Yahoo Finance · delayed up to %n min</source>
             <translation>Yahoo Finance · 最多延迟 %n 分钟</translation>
         </message>
@@ -43163,6 +43175,110 @@ then choose Retry.</source>
     </context>
     <context>
         <name>QuantLibGuide</name>
+        <message><source>Day count fraction</source><translation>计息年分数</translation></message>
+        <message><source>Computes the year fraction using ACT/365 Fixed, ACT/360, 30E/360 or ACT/ACT ISDA.</source><translation>按 ACT/365 Fixed、ACT/360、30E/360 或 ACT/ACT ISDA 计算计息年分数。</translation></message>
+        <message><source>European option price</source><translation>欧式期权价格</translation></message>
+        <message><source>Black-Scholes with a continuous dividend yield. Enter annual rates and volatility as decimals.</source><translation>使用含连续股息率的 Black–Scholes 模型。年化利率和波动率用小数输入。</translation></message>
+        <message><source>European option Greeks</source><translation>欧式期权 Greeks</translation></message>
+        <message><source>Delta, gamma, vega, theta and rho. Theta is per year. Vega and rho are per 1.0 change in volatility or rate.</source><translation>计算 Delta、Gamma、Vega、Theta 和 Rho。Theta 按年计，Vega 和 Rho 对应波动率或利率变化 1.0。</translation></message>
+        <message><source>European option implied volatility</source><translation>欧式期权隐含波动率</translation></message>
+        <message><source>Infers annual Black-Scholes volatility as a decimal from the market option price.</source><translation>从期权市场价格反推 Black–Scholes 年化波动率，以小数表示。</translation></message>
+        <message><source>Fixed-rate bond</source><translation>固定利率债券</translation></message>
+        <message><source>Price and duration on a coupon date, with regular coupon periods and redemption at face value. Enter rates as decimals.</source><translation>计算付息日的价格和久期，采用规则付息周期和面值赎回。利率用小数输入。</translation></message>
+        <message><source>Discounted cash flows</source><translation>现金流折现</translation></message>
+        <message><source>Enterprise and equity value from annual end-of-year cash flows, a discount rate and a perpetual-growth terminal value.</source><translation>根据年末现金流、折现率和永续增长终值计算企业价值与股权价值。</translation></message>
+        <message><source>Historical risk</source><translation>历史风险</translation></message>
+        <message><source>Zero-rate curve</source><translation>零息利率曲线</translation></message>
+        <message><source>Uses log-linear interpolation of discount factors. Enter tenors in years and continuously compounded zero rates as decimals.</source><translation>对折现因子进行对数线性插值。期限按年输入，连续复利零息利率用小数输入。</translation></message>
+        <message><source>Interest rate swap</source><translation>利率互换</translation></message>
+        <message><source>Black-76 forward option</source><translation>Black-76 远期期权</translation></message>
+        <message><source>European option on a positive forward. Enter lognormal volatility as an annual decimal.</source><translation>计算标的远期价格为正的欧式期权。对数正态波动率用年化小数输入。</translation></message>
+        <message><source>Bachelier forward option</source><translation>Bachelier 远期期权</translation></message>
+        <message><source>European option with normal volatility in forward-price units per square root of a year. Negative forwards and strikes are supported.</source><translation>按正态模型估值欧式期权。波动率单位为远期价格单位除以年数的平方根，支持负远期价格和负行权价。</translation></message>
+        <message><source>American option</source><translation>美式期权</translation></message>
+        <message><source>Cox–Ross–Rubinstein tree with continuous dividend yield. Compares American and European exercise on the same tree.</source><translation>使用含连续股息率的 Cox–Ross–Rubinstein 二叉树，在同一棵树上比较美式与欧式行权价值。</translation></message>
+        <message><source>Bond DV01 and convexity</source><translation>债券 DV01 与凸性</translation></message>
+        <message><source>Reprices a fixed-rate bond at yields one basis point above and below the input yield. Assumes valuation on a coupon date.</source><translation>将到期收益率分别上调和下调一个基点，对固定利率债券重新估值。估值日设在付息日。</translation></message>
+        <message><source>Expected credit loss</source><translation>预期信用损失</translation></message>
+        <message><source>Enter default probability and loss given default as decimals and exposure in currency units for one horizon. Returns an undiscounted expected loss.</source><translation>输入同一风险期限的违约概率、违约损失率和违约风险敞口。前两项使用小数，敞口使用货币单位。输出未折现的预期损失。</translation></message>
+        <message><source>Par yield curve bootstrap</source><translation>平价收益率曲线自举</translation></message>
+        <message><source>Enter par yields as decimals and tenors on a regular coupon schedule. Missing intermediate par yields are interpolated linearly.</source><translation>输入小数形式的平价收益率，期限须落在规则付息日上。中间缺失的平价收益率使用线性插值。</translation></message>
+        <message><source>Vasicek historical fit</source><translation>Vasicek 历史短利率拟合</translation></message>
+        <message><source>Fits mean reversion to equally spaced historical short rates. Enter rates as decimals and the observation spacing in years.</source><translation>从等间隔的历史短利率拟合均值回归参数。利率用小数输入，观测间隔以年计。</translation></message>
+        <message><source>Nelson–Siegel curve fit</source><translation>Nelson–Siegel 曲线拟合</translation></message>
+        <message><source>Fits level, slope and curvature to decimal zero rates at a fixed decay. Enter tenors and decay in years.</source><translation>在固定衰减参数下，根据小数形式的零息利率拟合水平、斜率和曲率。期限和衰减参数以年计。</translation></message>
+        <message><source>Bank capital ratios</source><translation>银行资本充足率</translation></message>
+        <message><source>Enter adjusted CET1, Tier 1 and total capital with positive risk-weighted assets in the same currency and scale. Returns decimal ratios.</source><translation>输入监管调整后的核心一级资本、一级资本、总资本和正数风险加权资产。各金额须使用同一币种和数量单位，结果以小数表示。</translation></message>
+        <message><source>Forward rate from zero curve</source><translation>零息曲线远期利率</translation></message>
+        <message><source>Computes the forward discount factor and simple and continuous forward rates between two tenors.</source><translation>计算两个期限之间的远期折现因子、单利远期利率和连续复利远期利率。</translation></message>
+        <message><source>Dual-curve interest rate swap</source><translation>双曲线利率互换</translation></message>
+        <message><source>Values a spot-starting swap with regular payments. Supply separate continuously compounded zero rates for discounting and projection through maturity.</source><translation>估值规则付息的即期起始互换。请分别输入覆盖到期日的折现曲线与预测曲线，利率采用连续复利口径。</translation></message>
+        <message><source>Periodic internal rate of return</source><translation>等间隔内部收益率</translation></message>
+        <message><source>Enter equally spaced cash flows with one sign change. Returns the rate for one payment period.</source><translation>输入等间隔现金流，非零现金流的正负号只变化一次。结果为单个支付周期的收益率。</translation></message>
+        <message><source>Dated internal rate of return</source><translation>按日期计算内部收益率</translation></message>
+        <message><source>Enter cash flows with ISO dates and one sign change after netting same-day payments. Returns an annualized ACT/365 rate.</source><translation>输入现金流和 YYYY-MM-DD 格式的日期。同日现金流合并后，正负号须只变化一次。结果按 ACT/365 年化。</translation></message>
+        <message><source>European digital option</source><translation>欧式数字期权</translation></message>
+        <message><source>Values a European cash-or-nothing or asset-or-nothing option. The asset payout is one unit of the underlying.</source><translation>计算现金支付型或资产支付型欧式数字期权的价格。资产支付量为一单位标的资产。</translation></message>
+        <message><source>Geometric-average Asian option</source><translation>几何均价亚式期权</translation></message>
+        <message><source>Values an equally weighted discrete geometric average with optional observed past fixings. Enter remaining fixing times in years.</source><translation>按等权离散几何平均价估值，可输入过去已观测的定盘价。未来定盘时间以年计。</translation></message>
+        <message><source>Capital stress projection</source><translation>资本压力情景预测</translation></message>
+        <message><source>Projects the capital ratio using signed net capital flows and absolute changes in risk-weighted assets for each period.</source><translation>输入各期带正负号的净资本流量和风险加权资产变动金额，计算压力情景下的资本比率。</translation></message>
+        <message><source>Liquidity coverage ratio</source><translation>流动性覆盖率</translation></message>
+        <message><source>Use adjusted high-quality liquid assets and adjusted 30-day net cash outflows after applicable caps.</source><translation>输入已按适用上限调整的优质流动性资产和未来 30 日净现金流出。</translation></message>
+        <message><source>Net stable funding ratio</source><translation>净稳定资金比例</translation></message>
+        <message><source>Enter available and required stable funding after applying the applicable weights.</source><translation>输入已按适用权重调整的可用稳定资金与所需稳定资金。</translation></message>
+        <message><source>Lifetime expected credit loss scenario</source><translation>存续期预期信用损失情景</translation></message>
+        <message><source>Discounts expected losses at period end in one scenario. Enter unconditional marginal default probabilities and an annual effective interest rate.</source><translation>计算单一情景下各期末预期信用损失的折现值。输入无条件边际违约概率和年化实际利率。</translation></message>
+        <message><source>Zero curve shock scenario</source><translation>零息曲线冲击情景</translation></message>
+        <message><source>Applies shocks in basis points at specified tenors with linear interpolation of shocks and flat ends. Compares node discount factors and the forward rate.</source><translation>在指定期限施加基点冲击。中间期限的冲击幅度用线性插值，两端沿用最近节点，结果包含各节点折现因子和远期利率对比。</translation></message>
+        <message><source>SABR lognormal implied volatility</source><translation>SABR 对数正态隐含波动率</translation></message>
+        <message><source>Uses the Hagan approximation for a positive unshifted forward and strike. Returns annualized lognormal implied volatility.</source><translation>使用 Hagan 近似，远期价格和行权价均须为正且无位移。输出年化对数正态隐含波动率。</translation></message>
+        <message><source>SABR volatility smile fit</source><translation>SABR 波动率微笑拟合</translation></message>
+        <message><source>Uses SciPy to fit alpha, rho and nu at fixed beta for one expiry. Supply decimal implied volatilities at strikes on both sides of the forward.</source><translation>使用 SciPy 为单个到期日拟合 alpha、rho 和 nu，beta 固定。请输入远期价格两侧行权价对应的小数形式隐含波动率。</translation></message>
+        <message><source>Heston European option</source><translation>Heston 欧式期权</translation></message>
+        <message><source>Prices a European option with QuantLib under flat interest and dividend rates. Expiry is in ACT/365 days.</source><translation>使用 QuantLib 在平坦利率和股息率下计算欧式期权价格。期限以 ACT/365 日数输入。</translation></message>
+        <message><source>Heston calibration</source><translation>Heston 校准</translation></message>
+        <message><source>Fits five Heston parameters to European option prices at multiple expiries using QuantLib and SciPy. The preset uses synthetic prices.</source><translation>使用 QuantLib 和 SciPy 根据多个到期日的欧式期权价格拟合五个 Heston 参数。预设使用合成价格。</translation></message>
+        <message><source>Hull–White zero-coupon bond option</source><translation>Hull–White 零息债期权</translation></message>
+        <message><source>Prices a European option on a unit-face-value zero-coupon bond. Supply a continuously compounded zero curve and ACT/365 days.</source><translation>对面值为一的零息债欧式期权定价。请输入连续复利零息曲线和 ACT/365 日数。</translation></message>
+        <message><source>Hull–White bond option calibration</source><translation>Hull–White 债券期权校准</translation></message>
+        <message><source>Fits mean reversion and volatility to European zero-coupon bond option prices per unit face value. The preset uses synthetic prices.</source><translation>根据每单位面值的欧式零息债期权报价拟合均值回归速度和波动率。预设使用合成价格。</translation></message>
+        <message><source>Hull–White European swaption</source><translation>Hull–White 欧式互换期权</translation></message>
+        <message><source>Prices physical settlement or model-implied cash settlement. The optional projection curve uses deterministic basis. Prices are per unit notional.</source><translation>支持实物交割和按模型确定金额的现金交割。可选的独立预测曲线采用确定性基差。价格按单位名义本金表示。</translation></message>
+        <message><source>Hull–White swaption calibration</source><translation>Hull–White 互换期权校准</translation></message>
+        <message><source>Fits mean reversion and volatility using each quote's settlement and payment schedule. The price preset uses synthetic quotes per unit notional.</source><translation>按每条报价的交割方式和支付日程拟合均值回归速度及波动率。预设使用按单位名义本金计的合成报价。</translation></message>
+        <message><source>FX-implied foreign discount curve</source><translation>外汇远期隐含的外币折现曲线</translation></message>
+        <message><source>Supply domestic discount factors and FX spot and forwards as domestic units per foreign unit on the same collateral basis.</source><translation>在相同抵押口径下输入本币折现因子和外汇即期与远期报价。汇率以每单位外币折合的本币数量表示。</translation></message>
+        <message><source>Fixed-for-fixed cross-currency swap</source><translation>固定对固定跨币种互换</translation></message>
+        <message><source>Receive foreign fixed coupons and pay domestic fixed coupons with principal exchanged at spot and maturity. Tenors are payment times including maturity.</source><translation>收取外币固定利息、支付本币固定利息，即期和到期交换本金。期限列表包含各付息时间和到期时间。</translation></message>
+        <message><source>Zero-coupon inflation curve</source><translation>零息通胀曲线</translation></message>
+        <message><source>Bootstraps projected CPI from annual-compounded inflation swap rates. Align all reference-index dates and lags before entering tenors.</source><translation>根据按年复利的通胀互换利率推算 CPI。输入期限前，请先按合同对齐参考指数日期和观察滞后。</translation></message>
+        <message><source>Basel operational risk RWA</source><translation>巴塞尔操作风险加权资产</translation></message>
+        <message><source>Calculates the Basel business indicator component and operational RWA. Use billions of euros and choose the internal loss multiplier treatment applicable to the inputs.</source><translation>计算巴塞尔业务指标组成部分和操作风险加权资产。金额用十亿欧元表示，并按适用规则选择是否使用内部损失乘数。</translation></message>
+        <message><source>Basel SA-CCR netting-set exposure</source><translation>巴塞尔 SA-CCR 净额结算组合敞口</translation></message>
+        <message><source>Use one enforceable netting set and a pre-aggregated add-on. Supply the same set's unmargined exposure as the cap when margined.</source><translation>输入须属于同一个可执行的净额结算组合，附加项须已汇总。如有保证金，请提供同一组合按无保证金口径计算的敞口作为上限。</translation></message>
+        <message><source>IFRS 9 scenario-weighted loss</source><translation>IFRS 9 情景加权信用损失</translation></message>
+        <message><source>Combines scenario cash shortfalls using a supplied stage or assessment evidence, unconditional default probabilities and the effective interest rate.</source><translation>按指定阶段或分期证据、无条件违约概率和实际利率汇总各情景的现金短缺。</translation></message>
+        <message><source>IFRS 9 general approach stage assessment</source><translation>IFRS 9 一般模型分期评估</translation></message>
+        <message><source>Uses arrears, qualitative evidence and documented rebuttals. The optional default risk test uses your policy threshold. Unconfirmed credit impairment requires review.</source><translation>使用逾期天数、定性证据和书面反证。违约风险测试可选，并使用你提供的政策阈值。信用减值尚未确认时转人工复核。</translation></message>
+        <message><source>Trade-level Basel SA-CCR</source><translation>巴塞尔 SA-CCR 逐笔计算</translation></message>
+        <message><source>Calculates an unmargined netting set of vanilla linear FX and interest-rate trades. Enter eligible haircut-adjusted collateral and notionals in the reporting currency.</source><translation>计算包含普通线性外汇和利率交易的无保证金净额结算组合。请以报告币种输入折扣调整后的合格抵押品和名义本金。</translation></message>
+        <message><source>Trade-level Basel SA-CCR with margin</source><translation>巴塞尔 SA-CCR 有保证金逐笔计算</translation></message>
+        <message><source>Uses one bilateral margin agreement, the applicable margin period of risk, and collateral on both margined and unmargined bases.</source><translation>适用于单一双边保证金协议。输入适用的保证金风险期，以及有保证金和无保证金两种口径下的抵押品。</translation></message>
+        <message><source>Basel operational risk from ten years of losses</source><translation>巴塞尔操作风险十年损失法</translation></message>
+        <message><source>Accepts preclassified business indicator and ten annual net loss totals in billions of euros, with an explicit multiplier policy.</source><translation>输入已归类的业务指标和十个年度净损失总额，金额以十亿欧元计，并指定内部损失乘数政策。</translation></message>
+        <message><source>Floating cross-currency swap</source><translation>浮息跨币种互换</translation></message>
+        <message><source>Values a non-resetting swap with aligned coupon dates and principal exchanges. Supply both projected coupon schedules and discount curves.</source><translation>对付息日对齐、交换本金且本金不重置的互换估值。输入两腿的预测利率和折现曲线。</translation></message>
+        <message><source>Cross-currency basis curve bootstrap</source><translation>跨币种基差曲线自举</translation></message>
+        <message><source>Bootstraps foreign discount factors from par spreads quoted on the foreign leg, with a shared coupon schedule and constant notionals.</source><translation>使用外币腿平价基差报价自举外币折现因子。两腿共用付息日程，名义本金固定。</translation></message>
+        <message><source>Lagged CPI observation</source><translation>滞后 CPI 观测值</translation></message>
+        <message><source>Gets the observed CPI using a lag in months and flat or linear interpolation of monthly observations.</source><translation>按月偏移观察日期，并用月度数据的阶梯或线性插值确定 CPI。</translation></message>
+        <message><source>Dated inflation swap curve</source><translation>按日期构建通胀互换曲线</translation></message>
+        <message><source>Uses dated zero-coupon quotes, lagged CPI fixings and monthly seasonality. The fixed leg compounds using ACT/365 Fixed.</source><translation>使用带到期日的零息通胀报价、滞后 CPI 定盘和月度季节性。固定腿按 ACT/365 Fixed 复利计算。</translation></message>
+        <message><source>Monthly CPI seasonality adjustment</source><translation>月度 CPI 季节性调整</translation></message>
+        <message><source>Applies twelve multiplicative CPI level factors relative to the base month, in calendar order from January.</source><translation>输入从一月起按日历顺序排列的十二个 CPI 乘数，并相对基准月进行季节性调整。</translation></message>
+        <message><source>Values a spot-starting fixed-for-floating swap on a single flat continuously compounded curve. Enter rates as decimals.</source><translation>使用单一平坦连续复利曲线估值即期起始的固定对浮动利率互换。利率用小数输入。</translation></message>
+        <message><source>Volatility, drawdown, value at risk and expected shortfall from decimal returns in chronological order.</source><translation>按时间顺序输入小数收益率，计算波动率、回撤、风险价值和预期亏损。</translation></message>
         <message>
             <source>Runs this QuantLib calculation with the inputs on the left.</source>
             <translation>使用左侧的输入参数运行此 QuantLib 计算。</translation>
@@ -84829,6 +84945,18 @@ If you enter the identical order again within 10 minutes it carries the same cli
             <translation>除非选择整个账户，否则其他市场的 %1 笔持仓不受影响。</translation>
         </message>
         <message>
+            <source>Could not connect to %1 for %2 (%3). Check the public market data proxy in Settings.</source>
+            <translation>无法连接 %1 获取 %2（%3）行情。请检查设置中的公开行情代理。</translation>
+        </message>
+        <message>
+            <source>%1 could not load %2 price history for %3 (%4).</source>
+            <translation>%1 无法加载 %3 的 %2 历史行情（%4）。</translation>
+        </message>
+        <message>
+            <source>%1 returned no %2 price history for %3.</source>
+            <translation>%1 未返回 %3 的 %2 历史行情。</translation>
+        </message>
+        <message>
             <source>%1 returned no %2 price history for %3. Live candles are drawn here as they stream in; RETRY asks for the history again.</source>
             <translation>%1 未返回 %3 的 %2 历史价格数据。实时 K 线将在数据流到达时绘制；点击“重试”可重新请求历史数据。</translation>
         </message>
@@ -85485,6 +85613,10 @@ The order may already be cancelled or may still be open — check Open Orders, w
         <message>
             <source>✗ %1 — not placed: %2</source>
             <translation>✗ %1 — 未下单：%2</translation>
+        </message>
+        <message>
+            <source>Chart: %1</source>
+            <translation>图表：%1</translation>
         </message>
     </context>
     <context>
@@ -88566,6 +88698,14 @@ Click CREATE to build your first data mapping.</source>
     <context>
         <name>fincept::screens::DataSourcesSection</name>
         <message>
+            <source>Major US index snapshots require an Indices plan.</source>
+            <translation>主要美国指数的快照需要指数套餐。</translation>
+        </message>
+        <message>
+            <source>Stock Trading Data Source</source>
+            <translation>股票交易数据源</translation>
+        </message>
+        <message>
             <source>EQUITY RESEARCH</source>
             <translation>股票研究</translation>
         </message>
@@ -88722,6 +88862,174 @@ This cannot be undone. You can re-add them from the full Data Sources screen.</s
         <message>
             <source>TYPE</source>
             <translation>类型</translation>
+        </message>
+        <message>
+            <source>DASHBOARD AND MARKETS</source>
+            <translation>仪表盘与市场</translation>
+        </message>
+        <message>
+            <source>Quotes</source>
+            <translation>报价</translation>
+        </message>
+        <message>
+            <source>Company profiles</source>
+            <translation>公司资料</translation>
+        </message>
+        <message>
+            <source>Charts and historical prices</source>
+            <translation>图表与历史行情</translation>
+        </message>
+        <message>
+            <source>Charts and CSV history</source>
+            <translation>图表与 CSV 历史行情</translation>
+        </message>
+        <message>
+            <source>Configure API Key</source>
+            <translation>配置 API 密钥</translation>
+        </message>
+        <message>
+            <source>Configure API key for %1</source>
+            <translation>为%1配置 API 密钥</translation>
+        </message>
+        <message>
+            <source>Use Yahoo Finance for symbols or intervals outside the selected feed's coverage</source>
+            <translation>所选来源不覆盖标的或周期时，使用雅虎财经</translation>
+        </message>
+        <message>
+            <source>Could not save the fallback setting.</source>
+            <translation>无法保存补充来源设置。</translation>
+        </message>
+        <message>
+            <source>Also used by the shared feed in Equity Trading. Backtests use the selected historical data source. Alternative feeds mainly cover US stocks and ETFs. Twelve Data supports currency pairs, and Massive supports selected US indices. Longbridge and Futu also support eligible Hong Kong and mainland China listings. Other indices, futures and foreign listings may require Yahoo Finance. For market indices, FX and commodity futures, the selected history feed can supply missing quotes. A compatible quote feed can also supply chart intervals unavailable from the selected history feed.</source>
+            <translation>股票交易的共享行情也使用此设置。回测使用所选历史行情源。替代来源主要覆盖美股和 ETF。Twelve Data 支持货币对，Massive 支持部分美国指数。长桥和富途也支持有行情权限的港股及沪深证券。其他指数、期货和海外上市证券可能需要雅虎财经。指数、外汇和商品期货缺少报价时，可由所选历史行情源补充。若历史行情源不支持某个图表周期，也可由支持该周期的报价源补充。</translation>
+        </message>
+        <message>
+            <source>CRYPTO TRADING</source>
+            <translation>加密货币交易</translation>
+        </message>
+        <message>
+            <source>Chart data exchange</source>
+            <translation>图表行情交易所</translation>
+        </message>
+        <message>
+            <source>Trading exchange (quotes and order book)</source>
+            <translation>交易所（报价和订单簿）</translation>
+        </message>
+        <message>
+            <source>Public market data proxy</source>
+            <translation>公开行情代理</translation>
+        </message>
+        <message>
+            <source>HTTP proxy URL (optional)</source>
+            <translation>HTTP 代理地址（可选）</translation>
+        </message>
+        <message>
+            <source>Enter an HTTP proxy URL without credentials.</source>
+            <translation>请输入不含用户名和密码的 HTTP 代理地址。</translation>
+        </message>
+        <message>
+            <source>Restart Fincept to apply the crypto proxy.</source>
+            <translation>重启 Fincept 后，加密货币代理设置生效。</translation>
+        </message>
+        <message>
+            <source>Could not save the crypto proxy.</source>
+            <translation>无法保存加密货币代理设置。</translation>
+        </message>
+        <message>
+            <source>Could not save the trading exchange.</source>
+            <translation>无法保存交易所设置。</translation>
+        </message>
+        <message>
+            <source>Follow trading exchange</source>
+            <translation>跟随交易所</translation>
+        </message>
+        <message>
+            <source>Could not save the chart data exchange.</source>
+            <translation>无法保存图表行情交易所。</translation>
+        </message>
+        <message>
+            <source>Test quote</source>
+            <translation>测试报价</translation>
+        </message>
+        <message>
+            <source>Test quote source</source>
+            <translation>测试报价来源</translation>
+        </message>
+        <message>
+            <source>Symbol</source>
+            <translation>标的代码</translation>
+        </message>
+        <message>
+            <source>Enter a valid symbol.</source>
+            <translation>请输入有效的标的代码。</translation>
+        </message>
+        <message>
+            <source>%1 returned %2 at %3.</source>
+            <translation>%1 返回了 %2 的报价：%3。</translation>
+        </message>
+        <message>
+            <source>%1 could not return a quote for %2.</source>
+            <translation>%1 未能返回 %2 的报价。</translation>
+        </message>
+        <message>
+            <source>Requires a Longbridge App Key, App Secret, Access Token and active quote permissions.</source>
+            <translation>需要长桥 App Key、App Secret、Access Token 和有效的行情权限。</translation>
+        </message>
+        <message>
+            <source>Requires a running, signed-in Futu OpenD on this computer and active quote permissions.</source>
+            <translation>需要在本机启动并登录富途 OpenD，并具有有效的行情权限。</translation>
+        </message>
+        <message>
+            <source>OpenD setup</source>
+            <translation>OpenD 设置</translation>
+        </message>
+        <message>
+            <source>Futu OpenD</source>
+            <translation>富途 OpenD</translation>
+        </message>
+        <message>
+            <source>Start the official Futu OpenD and sign in. Set its local port in the Futu OpenD section below.</source>
+            <translation>请启动并登录官方富途 OpenD，然后在下方富途 OpenD 区域设置本地端口。</translation>
+        </message>
+        <message>
+            <source>Local OpenD port (127.0.0.1)</source>
+            <translation>本地 OpenD 端口（127.0.0.1）</translation>
+        </message>
+        <message>
+            <source>Could not save the OpenD port.</source>
+            <translation>无法保存 OpenD 端口。</translation>
+        </message>
+        <message>
+            <source>Follow shared sources</source>
+            <translation>跟随共享行情</translation>
+        </message>
+        <message>
+            <source>Forex quotes and history</source>
+            <translation>外汇报价与历史行情</translation>
+        </message>
+        <message>
+            <source>Commodity futures quotes and history</source>
+            <translation>商品期货报价与历史行情</translation>
+        </message>
+        <message>
+            <source>Index quotes and history</source>
+            <translation>指数报价与历史行情</translation>
+        </message>
+        <message>
+            <source>Crypto spot quotes and history</source>
+            <translation>加密货币现货报价与历史行情</translation>
+        </message>
+        <message>
+            <source>EOD Historical Data (daily close)</source>
+            <translation>EOD Historical Data（日终收盘价）</translation>
+        </message>
+        <message>
+            <source>Frankfurter (daily reference rates, no key)</source>
+            <translation>Frankfurter（每日参考汇率，免密钥）</translation>
+        </message>
+        <message>
+            <source>FRED (daily indices and 10-year yield, no key)</source>
+            <translation>FRED（日度指数和 10 年期收益率，免密钥）</translation>
         </message>
     </context>
     <context>
@@ -96971,12 +97279,60 @@ Short-Term Energy Outlook 需要 EIA_API_KEY 环境变量</translation>
             <translation>&lt;b&gt;最大痛点&lt;/b&gt; %1（基于已加载行权价）</translation>
         </message>
         <message>
-            <source>&lt;b&gt;Put/call OI&lt;/b&gt; %1</source>
-            <translation>&lt;b&gt;认沽/认购持仓量比&lt;/b&gt; %1</translation>
+            <source>&lt;b&gt;%1&lt;/b&gt; · Calls %2 (%3/%4 reported) · Puts %5 (%6/%7 reported) · Put/call %8</source>
+            <translation>&lt;b&gt;%1&lt;/b&gt; · 认购 %2（%3/%4 份有数据）· 认沽 %5（%6/%7 份有数据）· 认沽/认购比 %8</translation>
         </message>
         <message>
-            <source>&lt;b&gt;Put/call volume&lt;/b&gt; %1</source>
-            <translation>&lt;b&gt;认沽/认购成交量比&lt;/b&gt; %1</translation>
+            <source>Local positioning · loaded contracts only</source>
+            <translation>本地期权统计 · 仅包含已加载合约</translation>
+        </message>
+        <message>
+            <source>Expiry %1</source>
+            <translation>到期日 %1</translation>
+        </message>
+        <message>
+            <source>More contracts are available on later pages</source>
+            <translation>后续页还有更多合约</translation>
+        </message>
+        <message>
+            <source>Totals sum the values reported by the data source. Put/call requires volume or open interest for every loaded contract on both sides and a positive call total. An open interest wall is the strike with the largest total; the lowest strike is shown for a tie. Skew subtracts put IV from call IV using reported deltas, with interpolation only between quotes. Gamma is the average reported gamma weighted by open interest.</source>
+            <translation>合计值来自数据源已提供的合约数据。只有认购和认沽的已加载合约均提供对应数据、且认购合计大于零时，才显示认沽/认购比。持仓墙为未平仓量最高的行权价，并列时显示最低的行权价。波动率偏斜根据数据源提供的 Delta 计算，使用认购隐含波动率减去认沽隐含波动率，仅在报价区间内插值。平均 Gamma 以未平仓量为权重。</translation>
+        </message>
+        <message>
+            <source>%1 strike (%2 contracts)</source>
+            <translation>行权价 %1（%2 份合约）</translation>
+        </message>
+        <message>
+            <source> · %1 strikes tied</source>
+            <translation> · %1 个行权价并列</translation>
+        </message>
+        <message>
+            <source>&lt;b&gt;Open interest walls&lt;/b&gt; · Call %1 · Put %2</source>
+            <translation>&lt;b&gt;持仓墙&lt;/b&gt; · 认购 %1 · 认沽 %2</translation>
+        </message>
+        <message>
+            <source>&lt;b&gt;25Δ IV skew (call − put)&lt;/b&gt; %1</source>
+            <translation>&lt;b&gt;25Δ 隐含波动率偏斜（认购减认沽）&lt;/b&gt; %1</translation>
+        </message>
+        <message>
+            <source>&lt;b&gt;OI-weighted mean gamma&lt;/b&gt; · Call %1 · Put %2</source>
+            <translation>&lt;b&gt;持仓加权平均 Gamma&lt;/b&gt; · 认购 %1 · 认沽 %2</translation>
+        </message>
+        <message>
+            <source>Volume</source>
+            <translation>成交量</translation>
+        </message>
+        <message>
+            <source>Open interest</source>
+            <translation>未平仓量</translation>
+        </message>
+        <message>
+            <source>No volume from this source</source>
+            <translation>该数据源未提供成交量</translation>
+        </message>
+        <message>
+            <source>No open interest from this source</source>
+            <translation>该数据源未提供未平仓量</translation>
         </message>
         <message>
             <source>ASK</source>
@@ -100713,6 +101069,38 @@ Connect a broker in ACCOUNTS for live prices, market depth and real orders. Clic
         <message>
             <source>✓ %1 placed</source>
             <translation>✓ %1 已下单</translation>
+        </message>
+        <message>
+            <source>DATA SOURCE</source>
+            <translation>数据源</translation>
+        </message>
+        <message>
+            <source>Automatic (broker first)</source>
+            <translation>自动（优先使用券商行情）</translation>
+        </message>
+        <message>
+            <source>Shared market data</source>
+            <translation>共享行情</translation>
+        </message>
+        <message>
+            <source>Stock Trading Data Source</source>
+            <translation>股票交易数据源</translation>
+        </message>
+        <message>
+            <source>Quotes and charts can use the sources configured in Settings → Data Sources. Orders go to the focused account.</source>
+            <translation>报价和图表可使用「设置 → 数据源」中配置的来源。订单将发往当前选定账户。</translation>
+        </message>
+        <message>
+            <source>Choose the stock trading market data source</source>
+            <translation>选择股票交易行情来源</translation>
+        </message>
+        <message>
+            <source>Shared chart data (configured: %1)</source>
+            <translation>共享图表行情（已配置：%1）</translation>
+        </message>
+        <message>
+            <source>Shared chart data (source: %1)</source>
+            <translation>共享图表行情（来源：%1）</translation>
         </message>
     </context>
     <context>
@@ -115182,6 +115570,14 @@ Press + to add one, or open the panel menu &gt; Edit panel.</source>
         <message>
             <source>last refreshed %1</source>
             <translation>上次刷新：%1</translation>
+        </message>
+        <message>
+            <source>No configured source</source>
+            <translation>无覆盖来源</translation>
+        </message>
+        <message>
+            <source>Select a source that covers %1 in Settings → Data Sources.</source>
+            <translation>请在「设置 → 数据源」中选择覆盖 %1 的来源。</translation>
         </message>
     </context>
     <context>
@@ -129703,6 +130099,11 @@ Incompatible versions can make analytics scripts crash or return wrong results, 
     </context>
     <context>
         <name>fincept::screens::QuantLibScreen</name>
+        <message><source>Open related local calculation</source><translation>打开相关本地计算</translation></message>
+        <message><source>Local Calculators</source><translation>本地计算器</translation></message>
+        <message><source>LOCAL</source><translation>本地</translation></message>
+        <message><source>Runs on this computer · 0 credits</source><translation>在本机计算 · 0 积分</translation></message>
+        <message><source>The local calculator returned no result.</source><translation>本地计算器未返回结果。</translation></message>
         <message>
             <source>%1 MODULES | %2 QUANTITATIVE ENDPOINTS</source>
             <translation>%1 个模块 | %2 个量化接口</translation>
@@ -172526,6 +172927,19 @@ Keys are stored locally in encrypted secure storage.</source>
     </context>
     <context>
         <name>fincept::screens::deriv::DerivChainPage</name>
+        <message><source>%1 strike (%2 contracts)</source><translation>行权价 %1（%2 份合约）</translation></message>
+        <message><source> · %1 strikes tied</source><translation> · %1 个行权价并列</translation></message>
+        <message><source>%1 · OI reported for %2/%3 contracts</source><translation>%1 · %2/%3 份合约有持仓数据</translation></message>
+        <message><source>%1 · %2 of reported OI has Gamma</source><translation>%1 · 已报告持仓量的 %2 有 Gamma</translation></message>
+        <message><source>Highest reported OI · Call %1 · Put %2</source><translation>持仓墙 · 认购 %1 · 认沽 %2</translation></message>
+        <message><source>OI-weighted mean Gamma · Call %1 · Put %2</source><translation>持仓加权平均 Gamma · 认购 %1 · 认沽 %2</translation></message>
+        <message><source>Uses all loaded contracts at the selected expiry. When strikes tie, the lowest is shown. Mean Gamma uses contracts with positive reported open interest and a local Gamma estimate, weighted by the reported open interest.</source><translation>使用所选到期日的全部已加载合约。行权价并列时显示最低值。平均 Gamma 仅使用持仓量大于零且具备本地 Gamma 估算值的合约，按已报告的持仓量加权。</translation></message>
+        <message><source>Open interest and Gamma</source><translation>持仓量与 Gamma</translation></message>
+        <message><source>Side</source><translation>期权类型</translation></message>
+        <message><source>Highest reported OI</source><translation>持仓墙</translation></message>
+        <message><source>OI-weighted mean Gamma</source><translation>持仓加权平均 Gamma</translation></message>
+        <message><source>Call</source><translation>认购</translation></message>
+        <message><source>Put</source><translation>认沽</translation></message>
         <message>
             <source> (delayed)</source>
             <translation> (延迟)</translation>
@@ -188959,6 +189373,18 @@ Create a watch in Algo Trading › Alerts — double-click here to open it.</sou
             <source>VOL</source>
             <translation>成交量</translation>
         </message>
+        <message>
+            <source>Choose your own symbols or use the regional defaults.</source>
+            <translation>选择自定义标的，或使用地区默认列表。</translation>
+        </message>
+        <message>
+            <source>Your list: quotes for %1 of %2 symbols</source>
+            <translation>自选列表：%2 个标的中已有 %1 个报价</translation>
+        </message>
+        <message>
+            <source>Regional list: quotes for %1 of %2 symbols</source>
+            <translation>地区列表：%2 个标的中已有 %1 个报价</translation>
+        </message>
     </context>
     <context>
         <name>fincept::screens::widgets::TradeTapeWidget</name>
@@ -189718,6 +190144,38 @@ X-API-Key: xyz</translation>
         <message>
             <source>The data source reported an error.</source>
             <translation>数据源返回错误。</translation>
+        </message>
+        <message>
+            <source>Waiting for the next request slot for %1.</source>
+            <translation>等待 %1 的下一次可用请求。</translation>
+        </message>
+        <message>
+            <source>%1 does not cover %2 or the requested interval.</source>
+            <translation>%1 不覆盖 %2 或所选周期。</translation>
+        </message>
+        <message>
+            <source>Market data source changed. Refreshing…</source>
+            <translation>行情数据源已切换，正在刷新…</translation>
+        </message>
+        <message>
+            <source>Market data source changed. Please retry.</source>
+            <translation>行情数据源已切换，请重试。</translation>
+        </message>
+        <message>
+            <source>The selected feed does not cover %1.</source>
+            <translation>所选数据源不覆盖 %1。</translation>
+        </message>
+        <message>
+            <source>The selected company profile provider does not cover %1.</source>
+            <translation>所选公司资料来源不覆盖 %1。</translation>
+        </message>
+        <message>
+            <source>%1 supplies %2, but not at %3. Select a supported chart interval or another history source.</source>
+            <translation>%1 提供 %2 的行情，但不支持 %3 周期。请选择其他周期或历史行情源。</translation>
+        </message>
+        <message>
+            <source>%1 does not cover %2. Select a data source that covers this instrument.</source>
+            <translation>%1 不覆盖 %2。请选择支持此标的的数据源。</translation>
         </message>
     </context>
     <context>
@@ -196554,6 +197012,8 @@ Margin %: 21, 22, 24 [right] [line]</source>
     </context>
     <context>
         <name>fincept::ui::ProAnalyticsDialog</name>
+        <message><source>Include historical changes</source><translation>包含历史涨跌幅</translation></message>
+        <message><source>Load shared daily history for the cross-asset snapshot, regional benchmark and sectors to calculate 1-week, 1-month, year-to-date and 1-year changes.</source><translation>加载跨资产行情、地区基准和行业的共享日线数据，计算近一周、近一月、年初至今和近一年涨跌幅。</translation></message>
         <message>
             <source>Any symbol — MSFT</source>
             <translation>任意标的代码 — 如 MSFT</translation>
@@ -196610,9 +197070,42 @@ Margin %: 21, 22, 24 [right] [line]</source>
             <source>Weights of the holdings, comma-separated, optional</source>
             <translation>持仓权重，以逗号分隔（可选）</translation>
         </message>
+        <message>
+            <source>Local calculation</source>
+            <translation>本地计算</translation>
+        </message>
     </context>
     <context>
         <name>fincept::ui::ProAnalyticsPanel</name>
+        <message><source>Loading market pulse quotes and daily history…</source><translation>正在加载市场脉搏报价和历史日线…</translation></message>
+        <message><source>No quotes or daily history were available for this market pulse report.</source><translation>市场脉搏报告暂无报价或历史日线可用。</translation></message>
+        <message><source>Historical changes</source><translation>历史涨跌幅</translation></message>
+        <message><source>History through</source><translation>日线截至</translation></message>
+        <message><source>1W</source><translation>近一周</translation></message>
+        <message><source>1M</source><translation>近一月</translation></message>
+        <message><source>YTD</source><translation>年初至今</translation></message>
+        <message><source>1Y</source><translation>近一年</translation></message>
+        <message><source>Historical changes use the configured daily history sources through each row’s date. For year-to-date and 1-year calculations, the first available close may be used if it is within four days after the start.</source><translation>历史涨跌幅使用配置的日线来源，截止日期见各行。计算年初至今和近一年涨跌幅时，可使用起点后四天内首个可用收盘价。</translation></message>
+        <message><source>Summarize daily breadth for regional large caps, sectors and global indices, with a cross-asset quote snapshot.</source><translation>汇总地区大盘股、行业和全球指数的日涨跌家数，并显示跨资产行情快照。</translation></message>
+        <message><source>Uses your shared quote sources. The local report uses no Fincept credits.</source><translation>使用已配置的共享行情源。本地报告不消耗 Fincept 积分。</translation></message>
+        <message><source>Loading market pulse quotes from your data sources…</source><translation>正在从已配置的行情源加载市场脉搏数据…</translation></message>
+        <message><source>%1 large caps</source><translation>%1大盘股</translation></message>
+        <message><source>Global indices</source><translation>全球指数</translation></message>
+        <message><source>No quotes were available for this market pulse report.</source><translation>市场脉搏报告暂无行情可用。</translation></message>
+        <message><source>Daily basket breadth</source><translation>标的组日涨跌统计</translation></message>
+        <message><source>Basket</source><translation>标的组</translation></message>
+        <message><source>Up</source><translation>上涨</translation></message>
+        <message><source>Down</source><translation>下跌</translation></message>
+        <message><source>Flat</source><translation>持平</translation></message>
+        <message><source>Changes available</source><translation>涨跌覆盖</translation></message>
+        <message><source>Cross-asset quotes</source><translation>跨资产行情</translation></message>
+        <message><source>Symbol</source><translation>代码</translation></message>
+        <message><source>Last price</source><translation>最新价</translation></message>
+        <message><source>Daily change</source><translation>日涨跌</translation></message>
+        <message><source>Quote date or UTC time</source><translation>行情日期或 UTC 时间</translation></message>
+        <message><source>Market pulse · local calculation</source><translation>市场脉搏 · 本地计算</translation></message>
+        <message><source>Breadth describes these baskets using the latest sessions reported by your shared quote sources. The sessions can differ by market.</source><translation>统计基于共享行情源为各标的组提供的最近交易时段。不同市场的交易时段可能不同。</translation></message>
+        <message><source>A dash indicates missing data or a change that could not be confirmed.</source><translation>横线表示数据缺失或涨跌幅尚无法确认。</translation></message>
         <message>
             <source>%1 Nothing was charged.</source>
             <translation>%1 未产生扣费。</translation>
@@ -196704,6 +197197,106 @@ Margin %: 21, 22, 24 [right] [line]</source>
         <message>
             <source>source unavailable — showing the last good data</source>
             <translation>数据源暂不可用 — 当前显示最近一次有效数据</translation>
+        </message>
+        <message>
+            <source>Check the holding symbols. Enter exchange tickers separated by commas.</source>
+            <translation>请检查持仓代码，并用逗号分隔。</translation>
+        </message>
+        <message>
+            <source>Enter one nonnegative weight per holding. At least one weight must be positive.</source>
+            <translation>请为每项持仓填写一个非负权重，且至少一项大于零。</translation>
+        </message>
+        <message>
+            <source>Enter a valid exchange ticker for daily history.</source>
+            <translation>请输入有效的行情代码。</translation>
+        </message>
+        <message>
+            <source>Measure portfolio volatility, drawdown and historical risk using daily closing prices and your weights.</source>
+            <translation>使用日线收盘价和持仓权重计算组合波动率、回撤和历史风险。</translation>
+        </message>
+        <message>
+            <source>Calculate SMA 20, SMA 50, SMA 200 and Wilder RSI 14 from daily closing prices.</source>
+            <translation>根据日线收盘价计算 20、50、200 日简单移动平均和 Wilder RSI 14。</translation>
+        </message>
+        <message>
+            <source>Computed locally using the market history sources in Settings. No Fincept credits used.</source>
+            <translation>使用设置中的历史行情源，在本地计算。无需 Fincept 积分。</translation>
+        </message>
+        <message>
+            <source>CALCULATE</source>
+            <translation>计算</translation>
+        </message>
+        <message>
+            <source>Loading daily closes from your market data sources…</source>
+            <translation>正在从已配置的行情源加载日线收盘价…</translation>
+        </message>
+        <message>
+            <source>Daily prices could not be loaded for %1. %2</source>
+            <translation>无法加载 %1 的日线收盘价。%2</translation>
+        </message>
+        <message>
+            <source>Timed out waiting for daily prices for %1.</source>
+            <translation>等待 %1 的日线收盘价超时。</translation>
+        </message>
+        <message>
+            <source>Computing technical indicators locally…</source>
+            <translation>正在本地计算技术指标…</translation>
+        </message>
+        <message>
+            <source>Computing portfolio risk locally…</source>
+            <translation>正在本地计算组合风险…</translation>
+        </message>
+        <message>
+            <source>The local calculation returned no result.</source>
+            <translation>本地计算没有返回结果。</translation>
+        </message>
+        <message>
+            <source>Portfolio risk · local calculation</source>
+            <translation>组合风险 · 本地计算</translation>
+        </message>
+        <message>
+            <source>Holding</source>
+            <translation>持仓</translation>
+        </message>
+        <message>
+            <source>Annualized volatility</source>
+            <translation>年化波动率</translation>
+        </message>
+        <message>
+            <source>Maximum drawdown</source>
+            <translation>最大回撤</translation>
+        </message>
+        <message>
+            <source>Historical VaR (95%)</source>
+            <translation>历史风险价值（95%）</translation>
+        </message>
+        <message>
+            <source>Expected shortfall (95%)</source>
+            <translation>预期损失（95%）</translation>
+        </message>
+        <message>
+            <source>Price-return correlations</source>
+            <translation>价格收益率相关系数</translation>
+        </message>
+        <message>
+            <source>%1 common return observations from %2 to %3. Volatility uses 252 observations per year.</source>
+            <translation>从 %2 到 %3 共 %1 条共同收益率观测值。年化波动率按每年 252 条观测值计算。</translation>
+        </message>
+        <message>
+            <source>Current weights are held constant. Returns use each instrument’s closing prices without FX conversion.</source>
+            <translation>采用固定持仓权重。收益率根据标的各自的报价币种计算，未进行汇率换算。</translation>
+        </message>
+        <message>
+            <source>Technical indicators for %1 · local calculation</source>
+            <translation>%1 技术指标 · 本地计算</translation>
+        </message>
+        <message>
+            <source>Last close</source>
+            <translation>最新收盘价</translation>
+        </message>
+        <message>
+            <source>%1 daily closes through %2. A dash indicates insufficient history for that indicator.</source>
+            <translation>截至 %2 共有 %1 条日线收盘价。横线表示该指标的历史数据不足。</translation>
         </message>
     </context>
     <context>
@@ -200942,6 +201535,7 @@ Click to cycle • Right-click for menu</source>
     </context>
     <context>
         <name>fincept::ui::pro</name>
+        <message><source>Market pulse report</source><translation>市场脉搏报告</translation></message>
         <message>
             <source>%1 — a Pro analytics report: included with Pro, %2 on Free.
 %3</source>
@@ -200993,6 +201587,14 @@ Click to cycle • Right-click for menu</source>
         <message>
             <source>The risk of a set of holdings: volatility, drawdown, value at risk, beta and alpha against the S&amp;P 500, the correlation matrix, how well the holdings diversify each other and which one carries the most risk.</source>
             <translation>一组持仓的风险评估：波动率、回撤、风险价值（VaR）、相对标普 500 的 Beta 与 Alpha、相关性矩阵、持仓间的分散化效果以及风险贡献最大的标的。</translation>
+        </message>
+        <message>
+            <source>Technical indicators</source>
+            <translation>技术指标</translation>
+        </message>
+        <message>
+            <source>Open local or cloud analytics for %1</source>
+            <translation>打开 %1 的本地或云端分析</translation>
         </message>
     </context>
     <context>
@@ -202462,5 +203064,61 @@ to edit properties</source>
             <source>Reporting currency</source>
             <translation>报告币种</translation>
         </message>
+    </context>
+    <context>
+        <name>fincept::ui::ChartStrategySelector</name>
+        <message><source>Local indicator settings</source><translation>本地指标参数</translation></message>
+        <message><source>Breakout lookback</source><translation>突围回看周期</translation></message>
+        <message><source>Volatility lookback</source><translation>波动率回看周期</translation></message>
+        <message><source>Take-profit multiple (R)</source><translation>止盈倍数（R）</translation></message>
+        <message><source>Trend ribbon (EMA 21)</source><translation>趋势带（EMA 21）</translation></message>
+        <message><source>Channel breakout</source><translation>多空突围（本地通道）</translation></message>
+        <message><source>Volatility monitor</source><translation>波动率监控（本地）</translation></message>
+        <message><source>Zones use the outer 10% of the prior range. The stop is the inner edge.
+Volatility uses the standard deviation of per-bar log returns.</source><translation>支撑区和压力区各取前期价格区间的 10%，止损取突破侧区域内沿。
+波动率取每根 K 线对数收益率的标准差。</translation></message>
+        <message><source>Show strategy summary</source><translation>显示策略摘要</translation></message>
+        <message><source>Strategies</source><translation>策略</translation></message>
+        <message><source>Strategies (%1)</source><translation>策略（%1）</translation></message>
+        <message><source>Create and save a strategy in the Strategy Builder</source><translation>请在策略构建器中创建并保存策略</translation></message>
+        <message><source>Preview saved entry and exit rules on all loaded confirmed bars at the chart's timeframe. Each preview starts flat; the newest bar waits for the next bar.</source><translation>按当前图表周期在已加载的全部已收盘 K 线上预览已保存的入场和退出规则。预览从空仓开始，最新一根等待下一根 K 线出现后再确认。</translation></message>
+    </context>
+    <context>
+        <name>ChartStrategySignals</name>
+        <message><source>Near long</source><translation>近多</translation></message>
+        <message><source>Near short</source><translation>近空</translation></message>
+        <message><source>Wait for breakout</source><translation>等待突破压力区</translation></message>
+        <message><source>Wait for breakdown</source><translation>等待跌破支撑区</translation></message>
+        <message><source>Resistance</source><translation>压力区</translation></message>
+        <message><source>Support</source><translation>支撑区</translation></message>
+        <message><source>Channel breakout</source><translation>多空突围（本地）</translation></message>
+        <message><source>Long trigger</source><translation>做多触发</translation></message>
+        <message><source>Short trigger</source><translation>做空触发</translation></message>
+        <message><source>Entry</source><translation>入场</translation></message>
+        <message><source>Target</source><translation>止盈</translation></message>
+        <message><source>Stop</source><translation>止损</translation></message>
+        <message><source>Required bars</source><translation>所需收线数</translation></message>
+        <message><source>Volatility (%1)</source><translation>波动率（%1）</translation></message>
+        <message><source>Confirmed close</source><translation>收线确认</translation></message>
+        <message><source>Bullish</source><translation>看多</translation></message>
+        <message><source>Bearish</source><translation>看空</translation></message>
+        <message><source>Neutral</source><translation>走平</translation></message>
+        <message><source>20-bar high</source><translation>近 20 根高点</translation></message>
+        <message><source>20-bar low</source><translation>近 20 根低点</translation></message>
+        <message><source>Rule preview</source><translation>策略预览</translation></message>
+        <message><source>Flat</source><translation>空仓</translation></message>
+        <message><source>Long</source><translation>持多</translation></message>
+        <message><source>Short</source><translation>持空</translation></message>
+        <message><source>Entry reference</source><translation>入场参考</translation></message>
+        <message><source>Take-profit reference</source><translation>止盈参考</translation></message>
+        <message><source>Stop-loss reference</source><translation>止损参考</translation></message>
+        <message><source>Risk / reward</source><translation>风险收益比</translation></message>
+        <message><source>Enter long</source><translation>做多</translation></message>
+        <message><source>Enter short</source><translation>做空</translation></message>
+        <message><source>Exit long</source><translation>平多</translation></message>
+        <message><source>Exit short</source><translation>平空</translation></message>
+        <message><source>Entry reference %1</source><translation>入场参考 %1</translation></message>
+        <message><source>Take-profit reference %1</source><translation>止盈参考 %1</translation></message>
+        <message><source>Stop-loss reference %1</source><translation>止损参考 %1</translation></message>
     </context>
 </TS>

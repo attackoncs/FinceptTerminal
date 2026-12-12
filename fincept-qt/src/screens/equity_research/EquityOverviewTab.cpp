@@ -139,14 +139,7 @@ void EquityOverviewTab::set_symbol(const QString& symbol) {
 }
 
 er_ui::Benchmark EquityOverviewTab::benchmark() const {
-    auto bench = er_ui::benchmark_for(current_symbol_);
-    if (services::equity::EquityResearchService::instance().market_data_provider() ==
-        services::equity::EquityResearchService::MarketDataProvider::Massive) {
-        if (bench.symbol == QLatin1String("^GSPC") && current_symbol_ != QLatin1String("SPY"))
-            return {QStringLiteral("SPY"), tr("SPY (S&P 500 ETF)")};
-        return {};
-    }
-    return bench;
+    return er_ui::benchmark_for(current_symbol_);
 }
 
 void EquityOverviewTab::request_all() {
@@ -159,7 +152,7 @@ void EquityOverviewTab::request_all() {
     svc.load_quote_only(current_symbol_);
     svc.load_info_only(current_symbol_);
     svc.load_historical_only(current_symbol_, QString::fromLatin1(kOvDailyPeriod));
-    if (svc.market_data_provider() == services::equity::EquityResearchService::MarketDataProvider::Yahoo)
+    if (svc.market_data_provider(services::equity::MarketDataKind::Profile) == services::equity::MarketDataProvider::Yahoo)
         svc.fetch_events(current_symbol_);
     const auto bench = benchmark();
     if (!bench.symbol.isEmpty())
@@ -443,8 +436,8 @@ void EquityOverviewTab::schedule_rebuild() {
 
 void EquityOverviewTab::on_events_loaded(services::equity::EquityEvents events) {
     if (events.symbol != current_symbol_ ||
-        services::equity::EquityResearchService::instance().market_data_provider() !=
-            services::equity::EquityResearchService::MarketDataProvider::Yahoo)
+        services::equity::EquityResearchService::instance().market_data_provider(services::equity::MarketDataKind::Profile) !=
+            services::equity::MarketDataProvider::Yahoo)
         return;
     events_ = events;
     events_loaded_ = true;
@@ -781,8 +774,14 @@ void EquityOverviewTab::rebuild_chart() {
     chart_->set_show_legend(true);
     chart_->set_show_mode_buttons(true);
     QStringList presets;
-    for (const char* p : kOvPresets)
-        presets << QString::fromLatin1(p);
+    const auto& service = services::equity::EquityResearchService::instance();
+    const auto* source = services::equity::equity_market_data_source(
+        service.market_data_provider(services::equity::MarketDataKind::History));
+    for (const char* p : kOvPresets) {
+        const auto preset = QLatin1String(p);
+        if (source->intraday || (preset != QLatin1String("1D") && preset != QLatin1String("5D")))
+            presets << QString::fromLatin1(p);
+    }
     chart_->set_range_presets(presets);
     connect(chart_, &ui::TimeSeriesChart::range_preset_selected, this, &EquityOverviewTab::on_preset);
     chart_->set_export_name(current_symbol_);

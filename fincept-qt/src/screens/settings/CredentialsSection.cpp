@@ -1,6 +1,7 @@
 // CredentialsSection.cpp — API credential entry cards backed by SecureStorage.
 
 #include "screens/settings/CredentialsSection.h"
+#include "datahub/DataHub.h"
 
 #include "core/logging/Logger.h"
 #include "screens/settings/SettingsRowHelpers.h"
@@ -39,6 +40,7 @@ const QList<CredDef> CRED_KEYS = {
     {"KRAKEN_SECRET_KEY", "Kraken Secret Key"},
     {"FINNHUB_API_KEY", "Finnhub API Key"},
     {"TIINGO_API_KEY", "Tiingo API Key"},
+    {"FINAGE_API_KEY", "Finage API Key"},
     {"QUANDL_API_KEY", "Quandl"},
     {"POLYMARKET_API_KEY", "Polymarket API Key"},
     {"POLYMARKET_SECRET", "Polymarket Secret"},
@@ -282,6 +284,7 @@ void CredentialsSection::build_card(int index) {
                 field->setPlaceholderText(tr("•••••••• (saved)"));
                 cred_set_status(status_lbl, tr("Saved ✓"), ui::colors::POSITIVE());
                 LOG_AUDIT("Credentials", "Credential saved", {{"name", key}});
+                datahub::DataHub::instance().clear_backoff(QStringLiteral("market:*"));
             } else {
                 cred_set_status(status_lbl, tr("Save failed"), ui::colors::NEGATIVE());
                 LOG_ERROR("Credentials", "Failed to store " + key);

@@ -215,13 +215,16 @@ EquityAnalysisTab::EquityAnalysisTab(QWidget* parent) : QWidget(parent) {
 }
 
 void EquityAnalysisTab::set_symbol(const QString& symbol) {
-    if (symbol == current_symbol_)
+    auto& service = services::equity::EquityResearchService::instance();
+    const auto revision = service.market_data_revision();
+    if ((symbol == current_symbol_ && revision == market_data_revision_))
         return;
+    market_data_revision_ = revision;
     current_symbol_ = symbol;
     info_loaded_ = false;
     loading_overlay_->show_loading(tr("LOADING ANALYSIS…"));
     // Shown lazily: the info the header bar already loaded is re-emitted from cache.
-    services::equity::EquityResearchService::instance().load_info_only(symbol);
+    service.load_info_only(symbol);
 }
 
 void EquityAnalysisTab::build_ui() {

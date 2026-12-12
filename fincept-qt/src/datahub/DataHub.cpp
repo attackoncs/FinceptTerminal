@@ -888,6 +888,20 @@ void DataHub::publish_error(const QString& topic, const QString& error_in, std::
         return;
     }
 
+    // An explicit delay with no error defers a request that has not been sent,
+    // e.g. while a provider's local request budget is occupied.
+    if (error_in.isEmpty() && retry_after.count() > 0) {
+        QMutexLocker lock(&mutex_);
+        auto& st = state_for(topic);
+        // The deferred attempt never reached the provider. Keep the minimum
+        // interval measured from the previous attempt, not from this deferral.
+        if (st.in_flight)
+            st.last_refresh_request_ms = st.previous_refresh_request_ms;
+        st.in_flight = false;
+        st.retry_after_ms = std::max(st.retry_after_ms, now_ms() + retry_after.count());
+        return;
+    }
+
     // An empty string would read as "no error" everywhere last_error is
     // consulted (replay to late subscribers, last_error(), stats).
     const QString error = error_in.trimmed().isEmpty() ? QStringLiteral("refresh failed") : error_in;
@@ -1156,6 +1170,7 @@ void DataHub::request_impl(const QStringList& topics, bool force, bool user_init
                 continue;
             }
             st.in_flight = true;
+            st.previous_refresh_request_ms = st.last_refresh_request_ms;
             st.last_refresh_request_ms = t;
             // Buffer instead of dispatching — duplicate topics within the
             // window are naturally prevented by the in_flight gate above.
@@ -1372,6 +1387,7 @@ void DataHub::scheduler_body() {
             for (const QString& topic : it.value()) {
                 auto& st = state_for(topic);
                 st.in_flight = true;
+                st.previous_refresh_request_ms = st.last_refresh_request_ms;
                 st.last_refresh_request_ms = t;
                 batch.append(topic);
             }

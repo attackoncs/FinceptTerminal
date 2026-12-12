@@ -2,11 +2,13 @@
 #pragma once
 #include "core/result/Result.h"
 #include "services/equity/EquityResearchModels.h"
+#include "services/equity/EquityMarketData.h"
 
 #include <QHash>
 #include <QObject>
 #include <QVector>
 
+#include <array>
 #include <functional>
 
 class QNetworkAccessManager;
@@ -63,10 +65,9 @@ class EquityResearchService : public QObject {
   public:
     static EquityResearchService& instance();
 
-    enum class MarketDataProvider { Yahoo, Massive };
-    MarketDataProvider market_data_provider() const { return market_data_provider_; }
+    MarketDataProvider market_data_provider(MarketDataKind kind) const;
     quint64 market_data_revision() const { return market_data_revision_; }
-    Result<void> set_market_data_provider(MarketDataProvider provider);
+    Result<void> set_market_data_provider(MarketDataKind kind, MarketDataProvider provider);
 
     // ── Async API — results delivered via signals ─────────────────────────────
     /// Fetches quote + info + historical in parallel (three Python calls).
@@ -155,7 +156,7 @@ class EquityResearchService : public QObject {
     explicit EquityResearchService(QObject* parent = nullptr);
     Q_DISABLE_COPY(EquityResearchService)
 
-    MarketDataProvider market_data_provider_ = MarketDataProvider::Yahoo;
+    std::array<MarketDataProvider, 3> market_data_providers_{};
     quint64 market_data_revision_ = 0;
 
     // ── Python helpers ────────────────────────────────────────────────────────
@@ -163,18 +164,16 @@ class EquityResearchService : public QObject {
     /// run_python plus the failure class: on failure `code` is the script's "code" field, or
     /// a best-effort reading of the message for an older script ("" when unclear).
     using PyCodedCallback = std::function<void(bool ok, const QString& out_or_error, const QString& code)>;
-    QString market_data_cache_prefix() const;
-    void run_market_data(const QStringList& args, PyCodedCallback cb);
+    QString market_data_cache_prefix(MarketDataKind kind) const;
+    void run_market_data(MarketDataKind kind, const QStringList& args, PyCodedCallback cb);
     void run_python_coded(const QString& script, const QStringList& args, PyCodedCallback cb);
     /// Emit error_occurred + load_failed for one failed leg. `message` falls back to
     /// `fallback` when empty.
     void report_failure(const QString& symbol, const QString& leg, const QString& period, const QString& message,
                         const QString& code, const QString& fallback);
 
-    // Candle source: cache → region-matched connected broker → yfinance
-    // fallback. done(ok, hist_json_or_error) is invoked on the main thread; on failure the
-    // string is the reason. Cached under the same "equity:candles:<symbol>:<period>" key as
-    // load_historical_only().
+    // Daily candles from the selected history provider and its cache.
+    // The Yahoo route can also use a region-matched connected broker.
     void ensure_candles(const QString& symbol, const QString& period, std::function<void(bool, const QString&)> done);
 
     // The default Auto chain (cache → Google News → yfinance). `requested` is the provider the

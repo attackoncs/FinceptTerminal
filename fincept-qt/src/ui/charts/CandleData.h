@@ -15,6 +15,11 @@ struct CandleData {
     double low = 0.0;
     double close = 0.0;
     double volume = 0.0;
+    // Native equity charts use a gap-free display timestamp. Rule evaluation
+    // can still use the original market time.
+    int64_t source_timestamp = 0;
+
+    bool operator==(const CandleData&) const = default;
 
     static CandleData from(const trading::Candle& c) { return {c.timestamp, c.open, c.high, c.low, c.close, c.volume}; }
 

@@ -45,6 +45,7 @@ class EquityDividendsTab : public QWidget {
     void render();
 
     QString current_symbol_;
+    quint64 market_data_revision_ = 0;
     services::equity::EquityEvents events_;
     services::equity::FinancialsData fin_;
     QVector<services::equity::Candle> daily_;

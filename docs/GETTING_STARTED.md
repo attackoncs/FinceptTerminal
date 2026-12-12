@@ -151,6 +151,24 @@ cmake --build --preset linux-release
 ./build/linux-release/FinceptTerminal
 ```
 
+For day-to-day C++ development on Linux, use the `linux-dev` preset. It compiles
+individual source files with lighter optimization and uses its own build directory.
+Configure once, then repeat the build command after making changes.
+
+```bash
+cmake --preset linux-dev
+cmake --build --preset linux-dev
+./build/linux-dev/FinceptTerminal
+```
+
+Linux source builds use system fonts for Chinese, Japanese, and Korean text. On
+Ubuntu or Debian, install the following packages if CJK characters appear as
+boxes or Qt cannot load the X11 platform plugin. Restart the terminal afterwards.
+
+```bash
+sudo apt install fonts-noto-cjk libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1
+```
+
 **macOS:**
 ```bash
 cmake --preset macos-release
@@ -169,6 +187,32 @@ Once the app opens:
 3. **Try switching tabs** — Dashboard, Markets, News, etc.
 
 ---
+
+### Optional broker market data
+
+Select Longbridge or Futu NiuNiu in **Settings → Data Sources** for quotes,
+company profiles, or charts in the shared market panels and Equity Research.
+Equity Research also uses the selected history source for CSV exports.
+
+Install the optional SDKs into the terminal's NumPy 2 environment. On a
+default Linux Community installation:
+
+```bash
+fincept_data="$HOME/.local/share/com.fincept.terminal.community"
+"$fincept_data/uv/uv" pip install --python "$fincept_data/venv-numpy2/bin/python3" \
+  longbridge==5.7.0 futu-api==10.12.7208
+```
+
+- **Longbridge** uses the App Key, App Secret, and legacy Access Token from the
+  [Longbridge developer center](https://open.longbridge.com/docs/getting-started).
+  Save all three under **Settings → Credentials**.
+- **Futu NiuNiu** uses the official OpenD running and signed in on the same
+  computer. Match its port under **Settings → Data Sources → Futu OpenD**.
+  The default is 127.0.0.1:11111.
+
+Use **Test quote** with a symbol covered by your account before choosing the
+feed for a whole dashboard. Exchange permissions and quote delay depend on
+your account. US indices are unavailable through the Futu OpenD quote API.
 
 ## Understanding the Codebase
 

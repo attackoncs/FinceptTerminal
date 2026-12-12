@@ -787,6 +787,8 @@ void QuantLibResultView::show_failure(const QString& endpoint, const services::Q
     }
     endpoint_ = endpoint;
     failure_ = failure;
+    error_retry_->setProperty("fincept_agent_risk", endpoint.startsWith(QLatin1String("local/"))
+                                                       ? QVariant() : QVariant(QStringLiteral("spend")));
     has_failure_ = true;
     has_result_ = false;
     has_preview_ = false;

@@ -17,6 +17,7 @@
 #include "screens/common/CommandRows.h"
 #include "screens/crypto_trading/CryptoBottomPanel.h"
 #include "screens/crypto_trading/CryptoChart.h"
+#include "screens/crypto_trading/CryptoChartSource.h"
 #include "screens/crypto_trading/CryptoCredentials.h"
 #include "screens/crypto_trading/CryptoOrderBook.h"
 #include "screens/crypto_trading/CryptoOrderEntry.h"
@@ -61,8 +62,26 @@ static const QString TAG = "CryptoTrading";
 
 CryptoTradingScreen::CryptoTradingScreen(QWidget* parent) : QWidget(parent) {
     LOG_DEBUG(TAG, "Constructing CryptoTradingScreen");
+    const auto trading_exchange = CryptoChartSource::configured_trading_exchange();
+    if (trading_exchange.is_ok() && CryptoChartSource::sources().contains(trading_exchange.value()))
+        configured_trading_exchange_ = trading_exchange.value();
+    exchange_id_ = configured_trading_exchange_.isEmpty() ? CryptoChartSource::kDefaultTradingExchange
+                                                         : configured_trading_exchange_;
+    const auto source = CryptoChartSource::configured();
+    if (source.is_ok() && CryptoChartSource::sources().contains(source.value()))
+        chart_exchange_override_ = source.value();
     setup_ui();
     setup_timers();
+    EventBus::instance().subscribe(this, CryptoChartSource::kChangedEvent, [this](const QVariantMap& data) {
+        set_chart_exchange(data.value(QStringLiteral("exchange")).toString());
+    });
+    EventBus::instance().subscribe(this, CryptoChartSource::kTradingChangedEvent, [this](const QVariantMap& data) {
+        const auto exchange = data.value(QStringLiteral("exchange")).toString();
+        if (!CryptoChartSource::sources().contains(exchange))
+            return;
+        configured_trading_exchange_ = exchange;
+        on_exchange_changed(exchange);
+    });
     // The header search box's "buy 0.5 btc": prefill this window's ticket (never sent).
     EventBus::instance().subscribe(this, QStringLiteral("crypto.open_order_ticket"),
                                    [this](const QVariantMap& d) { on_external_order_ticket(d); });
@@ -100,8 +119,13 @@ void CryptoTradingScreen::showEvent(QShowEvent* event) {
     // first show doesn't subscribe ahead of init_exchange() — that deferred
     // call owns the initial subscribe and would immediately tear this one
     // down anyway.
-    if (initialized_)
+    if (initialized_) {
+        if (chart_exchange() == exchange_id_)
+            session()->set_ws_timeframe(chart_->current_timeframe());
         hub_subscribe_topics();
+        if (startup_fetches_done_ && (chart_exchange() != exchange_id_ || chart_symbol_.isEmpty()))
+            refresh_candles();
+    }
     // Restart the live positions/P&L poller if we're in LIVE mode. hideEvent
     // stopped it and it was only ever (re)started from the mode toggle, so
     // tabbing away and back froze live P&L until the mode was re-toggled.
@@ -156,7 +180,6 @@ void CryptoTradingScreen::hideEvent(QHideEvent* event) {
     // reply will still fire (widget isn't destroyed, just hidden) and will
     // decrement live_inflight_; we just zero the counter so a spurious extra
     // decrement from a stuck task doesn't underflow into negative values.
-    candles_fetching_.store(false);
     live_inflight_.store(0);
     // paper_bookkeeping_in_flight_ is NOT cleared — a worker thread may still
     // be running and will reset it via the invokeMethod callback when done.
@@ -185,7 +208,7 @@ void CryptoTradingScreen::setup_ui() {
     cmd_layout->setSpacing(6);
 
     // Exchange button + menu
-    exchange_btn_ = new QPushButton("KRAKEN");
+    exchange_btn_ = new QPushButton(exchange_id_.toUpper());
     exchange_btn_->setObjectName("cryptoExchangeBtn");
     exchange_btn_->setMinimumHeight(22);
     exchange_btn_->setCursor(Qt::PointingHandCursor);
@@ -199,6 +222,9 @@ void CryptoTradingScreen::setup_ui() {
     }
     exchange_btn_->setMenu(exchange_menu_);
     cmd_layout->addWidget(exchange_btn_);
+    chart_exchange_label_ = new QLabel(cmd_bar);
+    cmd_layout->addWidget(chart_exchange_label_);
+    update_chart_exchange_label();
 
     // Separator
     auto* sep = new QLabel("|");
@@ -326,7 +352,7 @@ void CryptoTradingScreen::setup_ui() {
 
     chart_ = new CryptoChart(center_splitter);
     chart_->set_loading_text(tr("Loading %1 %2 candles from %3…")
-                                 .arg(selected_symbol_, chart_->current_timeframe(), exchange_id_.toUpper()));
+                                 .arg(selected_symbol_, chart_->current_timeframe(), chart_exchange().toUpper()));
     center_splitter->addWidget(chart_);
 
     bottom_panel_ = new CryptoBottomPanel(center_splitter);
@@ -424,11 +450,12 @@ void CryptoTradingScreen::setup_ui() {
         // be mixed into the new one: a 1m bar appended to a 1h series is a bogus
         // candle until the REST history replaces the set.
         chart_->set_loading_text(
-            tr("Loading %1 %2 candles from %3…").arg(selected_symbol_, tf, exchange_id_.toUpper()));
+            tr("Loading %1 %2 candles from %3…").arg(selected_symbol_, tf, chart_exchange().toUpper()));
         chart_->clear();
         chart_symbol_.clear();
         pending_candles_.clear();
-        session()->set_ws_timeframe(tf);
+        if (chart_exchange() == exchange_id_)
+            session()->set_ws_timeframe(tf);
         hub_subscribe_topics(); // re-point the OHLC subscription to the new tf
         async_fetch_candles(selected_symbol_, tf);
     });
@@ -459,6 +486,10 @@ void CryptoTradingScreen::setup_timers() {
 
     market_info_timer_ = new QTimer(this);
     connect(market_info_timer_, &QTimer::timeout, this, &CryptoTradingScreen::refresh_market_info);
+    connect(market_info_timer_, &QTimer::timeout, this, [this]() {
+        if (initialized_ && startup_fetches_done_ && chart_exchange() != exchange_id_)
+            refresh_candles();
+    });
     market_info_timer_->setInterval(30000);
 
     live_data_timer_ = new QTimer(this);
@@ -678,6 +709,10 @@ void CryptoTradingScreen::hub_subscribe_topics() {
                       }
                   });
 
+    // A separate chart exchange supplies its own candles by polling public OHLCV.
+    if (chart_exchange() != ex)
+        return;
+
     // OHLC — selected symbol at the chart's current timeframe.
     const QString interval = chart_ ? chart_->current_timeframe() : QStringLiteral("1m");
     hub.subscribe<fincept::trading::Candle>(ws_subscription_owner_,
@@ -755,7 +790,7 @@ void CryptoTradingScreen::connect_session_signals() {
 }
 
 void CryptoTradingScreen::report_live_feed(const QString& message) {
-    if (chart_)
+    if (chart_ && chart_exchange() == exchange_id_)
         chart_->set_live_error(message);
     if (bottom_panel_)
         bottom_panel_->set_live_feed_error(message); // empty T&S tape / depth chart say why
@@ -763,6 +798,39 @@ void CryptoTradingScreen::report_live_feed(const QString& message) {
         return; // back up: the next snapshot clears the book's notice (feed_data)
     ob_feed_reported_ = false;
     ob_pane_->feed_error(message, QString(), tr("Live order book unavailable"));
+}
+
+QString CryptoTradingScreen::chart_exchange() const {
+    return chart_exchange_override_.isEmpty() ? exchange_id_ : chart_exchange_override_;
+}
+
+void CryptoTradingScreen::update_chart_exchange_label() {
+    chart_exchange_label_->setText(tr("Chart: %1").arg(chart_exchange().toUpper()));
+    chart_exchange_label_->setVisible(chart_exchange() != exchange_id_);
+}
+
+void CryptoTradingScreen::set_chart_exchange(const QString& exchange) {
+    if (!exchange.isEmpty() && !CryptoChartSource::sources().contains(exchange))
+        return;
+    const QString old = chart_exchange();
+    chart_exchange_override_ = exchange;
+    update_chart_exchange_label();
+    if (old == chart_exchange())
+        return;
+
+    pending_candles_.clear();
+    chart_symbol_.clear();
+    chart_->set_live_error({});
+    chart_->set_loading_text(
+        tr("Loading %1 %2 candles from %3…")
+            .arg(selected_symbol_, chart_->current_timeframe(), chart_exchange().toUpper()));
+    chart_->clear();
+    if (!initialized_ || !isVisible())
+        return;
+    if (chart_exchange() == exchange_id_)
+        session()->set_ws_timeframe(chart_->current_timeframe());
+    hub_subscribe_topics();
+    refresh_candles();
 }
 
 void CryptoTradingScreen::reset_market_panes() {
@@ -773,7 +841,8 @@ void CryptoTradingScreen::reset_market_panes() {
     market_info_key_.clear();
     if (chart_)
         chart_->set_loading_text(
-            tr("Loading %1 %2 candles from %3…").arg(selected_symbol_, chart_->current_timeframe(), ex));
+            tr("Loading %1 %2 candles from %3…")
+                .arg(selected_symbol_, chart_->current_timeframe(), chart_exchange().toUpper()));
     ob_feed_reported_ = false;
     if (ob_pane_) {
         ob_pane_->set_loading_text(tr("Waiting for the %1 order book from %2…").arg(selected_symbol_, ex));
@@ -868,7 +937,7 @@ void CryptoTradingScreen::init_exchange() {
 
     // On an exchange switch the freshly-spawned ws_stream defaults to 1m OHLC;
     // if the chart is on a different timeframe, re-point the new stream to match.
-    if (chart_ && chart_->current_timeframe() != QStringLiteral("1m"))
+    if (chart_ && chart_exchange() == exchange_id_ && chart_->current_timeframe() != QStringLiteral("1m"))
         sess->set_ws_timeframe(chart_->current_timeframe());
 
     // Hub is the only consumer path. Every exchange shown in the dropdown
@@ -953,12 +1022,21 @@ void CryptoTradingScreen::load_portfolio() {
 QVariantMap CryptoTradingScreen::save_state() const {
     return {
         {"exchange_id", exchange_id_},
+        {"configured_trading_exchange", configured_trading_exchange_},
         {"selected_symbol", selected_symbol_},
     };
 }
 
 void CryptoTradingScreen::restore_state(const QVariantMap& state) {
-    const QString exch = state.value("exchange_id", "kraken").toString();
+    // A settings change made while this tab was closed takes precedence over its saved venue.
+    QString exch = exchange_id_;
+    if (state.value("configured_trading_exchange").toString() == configured_trading_exchange_) {
+        const auto saved = state.value("exchange_id").toString();
+        if (CryptoChartSource::sources().contains(saved))
+            exch = saved;
+    } else if (!configured_trading_exchange_.isEmpty()) {
+        exch = configured_trading_exchange_;
+    }
     const QString sym = state.value("selected_symbol", "BTC/USDT").toString();
 
     const bool exch_changed = (exch != exchange_id_);

@@ -4,6 +4,7 @@
 #include "core/logging/Logger.h"
 #include "core/market/MarketSessions.h"
 #include "screens/derivatives/DerivChainModel.h"
+#include "services/options/OptionPositioning.h"
 #include "services/options/VolSurface.h"
 #include "ui/charts/BarChart.h"
 #include "ui/charts/MatrixHeatmap.h"
@@ -47,6 +48,7 @@
 namespace fincept::screens::deriv {
 
 namespace mk = services::options::market;
+namespace op = services::options::positioning;
 namespace vol = services::options::vol;
 using services::options::FreeOptionChainService;
 
@@ -63,6 +65,43 @@ double dcp_call_delta(double k, double iv, double T) {
 
 QString dcp_pct_fmt(double v) {
     return ui::formatting::number(v, 1) + QLatin1Char('%');
+}
+
+struct ExpiryPositioning {
+    op::SidePositioning calls;
+    op::SidePositioning puts;
+};
+
+ExpiryPositioning dcp_positioning(const mk::FreeChain& chain, const mk::FreeExpiry& expiry) {
+    ExpiryPositioning positioning;
+    for (int i = expiry.begin; i < expiry.end; ++i) {
+        const auto& quote = chain.quotes[i];
+        auto& side = quote.is_call ? positioning.calls : positioning.puts;
+        const double interest = quote.open_interest_reported ? static_cast<double>(quote.open_interest) : mk::kNoValue;
+        side.add(quote.strike, static_cast<double>(quote.volume), interest, mk::kNoValue, mk::kNoValue, quote.gamma);
+    }
+    return positioning;
+}
+
+QString dcp_wall(const op::SidePositioning& side) {
+    const auto wall = side.wall(op::Coverage::Reported);
+    QString text = QStringLiteral("—");
+    if (wall) {
+        text = DerivChainPage::tr("%1 strike (%2 contracts)").arg(num(wall->strike, 3), num(wall->interest, 0));
+        if (wall->tied_strikes > 1)
+            text += DerivChainPage::tr(" · %1 strikes tied").arg(wall->tied_strikes);
+    }
+    const auto& interest = side.open_interest();
+    return DerivChainPage::tr("%1 · OI reported for %2/%3 contracts").arg(text).arg(interest.reported).arg(interest.contracts);
+}
+
+QString dcp_gamma(const op::SidePositioning& side) {
+    const auto gamma = side.mean_gamma(op::Coverage::Reported);
+    const QString value = gamma ? num(*gamma, 6) : QStringLiteral("—");
+    const double interest = side.open_interest().total;
+    return interest > 0 ? DerivChainPage::tr("%1 · %2 of reported OI has Gamma")
+                              .arg(value, ui::formatting::fraction_pct(side.gamma_covered_interest() / interest, 1, false))
+                        : value;
 }
 
 } // namespace
@@ -443,6 +482,9 @@ QWidget* DerivChainPage::build_oi(QWidget* parent) {
     vl->setSpacing(6);
     oi_kpis_ = new ui::KpiStrip(w);
     vl->addWidget(oi_kpis_);
+    oi_positioning_ = make_note(w, QString());
+    oi_positioning_->setTextFormat(Qt::PlainText);
+    vl->addWidget(oi_positioning_);
     auto* row = new QWidget(w);
     auto* rl = new QHBoxLayout(row);
     rl->setContentsMargins(0, 0, 0, 0);
@@ -853,6 +895,14 @@ void DerivChainPage::update_oi() {
         p_all += e.put_oi;
     }
     tile(tr("PUT/CALL OI (ALL)"), c_all > 0 ? ui::formatting::ratio(p_all / c_all) : QStringLiteral("—"), tr("every expiry"));
+    const auto positioning = dcp_positioning(*chain_, x);
+    oi_positioning_->setText(
+        tr("Highest reported OI · Call %1 · Put %2").arg(dcp_wall(positioning.calls), dcp_wall(positioning.puts)) +
+        QLatin1Char('\n') +
+        tr("OI-weighted mean Gamma · Call %1 · Put %2").arg(dcp_gamma(positioning.calls), dcp_gamma(positioning.puts)));
+    oi_positioning_->setToolTip(tr("Uses all loaded contracts at the selected expiry. When strikes tie, the lowest "
+                                    "is shown. Mean Gamma uses contracts with positive reported open interest and a local "
+                                    "Gamma estimate, weighted by the reported open interest."));
 }
 
 // ── Table actions ────────────────────────────────────────────────────────────
@@ -1016,6 +1066,13 @@ report::ReportPayload DerivChainPage::report_payload() const {
         kpi(tr("Max pain"), num(x.max_pain, 2));
     if (x.svi.ok)
         kpi(tr("SVI fit RMSE"), ui::formatting::pp(x.svi.rmse_vol * 100.0, 2, false));
+    const auto positioning = dcp_positioning(*chain_, x);
+    report::PayloadTable open_interest;
+    open_interest.title = tr("Open interest and Gamma");
+    open_interest.columns = {tr("Side"), tr("Highest reported OI"), tr("OI-weighted mean Gamma")};
+    open_interest.rows = {{tr("Call"), dcp_wall(positioning.calls), dcp_gamma(positioning.calls)},
+                          {tr("Put"), dcp_wall(positioning.puts), dcp_gamma(positioning.puts)}};
+    p.tables.append(open_interest);
     report::PayloadTable smile;
     smile.title = tr("Smile (out-of-the-money mids)");
     smile.columns = {tr("Strike"), tr("ln(K/F)"), tr("Implied vol")};

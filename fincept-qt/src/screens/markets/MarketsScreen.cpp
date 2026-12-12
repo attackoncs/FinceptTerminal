@@ -18,6 +18,7 @@
 #include "screens/markets/MarketsQuoteStore.h"
 #include "screens/markets/MarketsStyle.h"
 #include "screens/markets/MarketsSymbolEntry.h"
+#include "services/markets/MarketDataService.h"
 #include "storage/repositories/SettingsRepository.h"
 #include "ui/charts/ChartExport.h"
 #include "ui/formatting/DateFormat.h"
@@ -157,14 +158,12 @@ void mss_render(MssBar* sb, const MarketsQuoteStore::Coverage& c, int interval_m
     sb->set_text(QStringLiteral("down"), QString::fromUtf8("\xe2\x96\xbc ") + QString::number(c.down));
     sb->set_text(QStringLiteral("flat"), QStringLiteral("= ") + QString::number(c.flat));
 
-    QString src;
+    const auto default_source = fincept::services::MarketDataService::configured_source_name();
+    sb->set_text(QStringLiteral("source"), mss_tr("Default quote source: %1").arg(default_source));
+    QString source_tip = mss_tr("Asset classes can use separate sources in Data Sources settings.");
     if (c.max_delay_min > 0)
-        src = mss_tr("Yahoo Finance · delayed up to %n min", c.max_delay_min);
-    else if (c.max_delay_min == 0)
-        src = mss_tr("Yahoo Finance · real time");
-    else
-        src = mss_tr("Yahoo Finance · delay unknown");
-    sb->set_text(QStringLiteral("source"), src);
+        source_tip += QLatin1Char('\n') + mss_tr("Largest reported delay: %1 min").arg(c.max_delay_min);
+    sb->set_tooltip(QStringLiteral("source"), source_tip);
 }
 
 void mss_freshness(MssBar* sb, qint64 newest_ms, int interval_ms, bool auto_on) {

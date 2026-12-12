@@ -126,6 +126,7 @@ torch>=2.3.1; platform_machine != "x86_64" or sys_platform != "darwin"
 torchvision>=0.17.0
 scikit-learn>=1.4.2,<1.7.0
 scipy>=1.13.0,<1.17.0
+QuantLib>=1.40,<1.45
 lightgbm>=4.6.0,<5.0.0
 xgboost>=2.1.0,<2.2.0
 catboost>=1.2.0,<1.3.0

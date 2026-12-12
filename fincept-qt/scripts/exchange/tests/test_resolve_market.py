@@ -132,3 +132,43 @@ def test_inactive_exact_market_is_shown_not_traded(markets):
                     assert not r["tradable"] and "not active" in r["reason"]
                     return
     pytest.skip("no inactive market in the fixture")
+
+
+def test_public_ohlcv_chart_uses_exact_pair_without_changing_default(markets, monkeypatch):
+    import ccxt
+    import exchange_daemon as daemon
+
+    class PublicVenue(_Venue):
+        def fetch_ohlcv(self, symbol, timeframe, *, limit):
+            calls.append((symbol, timeframe, limit))
+            return [[1_700_000_000_000, 10, 11, 9, 10, 100]]
+
+    calls, replies = [], []
+    venue = PublicVenue(markets["kraken"])
+    monkeypatch.setattr(daemon, "_get_exchange", lambda *_: venue)
+    monkeypatch.setattr(daemon, "_ensure_markets", lambda *_: None)
+    monkeypatch.setattr(daemon, "_respond", lambda *args: replies.append(args))
+
+    args = {"symbol": "UNI/USDT", "timeframe": "1h", "limit": 10}
+    with pytest.raises(ccxt.BadSymbol):
+        daemon._handle_fetch_ohlcv(1, "kraken", {**args, "exact_market": True})
+    assert not calls
+
+    daemon._handle_fetch_ohlcv(2, "kraken", args)
+    daemon._handle_fetch_ohlcv(3, "kraken", {**args, "symbol": "UNI/USD", "exact_market": True})
+    assert calls == [("UNI/USD", "1h", 10)] * 2
+    assert all(reply[2]["market_symbol"] == "UNI/USD" for reply in replies)
+
+
+def test_shared_quote_batches_skip_substitute_markets(markets, monkeypatch):
+    import exchange_daemon as daemon
+
+    venue = _Venue(markets["kraken"])
+    monkeypatch.setattr(daemon, "_get_exchange", lambda *_: venue)
+    monkeypatch.setattr(daemon, "_ensure_markets", lambda *_: None)
+    monkeypatch.setattr(daemon, "_fetch_tickers_by_type",
+                        lambda _venue, _exchange, symbols: {s: {"last": 10} for s in symbols})
+    result = daemon.run_cli("fetch_tickers", "kraken",
+                            {"symbols": ["UNI/USD", "UNI/USDT"], "exact_market": True}, emit=False)[1]["data"]
+    assert [(row["symbol"], row["market_symbol"]) for row in result["tickers"]] == [("UNI/USD", "UNI/USD")]
+    assert result["missing"] == ["UNI/USDT"]

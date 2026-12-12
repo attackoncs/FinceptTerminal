@@ -172,12 +172,9 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # ── Build performance ─────────────────────────────────────────────────────────
-# Developer iteration build. Set ON by the `win-dev` preset. Flips unity build
-# OFF (so a single-file edit recompiles only that file, not its 20-file bundle)
-# and enables /DEBUG:FASTLINK below for much faster incremental links. Release
-# builds (Release/linux/macos presets) leave this OFF for the smaller, faster
-# binary that unity + full PDB linking produce.
-option(FINCEPT_DEV_BUILD "Developer iteration build: unity OFF + FASTLINK for fast single-file rebuilds" OFF)
+# The win-dev and linux-dev presets disable unity so a single-file edit only
+# recompiles that source. With MSVC, dev builds also enable /DEBUG:FASTLINK.
+option(FINCEPT_DEV_BUILD "Disable unity builds and enable FASTLINK on MSVC for developer iteration" OFF)
 
 # Unity build for infrastructure layers (safe — no local symbol conflicts).
 # Screens are excluded below via SKIP_UNITY_BUILD_INCLUSION (too many local statics/functions).
@@ -1772,6 +1769,7 @@ set(UI_SOURCES
     src/ui/widgets/EnterprisePromo.cpp
     src/ui/widgets/PlanHint.cpp
     src/ui/widgets/ProAnalytics.cpp
+    src/ui/widgets/ProAnalyticsLocal.cpp
     src/ui/widgets/UpdateDialog.cpp
     src/ui/tables/DataTable.cpp
     # Central number / currency / date formatter (locale, per-instrument
@@ -1790,6 +1788,8 @@ set(UI_SOURCES
     src/ui/tables/LiveTableSelftest.cpp
     src/ui/charts/ChartFactory.cpp
     src/ui/charts/ChartIndicators.cpp
+    src/ui/charts/ChartStrategyGraphics.cpp
+    src/ui/charts/ChartStrategySelector.cpp
     src/ui/charts/OverlayLayer.cpp
     src/ui/charts/SeriesLayer.cpp
     src/ui/charts/HorizontalLineLayer.cpp
@@ -4047,11 +4047,15 @@ qt6_add_lrelease(FinceptTerminal
     TS_FILES ${FINCEPT_TS_FILES}
     QM_FILES_OUTPUT_VARIABLE FINCEPT_QM_FILES
 )
-qt6_add_resources(FinceptTerminal "fincept_i18n"
-    PREFIX "/i18n"
-    BASE "${CMAKE_CURRENT_BINARY_DIR}"
-    FILES ${FINCEPT_QM_FILES}
-)
+# Give each locale its own resource so edits only repack the changed catalogue.
+foreach(qm_file IN LISTS FINCEPT_QM_FILES)
+    get_filename_component(qm_name "${qm_file}" NAME_WE)
+    qt6_add_resources(FinceptTerminal "${qm_name}"
+        PREFIX "/i18n"
+        BASE "${CMAKE_CURRENT_BINARY_DIR}"
+        FILES "${qm_file}"
+    )
+endforeach()
 
 # ── Optional translator-refresh target (manual) ───────────────────────────────
 # Run with:

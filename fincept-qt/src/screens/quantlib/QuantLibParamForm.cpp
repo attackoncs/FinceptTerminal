@@ -35,7 +35,9 @@ bool ql_form_is_int_key(const QString& key) {
         "n",          "steps",     "paths",      "seed",       "periods",  "dim",          "order",
         "degree",     "lag",       "lags",       "window",     "levels",   "iterations",   "k",
         "max_depth",  "max_iter",  "max_lag",    "n_states",   "n_levels", "n_estimators", "n_samples_per_level",
-        "useful_life_rd", "asset_index", "forecast_years",
+        "useful_life_rd", "asset_index", "forecast_years", "expiry_days", "swap_start_days",
+        "cash_settlement_days", "cash_compounding_frequency", "observation_lag_months", "days_past_due",
+        "fixed_day_count_basis", "floating_day_count_basis",
     };
     const QString k = key.toLower();
     return kIntKeys.contains(k) || k.startsWith(QLatin1String("n_")) || k.startsWith(QLatin1String("num_")) ||
@@ -146,6 +148,12 @@ QString ql_form_unit_hint(const QString& endpoint, const QString& key) {
 
 // Known enumerations, taken from the server handlers. Free text everywhere else.
 QStringList ql_form_choices(const QString& endpoint, const QString& key) {
+    if (endpoint == QLatin1String("local/hull-white-swaption")) {
+        if (key == QLatin1String("settlement_method"))
+            return {"physical", "cash_par_yield", "cash_collateralized"};
+        if (key == QLatin1String("side"))
+            return {"payer", "receiver"};
+    }
     if (key == QLatin1String("option_type"))
         return {"call", "put"}; // the server treats anything but "call" as a put
     if (key == QLatin1String("method") && endpoint.startsWith(QLatin1String("pricing/binomial/")))

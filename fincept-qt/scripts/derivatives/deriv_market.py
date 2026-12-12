@@ -22,7 +22,8 @@ Output shapes (compact on purpose: a 30k-contract SPX chain stays near 2 MB):
                "expirations": ["YYYY-MM-DD", ...],
                "columns": ["e","k","c","bid","ask","last","vol","oi","iv","delta","gamma","theta","vega"],
                "rows": [[expiry index, strike, 1 call / 0 put, ...], ...]   (null = not quoted),
-               "count", "notes": [...], "fallback_reason": "...", "partial": {"loaded", "total"}}
+               "count", "open_interest_nullable": true, "notes": [...], "fallback_reason": "...",
+               "partial": {"loaded", "total"}}
   failure:    {"ok": false, "status": "no_options"|"feed_unavailable"|"bad_symbol"|"bad_request",
                "message": "<plain sentence>", "symbol"}
   The key "error" is deliberately not used: the terminal's runner treats it as a failed
@@ -82,7 +83,7 @@ def fail(status, message, **extra):
 
 
 def num(v, digits=4):
-    """A finite float rounded to `digits`, else None."""
+    """A finite float, rounded unless `digits` is None."""
     if v is None or isinstance(v, bool):
         return None
     try:
@@ -91,12 +92,17 @@ def num(v, digits=4):
         return None
     if not math.isfinite(f):
         return None
-    return round(f, digits)
+    return f if digits is None else round(f, digits)
 
 
 def whole(v):
     f = num(v, 0)
     return None if f is None else int(f)
+
+
+def open_interest(v):
+    f = num(v, None)
+    return int(f) if f is not None and 0 <= f < 2**63 and f.is_integer() else None
 
 
 def now_utc_iso():
@@ -180,10 +186,11 @@ def cboe_chain(symbol):
         strike = int(m.group("strike")) / 1000.0
         is_call = m.group("cp") == "C"
         key = (exp, strike, is_call)
-        oi = whole(o.get("open_interest")) or 0
+        oi = open_interest(o.get("open_interest"))
         if key in by_key:
             dupes += 1
-            if oi <= (by_key[key][1] or 0):
+            previous = by_key[key][1]
+            if oi is None or (previous is not None and oi <= previous):
                 continue
         bid, ask = num(o.get("bid")), num(o.get("ask"))
         iv = num(o.get("iv"), 6)
@@ -231,7 +238,7 @@ def cboe_chain(symbol):
             "currency": "USD", "quote_time": qt[:19], "quote_tz": "America/New_York",
         },
         "expirations": [e.isoformat() for e in expirations],
-        "columns": CHAIN_COLUMNS, "rows": rows, "count": len(rows), "notes": notes,
+        "columns": CHAIN_COLUMNS, "rows": rows, "count": len(rows), "notes": notes, "open_interest_nullable": True,
     }
 
 
@@ -296,7 +303,7 @@ def yahoo_chain(symbol, max_expiries, budget_s=45.0):
                 iv = num(rec.get("impliedVolatility"), 6)
                 rows.append([idx, strike, is_call, bid if bid and bid > 0 else None, ask if ask and ask > 0 else None,
                              num(rec.get("lastPrice")) or None, whole(rec.get("volume")) or 0,
-                             whole(rec.get("openInterest")) or 0, iv if iv and iv > 1e-4 else None,
+                             open_interest(rec.get("openInterest")), iv if iv and iv > 1e-4 else None,
                              None, None, None, None])
     if not rows:
         return fail("feed_unavailable", f"Yahoo Finance returned no option quotes for {symbol}.", symbol=symbol)
@@ -305,7 +312,7 @@ def yahoo_chain(symbol, max_expiries, budget_s=45.0):
         "ok": True, "kind": "chain", "symbol": s.lstrip("^"), "source": "yahoo",
         "source_label": "Yahoo Finance (delayed)", "delayed": True, "fetched_at": now_utc_iso(),
         "underlying": underlying, "expirations": loaded, "columns": CHAIN_COLUMNS, "rows": rows,
-        "count": len(rows), "notes": notes,
+        "count": len(rows), "notes": notes, "open_interest_nullable": True,
     }
     if len(loaded) < total:
         out["partial"] = {"loaded": len(loaded), "total": total}

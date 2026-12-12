@@ -32,6 +32,7 @@
 #include "screens/portfolio_monitor/PortfolioMonitorScreen.h"
 #include "services/feeds/FeedMonitor.h"
 #include "services/markets/FxRateService.h"
+#include "services/markets/MarketDataService.h"
 #include "trading/PaperMarkService.h"
 #include "services/portfolio/PortfolioService.h"
 #include "storage/repositories/SettingsRepository.h"
@@ -60,6 +61,7 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QToolButton>
 #include <QHash>
 #include <QHeaderView>
@@ -95,6 +97,8 @@ using namespace fincept::screens::equity;
 static const QString TAG = "EquityTrading";
 
 namespace {
+
+const auto kEqTradingMarketFeedSetting = QStringLiteral("equity_trading.market_data_feed");
 
 // A link-group symbol this screen must NOT adopt. Watchlist / Research / News /
 // Markets share link group A with this screen, and several of them publish
@@ -157,6 +161,8 @@ EquityTradingScreen::EquityTradingScreen(QWidget* parent) : QWidget(parent) {
     {
         auto r = SettingsRepository::instance().get(QStringLiteral("equity_trading.skip_paper_confirm"));
         skip_paper_confirm_ = r.is_ok() && r.value() == QLatin1String("1");
+        const auto feed = SettingsRepository::instance().get(kEqTradingMarketFeedSetting);
+        prefer_shared_market_data_ = feed.is_ok() && feed.value() == QLatin1String("shared");
         const auto s = ScreenStateManager::instance().load_direct("equity_trading");
         builtin_selected_symbol_ = s.value("builtin_symbol").toString();
         pending_splitter_state_ = s;
@@ -420,7 +426,7 @@ void EquityTradingScreen::setup_ui() {
         first_run_text_->setWordWrap(true);
         first_run_text_->setText(
             tr("Paper account ready \xE2\x80\x94 search any stock, ETF, index, FX pair, crypto or future above and trade "
-               "it from the ticket. Prices are delayed public data (Yahoo Finance, typically 15 min) and every fill "
+               "it from the ticket. Shared market prices may be delayed and every fill "
                "is simulated; nothing reaches a broker. Connect a broker in ACCOUNTS for live prices and real orders."));
         nl->addWidget(first_run_text_, 1);
         auto* acc = new QPushButton(tr("ACCOUNTS"), note);
@@ -672,6 +678,8 @@ void EquityTradingScreen::setup_command_bar() {
     acts->add_separator(92);
     accounts_btn_ = acts->add_action(QStringLiteral("accounts"), tr("ACCOUNTS"), QStringLiteral("A"),
                                      tr("Manage broker accounts (A)"), Role::Normal, 90);
+    acts->add_action(QStringLiteral("market_data"), tr("DATA SOURCE"), {},
+                     tr("Choose the stock trading market data source"), Role::Normal, 80);
     watchlist_btn_ = acts->add_toggle(QStringLiteral("watchlist"), tr("WATCHLIST"), true, QStringLiteral("W"),
                                       tr("Show or fold the watchlist (W)"), 60);
     unified_btn_ = acts->add_toggle(QStringLiteral("unified"), tr("ALL ACCOUNTS"), false, QStringLiteral("U"),
@@ -747,7 +755,34 @@ void EquityTradingScreen::on_bar_action(const QString& id) {
         order_entry_->focus_quantity();
     } else if (id == QLatin1String("accounts")) {
         on_accounts_clicked();
+    } else if (id == QLatin1String("market_data")) {
+        choose_market_feed();
     }
+}
+
+void EquityTradingScreen::choose_market_feed() {
+    const QString automatic = tr("Automatic (broker first)");
+    const QString shared = tr("Shared market data");
+    bool accepted = false;
+    const QString selection = QInputDialog::getItem(
+        this, tr("Stock Trading Data Source"),
+        tr("Quotes and charts can use the sources configured in Settings → Data Sources. "
+           "Orders go to the focused account."),
+        {automatic, shared}, prefer_shared_market_data_ ? 1 : 0, false, &accepted);
+    if (!accepted)
+        return;
+    const bool prefer_shared = selection == shared;
+    if (prefer_shared == prefer_shared_market_data_)
+        return;
+    const auto saved = SettingsRepository::instance().set(
+        kEqTradingMarketFeedSetting, prefer_shared ? QStringLiteral("shared") : QStringLiteral("auto"),
+        QStringLiteral("data_sources"));
+    if (saved.is_err()) {
+        QMessageBox::warning(this, tr("Stock Trading Data Source"), tr("Could not save the data source."));
+        return;
+    }
+    prefer_shared_market_data_ = prefer_shared;
+    sync_market_feed();
 }
 
 void EquityTradingScreen::open_ticket_side(bool is_buy) {
@@ -860,6 +895,8 @@ void EquityTradingScreen::retranslateUi() {
     acts->set_action_text(QStringLiteral("sell"), tr("SELL"));
     acts->set_action_text(QStringLiteral("ticket"), tr("TICKET"));
     acts->set_action_text(QStringLiteral("accounts"), tr("ACCOUNTS"));
+    acts->set_action_text(QStringLiteral("market_data"), tr("DATA SOURCE"));
+    acts->set_action_tooltip(QStringLiteral("market_data"), tr("Choose the stock trading market data source"));
     acts->set_action_text(QStringLiteral("watchlist"), tr("WATCHLIST"));
     acts->set_action_text(QStringLiteral("unified"), tr("ALL ACCOUNTS"));
     acts->set_action_text(QStringLiteral("feeds"), tr("FEEDS"));
@@ -1262,67 +1299,52 @@ void EquityTradingScreen::update_connection_status() {
     // (e.g. "no active Kite Connect subscription") as a tooltip.
     conn_label_->setToolTip(QString());
 
-    // Public fallback: say what is on screen (delayed Yahoo data) and why, and
-    // point at ACCOUNTS — the label itself opens it (see eventFilter).
+    // Shared market data can be selected explicitly or used as the automatic fallback.
     if (public_mode_) {
         using Status = EquityPublicFeed::BrokerStatus;
-        // Full text when the bar has room, the compact form when it does not (the
-        // label picks; see EquityFitLabel). The tooltip carries the whole story.
+        const QString source = services::MarketDataService::configured_source_name();
         QString text;
-        QString compact;
+        const QString compact = tr("◐ SHARED DATA");
         bool urgent = false;
-        if (feed_state_.status == Status::BuiltinPaper) {
-            // The normal state of the built-in paper account: say what the data is.
+        if (feed_state_.status == Status::BuiltinPaper || prefer_shared_market_data_) {
             int delay = -1;
             const auto d = quote_detail_.constFind(selected_symbol_);
             if (d != quote_detail_.constEnd())
                 delay = d->exchange_delay_min;
-            text = delay > 0 ? tr("◐ DELAYED %1 MIN · YAHOO").arg(delay)
-                             : delay == 0 ? tr("◐ PUBLIC · YAHOO") : tr("◐ DELAYED · YAHOO");
-            compact = tr("◐ DELAYED");
+            text = delay > 0 ? tr("◐ SHARED DATA · DELAYED %1 MIN").arg(delay) : compact;
             set_conn_status(text, compact, QStringLiteral("info"));
-            conn_label_->setToolTip(tr("Prices, ranges, volume and charts are public market data from Yahoo Finance, "
-                                       "typically delayed 15 minutes (crypto and FX are usually near real time). "
-                                       "Paper fills are simulated on these prices.\n\nConnect a broker in ACCOUNTS for "
-                                       "live prices, market depth and real orders. Click here to open ACCOUNTS."));
+            conn_label_->setToolTip(tr("Shared quotes. Configured source: %1. Use DATA SOURCE to change the feed. "
+                                       "Click here to open ACCOUNTS.").arg(source));
             conn_label_->setCursor(Qt::PointingHandCursor);
             return;
         }
         switch (feed_state_.status) {
             case Status::TokenExpired:
-                text = tr("⚠ TOKEN EXPIRED — DELAYED YAHOO DATA");
-                compact = tr("⚠ EXPIRED · YAHOO");
+                text = tr("⚠ TOKEN EXPIRED · SHARED DATA");
                 urgent = true;
                 break;
             case Status::NoMarketData:
-                text = tr("⚠ NO BROKER FEED — DELAYED YAHOO DATA");
-                compact = tr("⚠ NO FEED · YAHOO");
+                text = tr("⚠ NO BROKER FEED · SHARED DATA");
                 urgent = true;
                 break;
             case Status::Disconnected:
-                text = tr("◐ BROKER OFFLINE — DELAYED YAHOO DATA");
-                compact = tr("◐ OFFLINE · YAHOO");
+                text = tr("◐ BROKER OFFLINE · SHARED DATA");
                 break;
             case Status::NoCredentials:
                 if (!cred_read_error.isEmpty()) {
-                    text = tr("⚠ STORED CREDENTIAL UNREADABLE — DELAYED YAHOO DATA");
-                    compact = tr("⚠ CREDENTIAL · YAHOO");
+                    text = tr("⚠ STORED CREDENTIAL UNREADABLE · SHARED DATA");
                     urgent = true;
                     break;
                 }
-                text = tr("◐ BROKER NOT CONNECTED — DELAYED YAHOO DATA");
-                compact = tr("◐ NO BROKER · YAHOO");
+                text = tr("◐ BROKER NOT CONNECTED · SHARED DATA");
                 break;
             default:
-                text = tr("◐ DELAYED YAHOO DATA — CONNECT A BROKER FOR LIVE");
-                compact = tr("◐ DELAYED · YAHOO");
+                text = compact;
                 break;
         }
         set_conn_status(text, compact, urgent ? QStringLiteral("danger") : QStringLiteral("warn"));
-        QString tip = tr("Prices, day range, volume and charts on this screen are delayed public market data from "
-                         "Yahoo Finance: %1.\n\nConnect a broker in ACCOUNTS for live prices, market depth and order "
-                         "placement. Click here to open ACCOUNTS.")
-                          .arg(public_feed_reason());
+        QString tip = tr("Shared quotes: %1. Configured source: %2. Click here to open ACCOUNTS.")
+                          .arg(public_feed_reason(), source);
         if (!accounts.isEmpty())
             tip += tr("\n\nBroker accounts connected: %1 of %2.").arg(connected).arg(accounts.size());
         conn_label_->setToolTip(tip);
@@ -1496,6 +1518,10 @@ bool EquityTradingScreen::open_section(const QString& section, const QString& fo
     // finishing its navigation. Opening it changes nothing by itself.
     if (key == QLatin1String("accounts")) {
         QMetaObject::invokeMethod(this, [this]() { on_accounts_clicked(); }, Qt::QueuedConnection);
+        return true;
+    }
+    if (key == QLatin1String("market_data")) {
+        QMetaObject::invokeMethod(this, [this]() { choose_market_feed(); }, Qt::QueuedConnection);
         return true;
     }
     if (key == QLatin1String("watchlist")) {

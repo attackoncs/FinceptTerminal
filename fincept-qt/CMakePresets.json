@@ -40,6 +40,19 @@
     },
 
     {
+      "name": "linux-dev",
+      "displayName": "Linux Dev (fast incremental)",
+      "description": "Compile sources individually with light optimization and minimal debug information. Use the same Qt installation as linux-release.",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-Og -g1 -DNDEBUG",
+        "FINCEPT_DEV_BUILD": "ON"
+      }
+    },
+
+    {
       "name": "linux-release",
       "displayName": "Linux Release",
       "description": "Release build for Linux x86_64. Set QT_DIR env var or CMAKE_PREFIX_PATH to your Qt installation if not using system packages.",
@@ -66,6 +79,7 @@
   "buildPresets": [
     { "name": "win-dev",       "configurePreset": "win-dev"       },
     { "name": "win-release",   "configurePreset": "win-release"   },
+    { "name": "linux-dev",     "configurePreset": "linux-dev"     },
     { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "macos-release", "configurePreset": "macos-release" }
   ]

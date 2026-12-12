@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 using namespace fincept::services;
 
@@ -81,6 +82,7 @@ class TstQuoteParsing : public QObject {
 
     void perf_empty_series_is_all_absent();
     void perf_horizon_changes_use_close_on_or_before_anchor();
+    void perf_strict_anchors_leave_gaps_blank();
     void perf_ytd_uses_last_close_of_previous_year();
     void perf_one_year_tolerates_series_starting_after_anchor();
     void perf_short_series_gives_absent_long_horizons();
@@ -360,6 +362,30 @@ void TstQuoteParsing::perf_ytd_uses_last_close_of_previous_year() {
                               [](int, const QDate& d) { return d.year() == 2025 ? 50.0 : 80.0; });
     const PerformanceStats p = compute_performance(s);
     QVERIFY(qFuzzyCompare(p.change_ytd_pct, 60.0)); // 50 (Dec 31, 2025) -> 80
+}
+
+void TstQuoteParsing::perf_strict_anchors_leave_gaps_blank() {
+    QVector<HistoryPoint> sparse;
+    for (const auto& [date, close] : {
+             std::pair{QDate(2025, 12, 31), 100.0},
+             std::pair{QDate(2026, 11, 6), 120.0},
+             std::pair{QDate(2026, 11, 13), 132.0}}) {
+        HistoryPoint bar;
+        bar.timestamp = tqp_bar_ts(date, 0);
+        bar.close = close;
+        sparse.append(bar);
+    }
+    const auto defaults = compute_performance(sparse);
+    QVERIFY(std::isfinite(defaults.change_1m_pct));
+    const auto strict = compute_performance(sparse, kMarketDataAbsent, 252, 4);
+    QVERIFY(qFuzzyCompare(strict.change_1w_pct, 10.0));
+    QVERIFY(std::isnan(strict.change_1m_pct));
+    QVERIFY(qFuzzyCompare(strict.change_ytd_pct, 32.0));
+
+    HistoryPoint first_session;
+    first_session.timestamp = tqp_bar_ts(QDate(2026, 1, 2), 0);
+    first_session.close = 120;
+    QVERIFY(std::isnan(compute_performance({first_session}, kMarketDataAbsent, 252, 4).change_ytd_pct));
 }
 
 void TstQuoteParsing::perf_one_year_tolerates_series_starting_after_anchor() {

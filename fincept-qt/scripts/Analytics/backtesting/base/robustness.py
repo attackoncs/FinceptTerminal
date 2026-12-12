@@ -252,9 +252,11 @@ def max_workers(request: Optional[dict] = None, n_tasks: Optional[int] = None) -
     return w
 
 
-def _worker_init(evaluate, context, base_seed):
+def _worker_init(evaluate, context, base_seed, history_selection=None):
+    from base.configured_history import bind_worker_history
     from base.progress import worker_parent_death_signal
     worker_parent_death_signal()
+    bind_worker_history(history_selection)
     _W['evaluate'] = evaluate
     _W['context'] = context
     _W['seed'] = base_seed
@@ -294,6 +296,7 @@ class TaskRunner:
         import concurrent.futures as cf
         import multiprocessing as mp
         from base import progress as P
+        from base.configured_history import worker_history_selection
         P.bind_child_lifetime()
         saved = {}
         for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXPR_NUM_THREADS',
@@ -303,7 +306,8 @@ class TaskRunner:
         try:
             self.pool = cf.ProcessPoolExecutor(max_workers=self.workers, mp_context=mp.get_context('spawn'),
                                                initializer=_worker_init,
-                                               initargs=(self.evaluate, self.context, self.seed))
+                                               initargs=(self.evaluate, self.context, self.seed,
+                                                         worker_history_selection()))
         finally:
             for k, v in saved.items():
                 if v is None:

@@ -46,6 +46,9 @@ class TstEquitySymbolMap : public QObject {
     void empty_symbol();
     void research_ticker_for_basics();
     void history_spec_table_data();
+    void older_history();
+    void longbridge_pages();
+    void futu_pages();
     void history_spec_table();
 };
 
@@ -321,6 +324,67 @@ void TstEquitySymbolMap::history_spec_table() {
     QCOMPARE(spec.interval, interval);
     QCOMPARE(spec.bar_ms, bar_ms);
     QCOMPARE(spec.intraday, intraday);
+}
+
+void TstEquitySymbolMap::older_history() {
+    using namespace fincept::screens::equity;
+    auto spec = public_history_spec("1d");
+    for (const auto& next : QStringList{"5y", "10y", "max", ""}) {
+        spec.period = older_history_period(spec);
+        QCOMPARE(spec.period, next);
+    }
+    QCOMPARE(older_history_period(public_history_spec("1w")), "10y");
+    QVERIFY(older_history_period(public_history_spec("1m")).isEmpty());
+    QCOMPARE(older_history_period(public_history_spec("1h")), "6mo");
+    struct Candle { qint64 timestamp; int close; };
+    const QVector<Candle> base{{3, 30}, {4, 40}};
+    const QVector<Candle> page{{1, 10}, {2, 20}, {3, 300}};
+    const auto merged = history_with_prefix(page, base);
+    QCOMPARE(merged.size(), 4);
+    QCOMPARE(merged[2].close, 30);
+    QCOMPARE(history_with_prefix(merged, base).size(), 4);
+    QCOMPARE(history_with_prefix(base, page).size(), 3);
+    QCOMPARE(history_with_prefix({}, base).size(), 2);
+}
+
+void TstEquitySymbolMap::futu_pages() {
+    using namespace fincept::screens::equity;
+    const auto ms = QDateTime::fromString("2026-01-01T01:00:00Z", Qt::ISODate).toMSecsSinceEpoch();
+    for (const auto& tf : QStringList{"1m", "5m", "15m", "1h", "1d"}) {
+        const auto spec = public_history_spec(tf);
+        QCOMPARE(futu_history_page("AVGO", ms, spec), "ft20251230");
+        for (const auto& symbol : QStringList{"0700.HK", "^HSI", "000001.SS", "000001.SZ",
+                                               "HK.00700", "SH.600519", "SZ.000001"})
+            QCOMPARE(futu_history_page(symbol, ms, spec), "ft20251231");
+    }
+    const auto week = public_history_spec("1w");
+    QCOMPARE(futu_history_page("AVGO", ms, week), "ft20251228");
+    const auto monday = QDateTime::fromString("2024-07-01T04:00:00Z", Qt::ISODate).toMSecsSinceEpoch();
+    QCOMPARE(futu_history_page("AVGO", monday, week), "ft20240630");
+    QCOMPARE(futu_history_page("AVGO", monday, public_history_spec("1d")), "ft20240630");
+    QVERIFY(futu_history_page("AVGO", 0, week).isEmpty());
+    QVERIFY(futu_history_page({}, ms, week).isEmpty());
+}
+
+void TstEquitySymbolMap::longbridge_pages() {
+    using namespace fincept::screens::equity;
+    const auto ms = QDateTime::fromString("2026-01-01T01:00:00Z", Qt::ISODate).toMSecsSinceEpoch();
+    QCOMPARE(longbridge_history_page("AVGO", ms), "lb20251230");
+    QCOMPARE(longbridge_history_page("^GSPC", ms), "lb20251230");
+    for (const QString& symbol : QStringList{"0700.HK", "^HSI", "^HSCE", "^HSTECH", "000001.SS", "000001.SZ"})
+        QCOMPARE(longbridge_history_page(symbol, ms), "lb20251231");
+    QVERIFY(longbridge_history_page("AVGO", 0).isEmpty());
+    const auto dst = QDateTime::fromString("2024-07-02T04:30:00Z", Qt::ISODate).toMSecsSinceEpoch();
+    QCOMPARE(longbridge_history_page("AVGO", dst), "lb20240701");
+
+    struct Candle { qint64 timestamp; int close; };
+    const QVector<Candle> base{{5, 50}, {6, 60}};
+    const auto middle = history_with_prefix({{3, 30}, {4, 40}}, base);
+    const auto full = history_with_prefix({{1, 10}, {2, 20}}, middle);
+    const auto refreshed = history_with_prefix(full, {{5, 55}, {6, 66}});
+    QCOMPARE(refreshed.size(), 6);
+    QCOMPARE(refreshed[2].close, 30);
+    QCOMPARE(refreshed[5].close, 66);
 }
 
 QTEST_GUILESS_MAIN(TstEquitySymbolMap)

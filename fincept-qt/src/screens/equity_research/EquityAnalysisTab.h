@@ -95,6 +95,7 @@ class EquityAnalysisTab : public QWidget {
     services::equity::StockInfo cached_info_;
     bool info_loaded_ = false;
     QString current_symbol_;
+    quint64 market_data_revision_ = 0;
 
     // Hero
     AnalysisPriceTargetGauge* gauge_ = nullptr;

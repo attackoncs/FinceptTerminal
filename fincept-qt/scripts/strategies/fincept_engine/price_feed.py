@@ -68,7 +68,7 @@ class PriceFeed:
 
     def __init__(self, store=None):
         self._store = store
-        self._memo: Dict[tuple, tuple] = {}     # (symbol, interval, adjust) -> (start, end, frame, provenance)
+        self._memo: Dict[tuple, tuple] = {}     # (source, symbol, interval, adjust) -> (start, end, frame, provenance)
         self._lock = threading.RLock()
         self.ledger: Dict[str, Dict[str, Any]] = {}
         self.errors: Dict[str, str] = {}
@@ -93,6 +93,8 @@ class PriceFeed:
         """{ticker: DataFrame[Open, High, Low, Close, Volume(, Dividends, Splits)]} for [start, end]
         (both INCLUSIVE dates), from the memo or the price store."""
         ps = _ps()
+        from base.configured_history import selected_history_source
+        provider = selected_history_source() if self._store is None else None
         s, e = _d(start), _d(end)
         if e < s:
             return {}
@@ -102,7 +104,7 @@ class PriceFeed:
             for t in dict.fromkeys(str(x).strip() for x in tickers):
                 if not t:
                     continue
-                key = (ps.normalize_symbol(t), interval, adjust)
+                key = (provider, ps.normalize_symbol(t), interval, adjust)
                 m = self._memo.get(key)
                 if m is not None and m[0] <= s and e <= m[1]:
                     out[t] = _window(m[2], s, e)
@@ -122,7 +124,7 @@ class PriceFeed:
                     self.errors[t] = str(err) if err is not None else 'not loaded'
                     continue
                 prov = dict(res.provenance.get(ns) or {})
-                key = (ns, interval, adjust)
+                key = (provider, ns, interval, adjust)
                 old = self._memo.get(key)
                 if old is None or (s <= old[0] and old[1] <= e):
                     self._memo[key] = (s, e, f, prov)
@@ -207,6 +209,11 @@ class PriceFeed:
     def actions(self, ticker: str, start, end_exclusive=None) -> Dict[str, list]:
         """Dividends (split basis and as paid) and splits in [start, end_exclusive); end None: up to the
         store's last bar (what turns split-adjusted bars back into prices as traded)."""
+        from base.configured_history import selected_history_source
+        if self._store is None and selected_history_source():
+            # The selected history feed supplies raw bars only. Yahoo's cached
+            # actions may not have the same listing or adjustment basis.
+            return {'dividends': [], 'dividends_raw': [], 'splits': []}
         ps = _ps()
         s = _d(start)
         e_excl = _d(end_exclusive) if end_exclusive is not None else None

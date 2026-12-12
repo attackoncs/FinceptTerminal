@@ -1,4 +1,5 @@
 #include "ui/charts/KLineChartWidget.h"
+#include "ui/charts/ChartStrategySelector.h"
 
 #include "core/config/AppPaths.h"
 #include "core/logging/Logger.h"
@@ -21,6 +22,7 @@
 #include <QLabel>
 #include <QLibraryInfo>
 #include <QMenu>
+#include <QMetaMethod>
 #include <QMouseEvent>
 #include <QPointer>
 #include <QShowEvent>
@@ -339,7 +341,12 @@ void KLineChartWidget::set_candles(const QJsonArray& candles) {
     }
 
     const QString json = QString::fromUtf8(QJsonDocument(converted).toJson(QJsonDocument::Compact));
-    run_js(QStringLiteral("window.setCandles(%1)").arg(json));
+    const bool paged = isSignalConnected(QMetaMethod::fromSignal(&KLineChartWidget::older_history_requested));
+    ++history_revision_;
+    run_js(QStringLiteral("window.setCandles(%1,%2,%3)")
+               .arg(json, paged ? QStringLiteral("true") : QStringLiteral("false"), QString::number(history_before_)));
+    history_before_ = 0;
+    history_exhausted_ = false;
 }
 
 void KLineChartWidget::update_candle(const QJsonObject& candle) {
@@ -385,6 +392,42 @@ void KLineChartWidget::remove_indicator(const QString& name, const QString& pane
         run_js(kline_js_call(QStringLiteral("window.removeIndicator"), {name, pane_id}));
 }
 
+void KLineChartWidget::set_strategy_tracks(const ChartStrategyOverlay& overlay) {
+    QJsonArray encoded;
+    for (const auto& track : overlay.tracks) {
+        QJsonArray bars;
+        for (const auto& bar : track.bars) {
+            const auto chart_timestamp = (bar.timestamp / 1000) * 1000;
+            bars.append(QJsonArray{static_cast<double>(chart_timestamp), bar.signal, bar.entry, bar.stop, bar.target});
+        }
+        encoded.append(QJsonObject{{"name", track.name}, {"bars", bars}});
+    }
+    QJsonArray ribbon;
+    for (const auto& point : overlay.ribbon) {
+        if (point.upper > 0)
+            ribbon.append(QJsonArray{double((point.timestamp / 1000) * 1000), point.side, point.upper, point.lower});
+    }
+    QJsonArray guides;
+    for (const auto& guide : overlay.guides) {
+        guides.append(QJsonArray{double((guide.start / 1000) * 1000), double((guide.end / 1000) * 1000),
+                                 guide.price, guide.lower, guide.label, guide.color.name()});
+    }
+    QJsonArray volatility;
+    for (const auto& point : overlay.volatility)
+        volatility.append(QJsonArray{double((qint64(point.x()) / 1000) * 1000), point.y()});
+    QJsonArray summary;
+    for (const auto& row : overlay.summary)
+        summary.append(QJsonArray{row.label, row.value, row.side});
+    const auto label = [](const char* text) { return QCoreApplication::translate("ChartStrategySignals", text); };
+    run_js(kline_js_call(QStringLiteral("window.setStrategyTracks"),
+                         {encoded, QJsonArray{label("Exit short"), label("Enter short"), QString(),
+                                              label("Enter long"), label("Exit long"),
+                                              label("Entry reference %1"), label("Take-profit reference %1"),
+                                              label("Stop-loss reference %1"), label("Near long"), label("Near short")},
+                          QJsonArray{QString::fromLatin1(kStrategyLongColor), QString::fromLatin1(kStrategyShortColor)},
+                          ribbon, summary, guides, volatility, overlay.volatility_label}));
+}
+
 void KLineChartWidget::set_position_line(double price, const QString& label, const QString& color_hex) {
     run_js(kline_js_call(QStringLiteral("window.setPositionLine"), {price, label, color_hex}));
 }
@@ -394,6 +437,9 @@ void KLineChartWidget::clear_position_line() {
 }
 
 void KLineChartWidget::clear() {
+    ++history_revision_;
+    history_before_ = 0;
+    history_exhausted_ = false;
     run_js(QStringLiteral("window.clearChart()"));
 }
 
@@ -559,9 +605,39 @@ void KLineChartWidget::install_chart_event_filter() {
 #endif
 }
 
+void KLineChartWidget::check_history_boundary() {
+#ifdef HAS_QT_WEBENGINE
+    if (checking_history_ || history_before_ || history_exhausted_ || !page_ready_ ||
+        !isSignalConnected(QMetaMethod::fromSignal(&KLineChartWidget::older_history_requested)))
+        return;
+    checking_history_ = true;
+    // Wait for Chromium to process the input and coalesce consecutive mouse moves.
+    QTimer::singleShot(80, this, [this, revision = history_revision_] {
+        if (!web_view_ || !page_ready_ || revision != history_revision_) {
+            checking_history_ = false;
+            return;
+        }
+        QPointer<KLineChartWidget> self(this);
+        web_view_->page()->runJavaScript(QStringLiteral("window.historyBoundary()"), [self, revision](const QVariant& v) {
+            if (!self)
+                return;
+            self->checking_history_ = false;
+            const qint64 before = v.toLongLong();
+            if (before <= 0 || revision != self->history_revision_ || self->failed_)
+                return;
+            self->history_before_ = before;
+            emit self->older_history_requested(before);
+        });
+    });
+#endif
+}
+
 bool KLineChartWidget::eventFilter(QObject* obj, QEvent* ev) {
 #ifdef HAS_QT_WEBENGINE
     if (trading_menu_ && obj == filtered_proxy_) {
+        if (ev->type() == QEvent::Wheel ||
+            (ev->type() == QEvent::MouseMove && static_cast<QMouseEvent*>(ev)->buttons().testFlag(Qt::LeftButton)))
+            check_history_boundary();
         if (ev->type() == QEvent::ContextMenu) {
             auto* cme = static_cast<QContextMenuEvent*>(ev);
             show_chart_context_menu(cme->pos().y(), cme->globalPos());

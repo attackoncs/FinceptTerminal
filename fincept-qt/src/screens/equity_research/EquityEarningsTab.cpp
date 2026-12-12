@@ -107,8 +107,11 @@ EquityEarningsTab::EquityEarningsTab(QWidget* parent) : QWidget(parent) {
 }
 
 void EquityEarningsTab::set_symbol(const QString& symbol) {
-    if (symbol == current_symbol_)
+    auto& service = services::equity::EquityResearchService::instance();
+    const auto revision = service.market_data_revision();
+    if ((symbol == current_symbol_ && revision == market_data_revision_))
         return;
+    market_data_revision_ = revision;
     current_symbol_ = symbol;
     events_ = {};
     daily_.clear();

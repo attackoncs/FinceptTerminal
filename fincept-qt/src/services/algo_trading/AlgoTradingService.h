@@ -19,14 +19,15 @@ class AlgoTradingService : public QObject {
     // ── Strategy CRUD ───────────────────────────────────────────────────────
     void save_strategy(const AlgoStrategy& strategy);
     void list_strategies();
+    QVector<AlgoStrategy> saved_strategies() const;
     void delete_strategy(const QString& id);
 
     // Deployment lifecycle is now in AlgoEngine (src/algo_engine/AlgoEngine.h).
 
     // ── Backtesting (native C++ engine) ──────────────────────────────────────
     // Backtests the given strategy's current conditions directly (no DB round-trip),
-    // so unsaved builder edits are testable. Candles come from the connected broker
-    // when one is connected, otherwise native Yahoo Finance. The engine runs on a
+    // so unsaved builder edits are testable. Candles follow the shared history
+    // source. The Yahoo setting retains the connected broker fallback path. The engine runs on a
     // worker thread: backtest_started → backtest_progress* → exactly one of
     // backtest_result / backtest_cancelled / error_occurred("backtest", …).
     // `exchange_hint` names the listing venue of a bare symbol ("NSE", "NASDAQ",

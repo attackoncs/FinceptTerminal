@@ -16,6 +16,7 @@
 #include "screens/crypto_trading/CryptoTickerBar.h"
 #include "screens/crypto_trading/CryptoTradingScreen.h"
 #include "screens/crypto_trading/CryptoWatchlist.h"
+#include "trading/ExchangeDaemonPool.h"
 #include "trading/ExchangeService.h"
 #include "trading/ExchangeSession.h"
 #include "trading/ExchangeSessionManager.h"
@@ -38,23 +39,63 @@
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrent>
 
+#include <algorithm>
+
 namespace fincept::screens {
 
 using namespace fincept::trading;
 using namespace fincept::screens::crypto;
 
+namespace {
+
+QVector<Candle> crypto_public_chart_candles(const QJsonObject& result, const QString& symbol, bool exact_market) {
+    // The trading resolver can map unsupported pairs to related markets. A
+    // separately sourced chart must show the exact pair and contract requested.
+    if (exact_market && result.value("market_symbol").toString().compare(symbol, Qt::CaseInsensitive) != 0)
+        return {};
+    QVector<Candle> candles;
+    const QJsonArray rows = result.value("candles").toArray();
+    candles.reserve(rows.size());
+    for (const auto& row : rows) {
+        const auto bar = row.toObject();
+        Candle candle;
+        candle.timestamp = bar.value("timestamp").toInteger();
+        candle.open = bar.value("open").toDouble();
+        candle.high = bar.value("high").toDouble();
+        candle.low = bar.value("low").toDouble();
+        candle.close = bar.value("close").toDouble();
+        candle.volume = bar.value("volume").toDouble();
+        if (candle.timestamp > 0 && candle.open > 0 && candle.high >= candle.low && candle.low > 0 && candle.close > 0)
+            candles.append(candle);
+    }
+    std::sort(candles.begin(), candles.end(), [](const Candle& a, const Candle& b) {
+        return a.timestamp < b.timestamp;
+    });
+    return candles;
+}
+
+} // namespace
+
 void CryptoTradingScreen::async_fetch_candles(const QString& symbol, const QString& timeframe, int attempt) {
     if (candles_fetching_.exchange(true))
         return;
     QPointer<CryptoTradingScreen> self = this;
-    const QString ex = exchange_id_;
-    (void)QtConcurrent::run([self, symbol, timeframe, attempt, ex]() {
-        auto candles = ExchangeSessionManager::instance().session(ex)->fetch_ohlcv(symbol, timeframe, OHLCV_FETCH_COUNT);
+    const QString ex = chart_exchange();
+    const bool external = ex != exchange_id_;
+    const QString chart_key = symbol + QLatin1Char('|') + timeframe;
+    // Catch up with a full sample after the window spent time out of view.
+    const bool current_history = chart_symbol_ == chart_key &&
+                                 QDateTime::currentMSecsSinceEpoch() - last_chart_fetch_ms_ < 5 * 60 * 1000;
+    const int limit = external && current_history ? 10 : OHLCV_FETCH_COUNT;
+    (void)QtConcurrent::run([self, symbol, timeframe, attempt, ex, external, chart_key, limit]() {
+        const auto reply = ExchangeDaemonPool::instance().fetch_public_ohlcv(ex, symbol, timeframe, limit, external);
+        const auto candles = crypto_public_chart_candles(reply, symbol, external);
+        const auto error_code = reply.value("code").toString();
         if (!self)
             return;
         QMetaObject::invokeMethod(
             self,
-            [self, candles, symbol, timeframe, attempt, ex]() {
+            [self, candles, symbol, timeframe, attempt, ex, external, chart_key, error_code]() {
                 if (!self)
                     return;
                 // Release the single-flight guard on the UI thread (it used to be
@@ -63,18 +104,34 @@ void CryptoTradingScreen::async_fetch_candles(const QString& symbol, const QStri
                 self->candles_fetching_.store(false);
                 // The user may have moved on while the REST call was in flight.
                 if (self->selected_symbol_ != symbol || self->chart_->current_timeframe() != timeframe ||
-                    self->exchange_id_ != ex) {
+                    self->chart_exchange() != ex || (self->chart_exchange() != self->exchange_id_) != external) {
                     // The fetch for what the chart is on NOW was swallowed by the
                     // single-flight guard while this one ran, and this reply is
                     // being discarded — so nothing would ever load its history.
                     // Re-issue for the current selection.
-                    self->async_fetch_candles(self->selected_symbol_, self->chart_->current_timeframe());
+                    if (self->isVisible())
+                        self->async_fetch_candles(self->selected_symbol_, self->chart_->current_timeframe());
                     return;
                 }
 
                 if (!candles.isEmpty()) {
-                    self->chart_->set_candles(candles);
-                    self->chart_symbol_ = symbol + QLatin1Char('|') + timeframe;
+                    if (external)
+                        self->chart_->set_live_error({});
+                    if (external && self->chart_symbol_ == chart_key) {
+                        QVector<Candle> recent;
+                        for (const auto& candle : candles)
+                            if (candle.timestamp >= self->last_chart_candle_ms_)
+                                recent.append(candle);
+                        self->chart_->append_candles(recent);
+                    } else {
+                        self->chart_->set_candles(candles);
+                    }
+                    if (self->chart_symbol_ != chart_key)
+                        self->last_chart_candle_ms_ = 0;
+                    self->last_chart_candle_ms_ = std::max<qint64>(self->last_chart_candle_ms_,
+                                                                candles.constLast().timestamp);
+                    self->last_chart_fetch_ms_ = QDateTime::currentMSecsSinceEpoch();
+                    self->chart_symbol_ = chart_key;
                     return;
                 }
 
@@ -84,8 +141,7 @@ void CryptoTradingScreen::async_fetch_candles(const QString& symbol, const QStri
                 // per minute, each drawn as a giant block (#338). Keep what we
                 // have, and only clear when the stale content belongs to a
                 // different symbol/timeframe.
-                const QString key = symbol + QLatin1Char('|') + timeframe;
-                if (self->chart_symbol_ != key) {
+                if (self->chart_symbol_ != chart_key) {
                     self->chart_->clear();
                     self->chart_symbol_.clear();
                 }
@@ -94,13 +150,17 @@ void CryptoTradingScreen::async_fetch_candles(const QString& symbol, const QStri
                                                .arg(attempt + 1)
                                                .arg(CANDLE_FETCH_MAX_ATTEMPTS));
 
-                if (attempt + 1 < CANDLE_FETCH_MAX_ATTEMPTS) {
-                    // The first fetch races the daemon's exchange handshake on
-                    // a cold start; back off and try again rather than leaving
-                    // the chart permanently empty.
+                const bool network_failure = error_code == QLatin1String("NETWORK_ERROR") ||
+                                             error_code == QLatin1String("EXCHANGE_UNAVAILABLE") ||
+                                             error_code == QLatin1String("REQUEST_TIMEOUT") ||
+                                             error_code == QLatin1String("TIMEOUT");
+                const bool starting_up = error_code.isEmpty() || error_code == QLatin1String("DAEMON_NOT_READY");
+                if (starting_up && !external && attempt + 1 < CANDLE_FETCH_MAX_ATTEMPTS) {
+                    // Retry cold-start gaps. Transport failures have already
+                    // exhausted the daemon's deadline or its HTTP retries.
                     const int delay_ms = CANDLE_FETCH_RETRY_MS * (attempt + 1);
-                    QTimer::singleShot(delay_ms, self, [self, symbol, timeframe, attempt]() {
-                        if (!self || self->selected_symbol_ != symbol)
+                    QTimer::singleShot(delay_ms, self, [self, symbol, timeframe, attempt, ex]() {
+                        if (!self || !self->isVisible() || self->selected_symbol_ != symbol || self->chart_exchange() != ex)
                             return;
                         if (self->chart_->current_timeframe() != timeframe)
                             return;
@@ -111,14 +171,27 @@ void CryptoTradingScreen::async_fetch_candles(const QString& symbol, const QStri
                                                             {{"exchange", ex},
                                                              {"symbol", symbol},
                                                              {"timeframe", timeframe},
-                                                             {"attempts", CANDLE_FETCH_MAX_ATTEMPTS}}));
+                                                             {"attempts", attempt + 1},
+                                                             {"code", error_code}}));
                     // Nothing drawn: say so (RETRY) instead of a blank plot. Streamed
                     // candles, if any arrive, replace this page as they come in.
-                    if (self->chart_symbol_.isEmpty())
-                        self->chart_->show_feed_error(
-                            tr("%1 returned no %2 price history for %3. Live candles are drawn here as they stream "
-                               "in; RETRY asks for the history again.")
-                                .arg(ex.toUpper(), timeframe, symbol));
+                    if (self->chart_symbol_.isEmpty()) {
+                        if (network_failure) {
+                            self->chart_->show_feed_error(
+                                tr("Could not connect to %1 for %2 (%3). Check the public market data proxy in Settings.")
+                                    .arg(ex.toUpper(), symbol, timeframe));
+                        } else if (!error_code.isEmpty() && error_code != QLatin1String("BAD_SYMBOL")) {
+                            self->chart_->show_feed_error(
+                                tr("%1 could not load %2 price history for %3 (%4).")
+                                    .arg(ex.toUpper(), timeframe, symbol, error_code));
+                        } else {
+                            self->chart_->show_feed_error(
+                                tr("%1 returned no %2 price history for %3.").arg(ex.toUpper(), timeframe, symbol));
+                        }
+                    } else if (external)
+                        self->chart_->set_live_error(
+                            tr("Could not refresh %1 candles from %2. Showing the last loaded prices.")
+                                .arg(symbol, ex.toUpper()));
                 }
             },
             Qt::QueuedConnection);

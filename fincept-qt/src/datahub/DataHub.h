@@ -292,6 +292,7 @@ class DataHub : public QObject {
         QVariant value;
         qint64 last_publish_ms = 0;
         qint64 last_refresh_request_ms = 0;
+        qint64 previous_refresh_request_ms = 0; ///< restore when the producer defers before sending
         qint64 last_error_ms = 0;
         int total_publishes = 0;
         int total_errors = 0;

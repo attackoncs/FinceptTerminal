@@ -63,6 +63,7 @@ class EquityTechnicalsTab : public QWidget {
     QString fmt_price(double v) const;
 
     QString current_symbol_;
+    quint64 market_data_revision_ = 0;
     QString currency_;
     Frame frame_ = Frame::Daily;
     QVector<services::equity::Candle> daily_;

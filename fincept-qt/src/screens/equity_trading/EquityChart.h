@@ -27,6 +27,7 @@ class QLabel;
 
 namespace fincept::ui {
 class IndicatorPicker;
+class ChartStrategySelector;
 class HorizontalLineLayer;
 } // namespace fincept::ui
 
@@ -40,6 +41,7 @@ class EquityChart : public QWidget {
     explicit EquityChart(QWidget* parent = nullptr);
 
     void set_candles(const QVector<trading::BrokerCandle>& candles);
+    void set_strategy_market(const QString& symbol, const QString& exchange);
     // Live-tick path: update the forming (last) bar in place, or append a new
     // bar when the timestamp rolls past the current last one.
     void update_last_candle(const trading::BrokerCandle& candle);
@@ -57,6 +59,7 @@ class EquityChart : public QWidget {
     QWidget* plot_widget() const;
 
   signals:
+    void older_history_requested(qint64 before_ms);
     void timeframe_changed(const QString& tf);
     void buy_requested(double price);
     void sell_requested(double price);
@@ -74,7 +77,7 @@ class EquityChart : public QWidget {
     // given screen position; `price` is the y-axis value under the cursor.
     void show_trade_menu(double price, const QPoint& global_pos);
     void rebuild_chart();
-    void update_axes(double min_price, double max_price, qint64 min_time, qint64 max_time);
+    void update_axes(qint64 min_time, qint64 max_time);
     void set_active_tf(int idx);
     void apply_tf_axis_format();
     void update_last_price_marker();
@@ -93,6 +96,7 @@ class EquityChart : public QWidget {
     QChart* chart_ = nullptr;
     QCandlestickSeries* series_ = nullptr;
     QDateTimeAxis* time_axis_ = nullptr;
+    QVector<QGraphicsSimpleTextItem*> time_ticks_;
     QValueAxis* price_axis_ = nullptr;
     QLineSeries* last_price_line_ = nullptr;
 
@@ -114,22 +118,11 @@ class EquityChart : public QWidget {
     static constexpr const char* TF_LABELS[] = {"1m", "5m", "15m", "1h", "1d", "1w"};
 
     QVector<trading::BrokerCandle> candles_;
-    static constexpr int MAX_VISIBLE = 120;
-    // Never fit the time axis tighter than this many slots — Qt sizes a candle
-    // body from the slot width in DOMAIN units, so a handful of candles on a
-    // data-fitted axis renders as giant blocks (#338).
-    static constexpr int MIN_VISIBLE_SLOTS = 40;
-
+    void fit_visible_prices(qint64 lo, qint64 hi);
     fincept::ui::TimeAxisNavigator nav_;
 
-    double last_min_price_ = -1;
-    double last_max_price_ = -1;
     qint64 last_min_time_ = -1;
     qint64 last_max_time_ = -1;
-    double cached_min_price_ = -1;
-    double cached_max_price_ = -1;
-    bool bounds_dirty_ = true;
-    void recompute_bounds();
 
     // Synthetic sequential timestamps — eliminates QDateTimeAxis gaps for
     // non-trading hours. Each visible candle gets evenly-spaced synthetic
@@ -144,6 +137,7 @@ class EquityChart : public QWidget {
 
     fincept::ui::ChartOverlayManager* overlay_mgr_ = nullptr;
     fincept::ui::IndicatorPicker* indicator_picker_ = nullptr;
+    fincept::ui::ChartStrategySelector* strategy_selector_ = nullptr;
     fincept::ui::HorizontalLineLayer* pos_line_ = nullptr; // open-position entry line
 
     friend class HoverEquityChartView;

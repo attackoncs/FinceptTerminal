@@ -20,6 +20,7 @@
 #include "services/algo_trading/AlgoRuleLogic.h"
 #include "services/algo_trading/AlgoTradingService.h"
 #include "services/instruments/InstrumentResolver.h"
+#include "services/markets/MarketDataService.h"
 #include "services/options/OptionChainService.h"
 #include "services/options/StrategyAnalytics.h"
 #include "trading/AccountManager.h"
@@ -630,7 +631,12 @@ void StrategyBuilderPanel::set_symbol_text(const QString& symbol) {
 }
 
 QString StrategyBuilderPanel::data_source_text() const {
-    // AlgoTradingService: a connected broker's bars when one is connected, else Yahoo.
+    using services::MarketDataService;
+    using services::equity::MarketDataKind;
+    using services::equity::MarketDataProvider;
+    if (MarketDataService::configured_source(MarketDataKind::History) != MarketDataProvider::Yahoo)
+        return tr("DATA · %1 (unadjusted)").arg(MarketDataService::configured_source_name(true));
+
     auto& accts = trading::AccountManager::instance();
     for (const auto& acc : accts.active_accounts())
         if (accts.connection_state(acc.account_id) == trading::ConnectionState::Connected)
@@ -1035,6 +1041,10 @@ QString StrategyBuilderPanel::fno_broker_id() const {
 
 void StrategyBuilderPanel::connect_service() {
     auto& svc = services::algo::AlgoTradingService::instance();
+    EventBus::instance().subscribe(this, QStringLiteral("market.feed_changed"), [this](const QVariantMap&) {
+        if (status_ && !run_in_flight_ && !report_panel_->has_result())
+            status_->set_text(QStringLiteral("data"), data_source_text());
+    });
     connect(&svc, &services::algo::AlgoTradingService::backtest_result, this,
             &StrategyBuilderPanel::on_backtest_result);
     connect(&svc, &services::algo::AlgoTradingService::error_occurred, this, &StrategyBuilderPanel::on_error);
@@ -1199,7 +1209,8 @@ void StrategyBuilderPanel::start_backtest(bool automatic) {
     report_panel_->set_loading(tr("Backtesting %1…").arg(symbol));
     services::algo::AlgoTradingService::instance().run_backtest(
         strat, symbol, bt_start_date_->date().toString(QStringLiteral("yyyy-MM-dd")),
-        bt_end_date_->date().toString(QStringLiteral("yyyy-MM-dd")), bt_capital_->value());
+        bt_end_date_->date().toString(QStringLiteral("yyyy-MM-dd")), bt_capital_->value(),
+        symbol_box_->current_instrument().venue);
     if (strat.timeframe.compare(QStringLiteral("live"), Qt::CaseInsensitive) == 0)
         notify(tr("Backtesting on %1 bars — the bars a 'live' deployment aggregates; it evaluates per tick when "
                   "deployed, so fills there can differ.")
@@ -1259,9 +1270,14 @@ void StrategyBuilderPanel::schedule_default_backtest() {
 }
 
 QString StrategyBuilderPanel::backtest_inputs_key() {
+    const auto provider = services::MarketDataService::configured_source(services::equity::MarketDataKind::History);
+    const auto source = services::equity::equity_market_data_source(provider);
+    const auto source_key = provider == services::equity::MarketDataProvider::Yahoo
+                                ? QString{}
+                                : QLatin1Char('|') + QString::fromLatin1(source->id);
     return sbp_definition_key(build_strategy()) + QLatin1Char('|') + symbol_text() + QLatin1Char('|') +
            bt_start_date_->date().toString(Qt::ISODate) + QLatin1Char('|') + bt_end_date_->date().toString(Qt::ISODate) +
-           QLatin1Char('|') + QString::number(bt_capital_->value(), 'f', 0);
+           QLatin1Char('|') + QString::number(bt_capital_->value(), 'f', 0) + source_key;
 }
 
 void StrategyBuilderPanel::run_default_backtest() {
@@ -1792,6 +1808,12 @@ void StrategyBuilderPanel::on_error(const QString& context, const QString& msg) 
 
 void StrategyBuilderPanel::display_backtest_result(const QJsonObject& payload) {
     report_panel_->set_result(payload);
+    const QString source = payload.value(QStringLiteral("data_source")).toString();
+    if (status_ && !source.isEmpty()) {
+        const bool raw = payload.value(QStringLiteral("data_adjustment")).toString() == QLatin1String("unadjusted");
+        status_->set_text(QStringLiteral("data"), raw ? tr("DATA · %1 (unadjusted)").arg(source)
+                                                     : tr("DATA · %1").arg(source));
+    }
 }
 
 void StrategyBuilderPanel::clear_results() {

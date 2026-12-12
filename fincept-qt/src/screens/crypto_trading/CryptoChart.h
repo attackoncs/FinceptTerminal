@@ -26,6 +26,7 @@ class QLabel;
 namespace fincept::ui {
 class AutoLoadPane;
 class IndicatorPicker;
+class ChartStrategySelector;
 } // namespace fincept::ui
 
 namespace fincept::screens::crypto {
@@ -151,6 +152,7 @@ class CryptoChart : public QWidget {
 
     fincept::ui::ChartOverlayManager* overlay_mgr_ = nullptr;
     fincept::ui::IndicatorPicker* indicator_picker_ = nullptr;
+    fincept::ui::ChartStrategySelector* strategy_selector_ = nullptr;
 
     // Loading / error / needs-setup states of the plot (header stays usable).
     fincept::ui::AutoLoadPane* plot_pane_ = nullptr;

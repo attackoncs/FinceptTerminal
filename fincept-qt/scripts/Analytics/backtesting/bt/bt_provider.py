@@ -362,6 +362,10 @@ def _error_from(e: BaseException):
 _NEEDS_LIBRARY = ('run_backtest', 'optimize', 'walk_forward', 'monte_carlo')
 
 
+from base.configured_history import use_configured_history
+
+
+@use_configured_history
 def dispatch(command: str, args: dict) -> dict:
     import bt_engine as E
     from bt_data import library_installed, library_version

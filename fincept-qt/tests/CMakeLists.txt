@@ -138,6 +138,16 @@ fincept_add_test(tst_indicator_engine
     tst_indicator_engine.cpp
     "${PROJECT_SOURCE_DIR}/src/algo_engine/IndicatorEngine.cpp")
 
+fincept_add_test(tst_equity_chart_dates tst_equity_chart_dates.cpp)
+fincept_add_test(tst_equity_history_window tst_equity_history_window.cpp
+    "${PROJECT_SOURCE_DIR}/src/ui/charts/TimeAxisNavigator.cpp")
+
+fincept_add_test(tst_strategy_signals
+    tst_strategy_signals.cpp
+    "${PROJECT_SOURCE_DIR}/src/algo_engine/ConditionEvaluator.cpp"
+    "${PROJECT_SOURCE_DIR}/src/algo_engine/IndicatorEngine.cpp")
+target_link_libraries(tst_strategy_signals PRIVATE Qt6::Gui)
+
 # src/trading/MarketDataRequests.h — header-only, zero app sources. The
 # latest-request-wins gate, failure-reason text and symbol matching behind
 # AccountDataStream's chart / depth / tape fetches.
@@ -153,6 +163,9 @@ fincept_add_test(tst_equity_symbol_map
 # src/screens/equity_trading/EquityLayoutPlan.h — header-only, zero app sources (Qt
 # Core only): the Equity Trading screen's width classes / breakpoints (font-scaled),
 # the per-class zone plan, splitter fitting and per-class restore.
+fincept_add_test(tst_equity_market_data
+    tst_equity_market_data.cpp)
+
 fincept_add_test(tst_equity_layout_plan
     tst_equity_layout_plan.cpp)
 
@@ -1204,6 +1217,9 @@ fincept_add_test(tst_notification_delivery
 fincept_add_test(tst_model_list_parse
     tst_model_list_parse.cpp
     "${PROJECT_SOURCE_DIR}/src/services/llm/ModelListParse.cpp")
+
+fincept_add_test(tst_option_positioning tst_option_positioning.cpp)
+fincept_add_test(tst_local_market_pulse tst_local_market_pulse.cpp)
 
 # src/screens/equity_research/EquityFinancialsAnalytics.{h,cpp} — pure (Qt Core): every ratio,
 # growth, structure, waterfall / cash bridge, KPI and score (Piotroski, Altman Z / Z'', Beneish)

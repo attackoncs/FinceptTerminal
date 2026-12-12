@@ -10,6 +10,7 @@
 #include "auth/AuthManager.h"
 #include "core/logging/Logger.h"
 #include "core/session/ScreenStateManager.h"
+#include "python/PythonRunner.h"
 #include "screens/quantlib/QuantLibGuide.h"
 #include "screens/quantlib/QuantLibParamForm.h"
 #include "screens/quantlib/QuantLibResultView.h"
@@ -39,6 +40,7 @@
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -59,6 +61,58 @@ constexpr int kQlPersistBytes = 24 * 1024;
 constexpr int kQlAutoRunDelayMs = 350;
 constexpr qint64 kQlAutoPauseMs = 60'000;
 constexpr int kQlPreviewInputs = 8;
+
+bool ql_is_local(const QString& endpoint) {
+    return endpoint.startsWith(QLatin1String("local/"));
+}
+
+QString ql_local_alternative(const QString& endpoint) {
+    static const QHash<QString, QString> alternatives{
+        {"core/periods/day-count-fraction", "local/day-count-fraction"},
+        {"pricing/bs/price", "local/option-price"},
+        {"pricing/bs/greeks", "local/option-greeks"},
+        {"pricing/bs/implied-vol", "local/option-implied-vol"},
+        {"pricing/bs/digital-call", "local/digital-option"},
+        {"pricing/bs/digital-put", "local/digital-option"},
+        {"pricing/bs/asset-or-nothing-call", "local/digital-option"},
+        {"pricing/bs/asset-or-nothing-put", "local/digital-option"},
+        {"pricing/black76/price", "local/black76"},
+        {"pricing/bachelier/price", "local/bachelier"},
+        {"pricing/binomial/american", "local/american-option"},
+        {"curves/zero-rate", "local/zero-curve"},
+        {"curves/discount-factor", "local/zero-curve"},
+        {"curves/forward-rate", "local/curve-forward-rate"},
+        {"curves/parallel-shift", "local/zero-curve-scenario"},
+        {"curves/twist", "local/zero-curve-scenario"},
+        {"curves/butterfly", "local/zero-curve-scenario"},
+        {"curves/key-rate-shift", "local/zero-curve-scenario"},
+        {"curves/nelson-siegel/fit", "local/nelson-siegel-fit"},
+        {"curves/cross-currency-basis", "local/cross-currency-basis-bootstrap"},
+        {"curves/inflation/build", "local/dated-inflation-swap-curve"},
+        {"curves/inflation/bootstrap", "local/dated-inflation-swap-curve"},
+        {"curves/inflation/seasonality", "local/cpi-seasonality-adjustment"},
+        {"models/heston/price", "local/heston-price"},
+        {"models/hull-white/calibrate", "local/hull-white-swaption-calibrate"},
+        {"volatility/sabr/implied-vol", "local/sabr-implied-vol"},
+        {"volatility/sabr/calibrate", "local/sabr-smile-fit"},
+        {"instruments/bond/fixed/price", "local/fixed-rate-bond"},
+        {"instruments/swap/irs/value", "local/dual-curve-swap"},
+        {"instruments/swap/irs/par-rate", "local/dual-curve-swap"},
+        {"solver/finance/irr", "local/irr"},
+        {"solver/finance/xirr", "local/xirr"},
+        {"regulatory/basel/capital-ratios", "local/bank-capital-ratios"},
+        {"regulatory/basel/operational-rwa", "local/basel-operational-rwa"},
+        {"regulatory/saccr/ead", "local/basel-saccr-ead"},
+        {"regulatory/ifrs9/stage-assessment", "local/ifrs9-stage-assessment"},
+        {"regulatory/ifrs9/sicr", "local/ifrs9-stage-assessment"},
+        {"regulatory/ifrs9/ecl-12m", "local/expected-credit-loss"},
+        {"regulatory/ifrs9/ecl-lifetime", "local/lifetime-ecl-scenario"},
+        {"regulatory/liquidity/lcr", "local/liquidity-coverage-ratio"},
+        {"regulatory/liquidity/nsfr", "local/net-stable-funding-ratio"},
+        {"regulatory/stress/capital-projection", "local/capital-stress-projection"},
+    };
+    return alternatives.value(endpoint);
+}
 
 // The Pro plan price: a Fincept plan price is always USD and never converted
 // (fmt::plan_price places the unit per the user's settings).
@@ -382,6 +436,7 @@ const QHash<QString, QStringList>& module_endpoints();
 
 static QList<QuantModule> build_modules() {
     QList<QuantModule> mods = {
+        {"local", QuantLibScreen::tr("Local Calculators"), 0, {}},
         {"core",
          "Core",
          51,
@@ -846,6 +901,17 @@ QWidget* QuantLibScreen::create_center_panel() {
     access_label_->setObjectName("qlAccess");
     access_label_->setWordWrap(true);
     ebl->addWidget(access_label_);
+    local_alternative_btn_ = new QPushButton(tr("Open related local calculation"));
+    local_alternative_btn_->hide();
+    connect(local_alternative_btn_, &QPushButton::clicked, this, [this]() {
+        const auto target = ql_local_alternative(current_endpoint());
+        if (target.isEmpty())
+            return;
+        const QSignalBlocker blocker(filter_edit_);
+        filter_edit_->clear();
+        open_section(target, {});
+    });
+    ebl->addWidget(local_alternative_btn_);
     vl->addWidget(ep_panel);
 
     // Parameters
@@ -929,8 +995,14 @@ void QuantLibScreen::changeEvent(QEvent* event) {
 }
 
 void QuantLibScreen::retranslateUi() {
-    // Fixed chrome. Module/panel/endpoint names are API-catalog data and are
-    // intentionally not translated.
+    // Cloud module identifiers are API-catalog data.
+    auto& local_module = modules_.first();
+    local_module.name = tr("Local Calculators");
+    if (module_tree_ && module_tree_->topLevelItemCount() > 0)
+        module_tree_->topLevelItem(0)->setText(0, QStringLiteral("%1 (%2)").arg(local_module.name.toUpper())
+                                                         .arg(local_module.endpoint_count));
+    if (center_title_ && active_module_ == 0)
+        center_title_->setText(local_module.name.toUpper());
     if (header_title_)
         header_title_->setText(tr("QUANTLIB SUITE"));
     if (header_sub_) {
@@ -977,6 +1049,8 @@ void QuantLibScreen::retranslateUi() {
 // ── Plan / access chrome ─────────────────────────────────────────────────────
 
 QuantLibCost QuantLibScreen::cost_of(const QString& endpoint) const {
+    if (ql_is_local(endpoint))
+        return QuantLibCost::Included;
     if (!paid_plan_ && pro_overrides_.contains(endpoint))
         return QuantLibCost::NeedsPro;
     return services::quantlib_cost(services::quantlib_endpoint_tier(endpoint), paid_plan_);
@@ -1050,6 +1124,12 @@ void QuantLibScreen::refresh_tree_badges() {
     // it costs the same on the current plan, MIXED otherwise (the tooltip has
     // the split). Pro accounts pay 0 credits everywhere: no badges.
     auto badge_for = [this](const QStringList& eps, QTreeWidgetItem* item) {
+        if (!eps.isEmpty() && ql_is_local(eps.first())) {
+            item->setText(1, tr("LOCAL"));
+            item->setForeground(1, ql_cost_color(QuantLibCost::Included));
+            item->setToolTip(1, tr("Runs on this computer · 0 credits"));
+            return;
+        }
         if (paid_plan_ || eps.isEmpty()) {
             item->setText(1, QString());
             item->setToolTip(1, QString());
@@ -1089,6 +1169,11 @@ void QuantLibScreen::decorate_endpoint_items() {
         return;
     for (int i = 0; i < endpoint_combo_->count(); ++i) {
         const QString ep = endpoint_combo_->itemData(i).toString();
+        if (ql_is_local(ep)) {
+            endpoint_combo_->setItemText(i, ql_endpoint_title(ep));
+            endpoint_combo_->setItemData(i, tr("Runs on this computer · 0 credits"), Qt::ToolTipRole);
+            continue;
+        }
         if (paid_plan_) {
             endpoint_combo_->setItemText(i, ep);
             endpoint_combo_->setItemData(i, QVariant(), Qt::ForegroundRole);
@@ -1110,13 +1195,18 @@ void QuantLibScreen::update_access_label() {
     if (!access_label_)
         return;
     const QString ep = current_endpoint();
+    local_alternative_btn_->setText(tr("Open related local calculation"));
+    local_alternative_btn_->setVisible(!ql_local_alternative(ep).isEmpty());
     if (ep.isEmpty()) {
         access_label_->clear();
         return;
     }
     QString text;
     QString tier;
-    if (paid_plan_) {
+    if (ql_is_local(ep)) {
+        text = tr("Runs on this computer · 0 credits");
+        tier = QStringLiteral("free");
+    } else if (paid_plan_) {
         text = tr("INCLUDED IN YOUR PRO PLAN · 0 credits per call");
         tier = QStringLiteral("included");
     } else {
@@ -1229,8 +1319,8 @@ void QuantLibScreen::on_execute() {
         return;
     }
 
-    if (!auth::AuthManager::instance().is_authenticated()) {
-        // Every QuantLib route needs an API key: say so instead of sending a call bound to fail.
+    if (!ql_is_local(endpoint) && !auth::AuthManager::instance().is_authenticated()) {
+        // Fincept's cloud routes require the account API key.
         abandon_request();
         services::QuantLibFailure failure;
         failure.kind = services::QuantLibFailureKind::AuthRequired;
@@ -1242,7 +1332,7 @@ void QuantLibScreen::on_execute() {
     remember_body(endpoint, params);
     abandon_request();
     auto_timer_->stop();
-    execute_api(endpoint, params);
+    execute_endpoint(endpoint, params);
 }
 
 void QuantLibScreen::on_exec_clicked() {
@@ -1259,6 +1349,8 @@ void QuantLibScreen::abandon_request() {
         return;
     ++request_seq_; // first: cancel() may run the stale callback synchronously
     const quint64 id = std::exchange(request_id_, 0);
+    if (auto cancel = std::exchange(local_cancel_, {}))
+        cancel->store(true);
     loading_auto_ = false;
     set_loading(false);
     if (id != 0)
@@ -1297,7 +1389,8 @@ void QuantLibScreen::populate_panels(int module_index) {
             const QStringList eps = module_endpoints().value(m.id);
             total += int(eps.size());
             for (const auto& ep : eps) {
-                if (ep.contains(search, Qt::CaseInsensitive))
+                if (ep.contains(search, Qt::CaseInsensitive) ||
+                    (ql_is_local(ep) && ql_endpoint_title(ep).contains(search, Qt::CaseInsensitive)))
                     shown << ep;
             }
         }
@@ -1351,7 +1444,7 @@ void QuantLibScreen::remember_body(const QString& endpoint, const QJsonObject& b
     ScreenStateManager::instance().notify_changed(this);
 }
 
-void QuantLibScreen::execute_api(const QString& endpoint, const QJsonObject& params, bool automatic) {
+void QuantLibScreen::execute_endpoint(const QString& endpoint, const QJsonObject& params, bool automatic) {
     const quint64 seq = ++request_seq_;
     loading_endpoint_ = endpoint;
     loading_auto_ = automatic;
@@ -1369,12 +1462,12 @@ void QuantLibScreen::execute_api(const QString& endpoint, const QJsonObject& par
     QElapsedTimer timer;
     timer.start();
     QPointer<QuantLibScreen> self = this;
-    const quint64 id = services::QuantLibClient::instance().call(endpoint, params, [self, seq, endpoint, params,
-                                                                                    timer](mcp::ToolResult result) {
+    auto complete = [self, seq, endpoint, params, timer](mcp::ToolResult result) {
         // Gone, cancelled or superseded by a newer run: this answer is not wanted.
         if (!self || seq != self->request_seq_)
             return;
         self->request_id_ = 0;
+        self->local_cancel_.reset();
         const bool was_auto = std::exchange(self->loading_auto_, false);
         self->set_loading(false);
         const qint64 elapsed = timer.elapsed();
@@ -1392,7 +1485,7 @@ void QuantLibScreen::execute_api(const QString& endpoint, const QJsonObject& par
             if (!inline_error.isEmpty()) {
                 failed = true;
                 failure.kind = services::QuantLibFailureKind::Computation;
-                failure.http_status = 200;
+                failure.http_status = ql_is_local(endpoint) ? 0 : 200;
                 failure.message = inline_error;
             }
         }
@@ -1436,7 +1529,31 @@ void QuantLibScreen::execute_api(const QString& endpoint, const QJsonObject& par
             self->flash_status(tr("%1 finished in %2 ms — open it to see the result").arg(endpoint).arg(elapsed));
         }
         LOG_INFO("QuantLib", QString("Executed %1 in %2 ms%3").arg(endpoint).arg(elapsed).arg(was_auto ? " (default view)" : ""));
-    });
+    };
+    if (ql_is_local(endpoint)) {
+        python::PythonRunner::RunOptions options;
+        options.timeout_ms = 10'000;
+        options.max_output_bytes = 64 * 1024;
+        options.stdin_data = QJsonDocument(params).toJson(QJsonDocument::Compact);
+        options.credential_allowlist = QStringList{};
+        local_cancel_ = options.cancel_token = std::make_shared<std::atomic_bool>(false);
+        python::PythonRunner::instance().run_with_options(
+            QStringLiteral("quantlib_local.py"), {endpoint}, options,
+            [complete = std::move(complete)](const python::PythonResult& run) {
+                mcp::ToolResult result;
+                const auto payload = QJsonDocument::fromJson(python::extract_json(run.output).toUtf8());
+                if (payload.isObject() && (!payload.object().isEmpty()) &&
+                    (run.success || payload.object().value("error").isString())) {
+                    result.success = true;
+                    result.data = payload.object();
+                } else {
+                    result.error = run.error.isEmpty() ? tr("The local calculator returned no result.") : run.error;
+                }
+                complete(std::move(result));
+            });
+        return;
+    }
+    const quint64 id = services::QuantLibClient::instance().call(endpoint, params, std::move(complete));
     // A cached answer was delivered inside call() (id 0, no longer loading).
     if (seq == request_seq_ && loading_)
         request_id_ = id;
@@ -1452,7 +1569,9 @@ void QuantLibScreen::update_exec_button() {
         return;
     // While this endpoint's call is in flight the button cancels it (Enter /
     // Ctrl+Enter re-run with the current inputs).
-    const bool cancels = loading_ && loading_endpoint_ == current_endpoint();
+    const QString endpoint = current_endpoint();
+    const bool cancels = loading_ && loading_endpoint_ == endpoint;
+    exec_btn_->setProperty("fincept_agent_risk", ql_is_local(endpoint) ? QVariant() : QVariant(QStringLiteral("spend")));
     exec_btn_->setText(cancels ? tr("CANCEL") : tr("EXECUTE"));
     exec_btn_->setToolTip(cancels ? tr("Cancel the running computation (Esc). Enter or Ctrl+Enter re-runs it with "
                                        "the current inputs.")
@@ -1494,7 +1613,8 @@ void QuantLibScreen::hideEvent(QHideEvent* event) {
 }
 
 bool QuantLibScreen::can_auto_run(const QString& endpoint) const {
-    return auth::AuthManager::instance().is_authenticated() && cost_of(endpoint) == QuantLibCost::Included &&
+    return !ql_is_local(endpoint) && auth::AuthManager::instance().is_authenticated() &&
+           cost_of(endpoint) == QuantLibCost::Included &&
            QDateTime::currentMSecsSinceEpoch() >= auto_paused_until_ms_;
 }
 
@@ -1571,7 +1691,7 @@ void QuantLibScreen::start_default_run() {
             result_view_->set_refreshing(false);
         return;
     }
-    execute_api(ep, params, true);
+    execute_endpoint(ep, params, true);
 }
 
 void QuantLibScreen::show_preview_for(const QString& endpoint, const QString& status_note) {
@@ -1594,7 +1714,12 @@ void QuantLibScreen::show_preview_for(const QString& endpoint, const QString& st
 
     const bool signed_in = auth::AuthManager::instance().is_authenticated();
     QString status;
-    if (!signed_in) {
+    if (ql_is_local(endpoint)) {
+        pv.note = tr("Runs on this computer · 0 credits");
+        pv.note_tone = ui::EmptyState::Tone::Success;
+        pv.run_text = tr("RUN");
+        status = tr("Not run yet");
+    } else if (!signed_in) {
         pv.note = tr("Sign in to run QuantLib computations — every route needs your account's API key.");
         pv.note_tone = ui::EmptyState::Tone::Warning;
         pv.run_text = tr("RUN");
@@ -1682,11 +1807,8 @@ void QuantLibScreen::store_result(const QString& endpoint, const QJsonObject& re
 }
 
 void QuantLibScreen::select_landing_endpoint() {
-    // A fresh screen opens on something instructive that runs on its own:
-    // option Greeks on Pro (every route is included), a payment schedule on the
-    // Free plan (scheduling is free). restore_state() overrides this.
-    const QString landing = paid_plan_ ? QStringLiteral("pricing/bs/greeks-full")
-                                       : QStringLiteral("scheduling/schedule/generate");
+    // A saved screen selection still takes precedence.
+    const QString landing = QStringLiteral("local/day-count-fraction");
     const QString module_id = landing.section(QLatin1Char('/'), 0, 0);
     for (int i = 0; i < modules_.size(); ++i) {
         if (modules_[i].id != module_id)
@@ -1732,7 +1854,8 @@ QVariantMap QuantLibScreen::save_state() const {
         result_order.prepend(*it);
     }
     return {
-        {"module", active_module_},
+        {"module_id", modules_.value(active_module_).id},
+        {"module", active_module_ - 1}, // older builds index only the cloud modules
         {"panel", active_panel_},
         {"endpoint", current_endpoint()},
         {"bodies", bodies},
@@ -1788,18 +1911,30 @@ void QuantLibScreen::restore_state(const QVariantMap& state) {
         }
     }
 
-    const int mod = state.value("module", 0).toInt();
+    const QString endpoint = state.value("endpoint").toString();
+    const QString module_id = state.value("module_id", endpoint.section(QLatin1Char('/'), 0, 0)).toString();
+    const auto module = std::find_if(modules_.cbegin(), modules_.cend(),
+                                     [&module_id](const QuantModule& item) { return item.id == module_id; });
+    // Prior versions saved a numeric index into a catalog without the local module.
+    const int legacy_index = state.value("module", -1).toInt();
+    const int mod = module != modules_.cend() ? int(module - modules_.cbegin())
+                    : legacy_index >= 0 && legacy_index < modules_.size() - 1 ? legacy_index + 1 : 0;
     form_endpoint_.clear(); // re-seed the form from the restored inputs
+    active_panel_.clear();
+    status_panel_->clear();
     on_module_changed(mod);
 
     const QString panel = state.value("panel").toString();
-    if (!panel.isEmpty() && module_tree_) {
+    if (module_tree_) {
         // Select the panel under the restored module — panel names repeat across
         // modules ("Time Series" is in both ML and Statistics).
         for (int i = 0; i < module_tree_->topLevelItemCount(); ++i) {
             QTreeWidgetItem* mod_item = module_tree_->topLevelItem(i);
             if (mod_item->data(0, Qt::UserRole).toInt() != active_module_)
                 continue;
+            module_tree_->setCurrentItem(mod_item);
+            if (panel.isEmpty())
+                break;
             for (int c = 0; c < mod_item->childCount(); ++c) {
                 if (mod_item->child(c)->text(0) != panel)
                     continue;
@@ -1816,7 +1951,6 @@ void QuantLibScreen::restore_state(const QVariantMap& state) {
         }
     }
 
-    const QString endpoint = state.value("endpoint").toString();
     if (!endpoint.isEmpty()) {
         const int idx = endpoint_combo_->findData(endpoint);
         if (idx >= 0)

@@ -369,6 +369,7 @@ bool ExchangeSession::start_ws(const QString& primary_symbol, const QStringList&
         args.append(broker_symbols);
     } else {
         script_path = session_resolve_script_path("exchange/ws_stream.py");
+        ExchangeDaemonPool::apply_public_proxy(ws_env);
         if (python_path.isEmpty() || script_path.isEmpty()) {
             LOG_ERROR(kSessionTag, "Python or ws_stream.py not found");
             emit ws_failed(exchange_id_, python_path.isEmpty() ? python::PythonRunner::python_unavailable_message()

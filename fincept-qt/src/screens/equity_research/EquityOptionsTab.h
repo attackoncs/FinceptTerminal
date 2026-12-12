@@ -50,7 +50,8 @@ class EquityOptionsTab : public EquityDataTab {
     void populate_underlying(const services::fincept_data::DataResult& r);
     void populate_table();
     void update_footer();
-    /// OI / volume by strike, IV smile, put/call ratios, max pain, expected move.
+    void update_positioning();
+    /// OI / volume by strike, IV smile, max pain, expected move.
     void update_analytics();
     QStringList headers() const;
 
@@ -64,6 +65,7 @@ class EquityOptionsTab : public EquityDataTab {
     QLabel* puts_caption_ = nullptr;
     QTableWidget* table_ = nullptr;
     QLabel* footer_label_ = nullptr;
+    QLabel* positioning_label_ = nullptr;
     QLabel* analytics_label_ = nullptr;
     er_ui::Segmented* oi_mode_ = nullptr;
     ui::BarChart* oi_chart_ = nullptr;

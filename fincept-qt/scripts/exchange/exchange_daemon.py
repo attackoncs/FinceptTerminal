@@ -341,8 +341,12 @@ def _get_exchange(exchange_id, need_auth=False):
     config = {
         "enableRateLimit": True,
         "timeout": _HTTP_TIMEOUT_MS,
+        "requests_trust_env": not need_auth,
         "options": _exchange_options(exchange_id),
     }
+    public_proxy = os.environ.get("FINCEPT_CRYPTO_PUBLIC_PROXY")
+    if public_proxy and not need_auth:
+        config["https_proxy"] = public_proxy
 
     if need_auth and exchange_id in _credentials:
         creds = _credentials[exchange_id]
@@ -404,7 +408,7 @@ def _resolve_market_symbol(ex, symbol, exchange_id):
     return res["symbol"]
 
 
-def _market_symbol(ex, exchange_id, symbol):
+def _market_symbol(ex, exchange_id, symbol, *, exact=False):
     """Resolve the app's symbol for a display call. Empty / None passes through
     unchanged so account-wide requests (all positions, all open orders) stay
     account-wide. No market at all: BadSymbol with the reason and the choices."""
@@ -412,7 +416,7 @@ def _market_symbol(ex, exchange_id, symbol):
         return symbol
     _ensure_markets(ex, exchange_id)
     res = resolve_market(ex.markets or {}, symbol, exchange_id)
-    if res["symbol"] is None:
+    if res["symbol"] is None or (exact and res["match"] != "exact"):
         alts = res["alternatives"]
         raise ccxt.BadSymbol(res["reason"] + (f" (listed: {', '.join(alts)})" if alts else ""))
     return res["symbol"]
@@ -537,11 +541,13 @@ def _handle_fetch_tickers(req_id, exchange_id, args):
     markets = ex.markets or {}
     wanted = {}   # requested -> market symbol
     missing = []
+    exact_market = args.get("exact_market") is True
     for s in symbols:
         if not isinstance(s, str) or not s.strip():
             continue
-        m = resolve_market(markets, s, exchange_id)["symbol"]
-        if m in markets:
+        resolution = resolve_market(markets, s, exchange_id)
+        m = resolution["symbol"]
+        if m in markets and (not exact_market or resolution["match"] == "exact"):
             wanted[s] = m
         else:
             missing.append(s)
@@ -580,7 +586,7 @@ def _handle_fetch_orderbook(req_id, exchange_id, args):
 def _handle_fetch_ohlcv(req_id, exchange_id, args):
     requested = _arg(args, "symbol")
     ex = _get_exchange(exchange_id)
-    symbol = _market_symbol(ex, exchange_id, requested)
+    symbol = _market_symbol(ex, exchange_id, requested, exact=args.get("exact_market") is True)
     timeframe = args.get("timeframe", "1h")
     limit = args.get("limit", 100)
     candles_raw = ex.fetch_ohlcv(symbol, timeframe, limit=limit)

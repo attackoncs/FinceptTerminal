@@ -529,17 +529,322 @@
     document.getElementById('chartTypeBtn').textContent = (labels[type] || type) + ' ▾';
   };
 
+  // Strategy rules run in C++. This indicator only paints results already
+  // keyed by candle time, using the candle pane's native clipping and axes.
+  var strategyIndicator = 'FinceptStrategySignals';
+  var strategyTracks = [];
+  var strategyLabels = [];
+  var strategyColors = [];
+  var strategyAdded = false;
+
+  var strategyRibbon = new Map();
+  var strategySummary = [];
+  var strategyGuides = [];
+  var volatilityPoints = new Map();
+  var volatilityIndicator = 'FinceptVolatility';
+  var volatilityPane = null;
+
+  function drawStrategyGuides(params, fontSize) {
+    if (!strategyGuides.length) return;
+    var ctx = params.ctx, data = params.kLineDataList;
+    function indexAt(timestamp) {
+      var low = 0, high = data.length;
+      while (low < high) {
+        var middle = Math.floor((low + high) / 2);
+        if (data[middle].timestamp < timestamp) low = middle + 1;
+        else high = middle;
+      }
+      return low < data.length && data[low].timestamp === timestamp ? low : null;
+    }
+    ctx.save();
+    ctx.textAlign = 'right';
+    strategyGuides.forEach(function(guide) {
+      var from = indexAt(guide[0]), to = indexAt(guide[1]);
+      if (from == null || to == null || to < params.visibleRange.from || from >= params.visibleRange.to) return;
+      var x1 = params.xAxis.convertToPixel(from), x2 = params.xAxis.convertToPixel(to);
+      var y = params.yAxis.convertToPixel(guide[2]);
+      ctx.fillStyle = ctx.strokeStyle = guide[5];
+      if (guide[3] > 0) {
+        ctx.globalAlpha = 0.15;
+        ctx.fillRect(x1, y, x2 - x1, params.yAxis.convertToPixel(guide[3]) - y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.lineTo(x2, y);
+      ctx.stroke();
+      if (guide[4]) {
+        var zone = guide[3] > 0;
+        ctx.textAlign = zone ? 'right' : 'left';
+        ctx.fillText(guide[4], zone ? x2 - 4 : x2 + 4, zone ? y + (guide[3] > guide[2] ? fontSize : -fontSize) : y);
+      }
+    });
+    ctx.restore();
+  }
+
+  // A dedicated pane keeps the volatility scale independent of candle prices.
+  klinecharts.registerIndicator({
+    name: volatilityIndicator, precision: 3,
+    figures: [{ key: 'volatility', title: '% ', type: 'line' }],
+    createTooltipDataSource: function(params) {
+      var points = params.indicator.result;
+      var index = params.crosshair.dataIndex;
+      if (!Number.isInteger(index)) index = points.length - 1;
+      // The forming candle has no sample. Show the previous close in the
+      // legend only, keeping the plotted series strictly on closed candles.
+      if (index === points.length - 1 && points[index] && points[index].volatility == null) --index;
+      var value = points[index] && points[index].volatility;
+      return { values: [{ title: '', value: value >= 0 ? value.toFixed(3) + '%' : '—' }] };
+    },
+    calc: function(data) {
+      return data.map(function(candle) {
+        var value = volatilityPoints.get(candle.timestamp);
+        return value >= 0 ? { volatility: value } : {};
+      });
+    }
+  });
+
+  function strategyColor(side, theme) {
+    return side ? strategyColors[side > 0 ? 0 : 1] : theme.flat;
+  }
+
+  function drawStrategyRibbon(params, first, end, theme) {
+    var ctx = params.ctx, run = [], side = 0;
+    function fillRun() {
+      if (run.length < 2) return;
+      ctx.fillStyle = strategyColor(side, theme);
+      ctx.beginPath();
+      ctx.moveTo(run[0].x, run[0].top);
+      for (var k = 1; k < run.length; ++k) ctx.lineTo(run[k].x, run[k].top);
+      for (var m = run.length - 1; m >= 0; --m) ctx.lineTo(run[m].x, run[m].bottom);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 0.41;
+    var stop = Math.min(end + 1, params.kLineDataList.length);
+    for (var j = Math.max(0, first - 1); j < stop; ++j) {
+      var point = strategyRibbon.get(params.kLineDataList[j].timestamp);
+      if (!point) {
+        fillRun();
+        run = [];
+        continue;
+      }
+      // Colour each interval by its ending bar, sharing the turning edge.
+      if (run.length && side !== point.side) {
+        fillRun();
+        run = [run[run.length - 1]];
+      }
+      side = point.side;
+      run.push({x: params.xAxis.convertToPixel(j), top: params.yAxis.convertToPixel(point.upper),
+                bottom: params.yAxis.convertToPixel(point.lower)});
+    }
+    fillRun();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawStrategySummary(ctx, box, theme, fontSize) {
+    if (!strategySummary.length || box.width < 420 || box.height < 160) return null;
+    var rowHeight = fontSize + 9;
+    var width = Math.min(box.width * 0.36, fontSize * 21);
+    var x = box.width - width - 8;
+    var count = Math.min(strategySummary.length, Math.floor(box.height * 0.55 / rowHeight));
+    for (var i = 0; i < count; ++i) {
+      var y = 8 + i * rowHeight;
+      var row = strategySummary[i];
+      ctx.fillStyle = i === 0 ? theme.raised : theme.surface;
+      ctx.fillRect(x, y, width, rowHeight);
+      ctx.fillStyle = theme.borderDim;
+      ctx.fillRect(x, y + rowHeight - 1, width, 1);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = i === 0 ? theme.textPrimary : theme.textSecondary;
+      ctx.fillText(row[0], x + 8, y + rowHeight / 2, width * 0.52 - 12);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = row[2] ? strategyColor(row[2], theme) : theme.textPrimary;
+      ctx.fillText(row[1], box.width - 16, y + rowHeight / 2, width * 0.48 - 12);
+    }
+    return { left: x, bottom: 8 + count * rowHeight };
+  }
+
+  function drawStrategyTracks(params) {
+    var ctx = params.ctx;
+    var data = params.kLineDataList;
+    var view = params.visibleRange;
+    var box = params.bounding;
+    var theme = themeFromCss();
+    var fontSize = textSizes(theme).sm;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, box.width, box.height);
+    ctx.clip();
+    ctx.setLineDash([]);
+    ctx.font = fontSize + 'px ' + theme.fontFamily;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    var first = Math.max(0, view.from);
+    var end = Math.min(view.to, data.length);
+    var priceFormat = new Intl.NumberFormat(document.documentElement.lang || undefined,
+                                           { maximumSignificantDigits: 9 });
+    drawStrategyRibbon(params, first, end, theme);
+    drawStrategyGuides(params, fontSize);
+    var panel = drawStrategySummary(ctx, box, theme, fontSize);
+    strategyTracks.forEach(function(track, lane) {
+      var lastLabel = -Infinity;
+      var latestEntry = -1;
+      for (var j = end - 1; j >= first; --j) {
+        var candidate = track.bars.get(data[j].timestamp);
+        if (candidate && Math.abs(candidate.signal) === 1) { latestEntry = j; break; }
+      }
+      for (var i = first; i < end; i++) {
+        var candle = data[i];
+        var bar = track.bars.get(candle.timestamp);
+        if (!bar) continue;
+        var x = params.xAxis.convertToPixel(i);
+        if (bar.signal === 0) continue;
+        var longSide = bar.signal > 0;
+        var entry = Math.abs(bar.signal) === 1;
+        var near = Math.abs(bar.signal) === 3;
+        var below = bar.signal === 1 || bar.signal === -2 || bar.signal === 3;
+        var anchor = params.yAxis.convertToPixel(below ? candle.low : candle.high);
+        if (!(x >= 0 && x <= box.width && anchor >= 0 && anchor <= box.height)) continue;
+        var location = anchor + (below ? 1 : -1) * (10 + 8 * lane);
+        location = Math.max(fontSize + 4, Math.min(box.height - fontSize - 5, location));
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = entry ? strategyColors[longSide ? 0 : 1] : theme.flat;
+        ctx.beginPath();
+        if (near) {
+          ctx.fillStyle = '#E49B28';
+          ctx.arc(x, location, 3, 0, Math.PI * 2);
+          ctx.fill();
+          if (x > lastLabel + 8) {
+            ctx.textAlign = 'center';
+            ctx.fillText(strategyLabels[longSide ? 8 : 9], x, location + (below ? fontSize : -fontSize));
+            lastLabel = x + fontSize;
+          }
+          continue;
+        }
+        if (entry) {
+          var direction = longSide ? 1 : -1;
+          ctx.moveTo(x, location - direction * 5);
+          ctx.lineTo(x - 4, location + direction * 3);
+          ctx.lineTo(x + 4, location + direction * 3);
+        } else {
+          ctx.moveTo(x, location - 4);
+          ctx.lineTo(x - 4, location);
+          ctx.lineTo(x, location + 4);
+          ctx.lineTo(x + 4, location);
+        }
+        ctx.fill();
+        if (i !== latestEntry && x <= lastLabel + 8) continue;
+        var title = strategyLabels[bar.signal + 2];
+        var lines = [strategyTracks.length === 1 ? title : title + ' · ' + track.name];
+        if (entry && bar.entry > 0) {
+          [bar.entry, bar.target, bar.stop].forEach(function(price, index) {
+            lines.push(strategyLabels[index + 5].replace('%1', price > 0 ? priceFormat.format(price) : '—'));
+          });
+        }
+        var row = fontSize + 4;
+        var width = Math.min(box.width, 230, Math.max.apply(null, lines.map(function(line) {
+          return ctx.measureText(line).width;
+        })) + 12);
+        var height = lines.length * row + 4;
+        var rightLimit = panel ? panel.left - 4 : box.width;
+        var placeLeft = x + 8 + width > rightLimit && x - width - 8 >= 0;
+        var cardX = Math.max(0, Math.min(placeLeft ? x - width - 8 : x + 8, box.width - width));
+        if (placeLeft && strategyGuides.length && i === latestEntry)
+          cardX = Math.max(0, cardX - 5 * fontSize);
+        var top = panel && cardX + width > panel.left ? panel.bottom + 4 : 0;
+        var bottom = box.height;
+        var cardY = Math.max(top, Math.min(below ? location + 8 : location - height - 8, bottom - height));
+        ctx.strokeStyle = strategyColors[longSide ? 0 : 1];
+        ctx.beginPath();
+        ctx.moveTo(x, location);
+        ctx.lineTo(Math.max(cardX, Math.min(x, cardX + width)), Math.max(cardY, Math.min(location, cardY + height)));
+        ctx.stroke();
+        ctx.fillStyle = theme.surface;
+        ctx.fillRect(cardX, cardY, width, height);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.globalAlpha = 0.23;
+        ctx.fillRect(cardX, cardY, width, height);
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cardX, cardY, width, height);
+        ctx.textAlign = 'left';
+        lines.forEach(function(line, index) {
+          ctx.fillStyle = index === 0 ? strategyColors[longSide ? 0 : 1] : theme.textPrimary;
+          ctx.fillText(line, cardX + 6, cardY + 2 + (index + 0.5) * row, Math.max(1, width - 12));
+        });
+        lastLabel = cardX + width;
+      }
+    });
+    ctx.restore();
+    return true;
+  }
+
+  klinecharts.registerIndicator({
+    name: strategyIndicator, shortName: ' ', series: 'price', shouldOhlc: false,
+    figures: [], calc: function() { return []; }, draw: drawStrategyTracks
+  });
+
+  window.setStrategyTracks = function(tracks, labels, colors, ribbon, summary, guides, volatility, volLabel) {
+    strategyGuides = guides || [];
+    volatilityPoints = new Map(volatility || []);
+    if (volatilityPane != null)
+      chart.removeIndicator(volatilityPane, volatilityIndicator);
+    volatilityPane = volatilityPoints.size
+      ? chart.createIndicator({ name: volatilityIndicator, shortName: volLabel }, false, { height: 90 })
+      : null;
+    strategySummary = summary;
+    strategyRibbon = new Map(ribbon.map(function(point) {
+      return [point[0], {side: point[1], upper: point[2], lower: point[3]}];
+    }));
+    strategyTracks = tracks.map(function(track) {
+      var bars = new Map();
+      track.bars.forEach(function(bar) {
+        bars.set(bar[0], { signal: bar[1], entry: bar[2], stop: bar[3], target: bar[4] });
+      });
+      return { name: track.name, bars: bars };
+    });
+    strategyLabels = labels;
+    strategyColors = colors;
+    if (strategyAdded)
+      chart.removeIndicator('candle_pane', strategyIndicator);
+    strategyAdded = strategyTracks.length > 0 || strategyRibbon.size > 0;
+    if (strategyAdded)
+      chart.createIndicator(strategyIndicator, true, { id: 'candle_pane' });
+  };
+
   // --- API exposed to C++ via runJavaScript() ---
 
-  window.setCandles = function(data) {
+  // Called by Qt only after the user drags or zooms. A short initial data
+  // series must never start a chain of page requests on its own.
+  window.historyBoundary = function() {
+    var current = chart.getDataList();
+    return current.length && chart.getVisibleRange().from <= 8 ? current[0].timestamp : 0;
+  };
+
+  window.setCandles = function(data, paged, before) {
     try {
       if (!Array.isArray(data) || data.length === 0) {
         log('no data');
         return;
       }
+      if (paged && before > 0) {
+        var current = chart.getDataList();
+        var split = data.findIndex(function(bar) { return bar.timestamp === before; });
+        if (split > 0 && current.length && current[0].timestamp === before) {
+          // The merged response may be older than the latest live tick.
+          // KLineCharts' prepend operation preserves the viewport and tail.
+          chart.applyMoreData(data.slice(0, split), false);
+          log((current.length + split) + ' bars loaded');
+          return;
+        }
+      }
       chart.applyNewData(data);
-      // Narrower bars → more candles visible at once (range 1-50, default ~8).
-      try { chart.setBarSpace(6); } catch (e) {}
+      var width = paged && chart.getSize('candle_pane', 'main');
+      chart.setBarSpace(width && width.width ? Math.min(50, Math.max(1, width.width / 120)) : 6);
       log(data.length + ' bars loaded');
     } catch (e) {
       log('ERROR: ' + e.message);

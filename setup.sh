@@ -50,8 +50,8 @@ version_ge() {
     [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]
 }
 
-# ── Step 1: System dependencies (build tools only) ──────────
-echo "[1/7] Installing system build tools..."
+# ── Step 1: System dependencies ────────────────────────────
+echo "[1/7] Installing system build and runtime dependencies..."
 if [ "$PLATFORM" = "linux" ]; then
     if command -v apt-get &>/dev/null; then
         sudo apt-get update -qq
@@ -60,9 +60,9 @@ if [ "$PLATFORM" = "linux" ]; then
             python3 python3-pip python3-venv \
             libgl1-mesa-dev libglu1-mesa-dev \
             libxkbcommon-dev libxkbcommon-x11-dev \
-            libfontconfig1 libdbus-1-3 \
+            libfontconfig1 fonts-noto-cjk libdbus-1-3 \
             libssl-dev \
-            libxcb-cursor0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
             libsecret-1-dev \
             pkg-config curl
     elif command -v pacman &>/dev/null; then
@@ -70,7 +70,7 @@ if [ "$PLATFORM" = "linux" ]; then
             base-devel git cmake ninja \
             python python-pip \
             mesa glu libxkbcommon \
-            fontconfig dbus \
+            fontconfig noto-fonts-cjk dbus \
             libsecret \
             pkgconf curl
     elif command -v dnf &>/dev/null; then
@@ -79,7 +79,7 @@ if [ "$PLATFORM" = "linux" ]; then
             python3 python3-pip python3-virtualenv \
             mesa-libGL-devel mesa-libGLU-devel \
             libxkbcommon-devel \
-            fontconfig dbus-libs \
+            fontconfig google-noto-sans-cjk-vf-fonts dbus-libs \
             libsecret-devel \
             pkgconfig curl
     else

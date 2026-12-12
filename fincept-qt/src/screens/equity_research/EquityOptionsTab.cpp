@@ -2,12 +2,14 @@
 #include "screens/equity_research/EquityOptionsTab.h"
 
 #include "screens/equity_research/EquityResearchUi.h"
+#include "services/options/OptionPositioning.h"
 #include "ui/charts/BarChart.h"
 #include "ui/charts/TimeSeriesChart.h"
 #include "ui/formatting/NumberFormat.h"
 #include "ui/tables/BarCellDelegate.h"
 #include "ui/widgets/ThemeHelpers.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "screens/equity_research/EquityResearchFormat.h"
@@ -28,6 +30,7 @@
 namespace fincept::screens {
 
 namespace fd = services::fincept_data;
+namespace equity_options = services::options::positioning;
 
 namespace equity_options_tab_detail {
 
@@ -118,7 +121,12 @@ void EquityOptionsTab::build_ui() {
     sides->addWidget(puts_caption_);
     body_layout()->addLayout(sides);
 
-    // ── Analytics: OI / volume by strike, IV smile, put/call, max pain, expected move ──
+    // Analytics for the loaded contracts.
+    positioning_label_ = make_note(body_widget());
+    positioning_label_->setTextFormat(Qt::RichText);
+    positioning_label_->setWordWrap(true);
+    positioning_label_->hide();
+    body_layout()->addWidget(positioning_label_);
     analytics_label_ = make_note(body_widget());
     analytics_label_->setTextFormat(Qt::RichText);
     analytics_label_->setWordWrap(true);
@@ -193,6 +201,11 @@ void EquityOptionsTab::retranslate() {
     puts_caption_->setText(tr("PUTS ▸"));
     more_btn_->setText(tr("LOAD MORE"));
     more_btn_->setToolTip(tr("Load the next page of contracts (one more data call)"));
+    positioning_label_->setToolTip(tr("Totals sum the values reported by the data source. Put/call requires volume "
+                                      "or open interest for every loaded contract on both sides and a positive call total. "
+                                      "An open interest wall is the strike with the largest total; the lowest strike is shown "
+                                      "for a tie. Skew subtracts put IV from call IV using reported deltas, with interpolation "
+                                      "only between quotes. Gamma is the average reported gamma weighted by open interest."));
     table_->setToolTip(tr("Bright cells are in the money, dimmed ones out of the money; the amber strike is nearest "
                           "the underlying's price"));
     if (!chain_.contracts.isEmpty()) {
@@ -227,6 +240,8 @@ void EquityOptionsTab::clear_view() {
     underlying_label_->clear();
     feed_label_->clear();
     reset_table(table_, headers(), 0);
+    update_positioning();
+    update_analytics();
     footer_label_->clear();
     more_btn_->hide();
 }
@@ -271,9 +286,12 @@ void EquityOptionsTab::apply_answer(const fd::DataResult& r, bool append) {
         QSet<QString> seen;
         for (const auto& k : chain_.contracts)
             seen.insert(k.contract);
-        for (const auto& k : page.contracts)
-            if (!seen.contains(k.contract))
-                chain_.contracts.append(k);
+        for (const auto& k : page.contracts) {
+            if (!k.contract.isEmpty() && seen.contains(k.contract))
+                continue;
+            chain_.contracts.append(k);
+            seen.insert(k.contract);
+        }
         chain_.underlying = page.underlying;
     } else {
         chain_ = std::move(page);
@@ -422,6 +440,7 @@ void EquityOptionsTab::populate_table() {
         }
         table_->setProperty("er_bars", true);
     }
+    update_positioning();
     update_analytics();
     table_->resizeColumnsToContents();
     if (atm >= 0) {
@@ -452,6 +471,65 @@ void EquityOptionsTab::update_footer() {
     more_btn_->setVisible(pagination_.has_more);
 }
 
+void EquityOptionsTab::update_positioning() {
+    positioning_label_->setVisible(!chain_.contracts.isEmpty());
+    if (chain_.contracts.isEmpty()) {
+        positioning_label_->clear();
+        return;
+    }
+    equity_options::SidePositioning calls, puts;
+    for (const auto& contract : chain_.contracts) {
+        auto& side = contract.is_call ? calls : puts;
+        side.add(contract.strike, contract.volume, contract.open_interest,
+                 contract.is_call ? contract.delta : -contract.delta, contract.iv, contract.gamma);
+    }
+
+    QString scope = tr("Local positioning · loaded contracts only");
+    const bool has_expiry = QDate::fromString(chain_.expiration, Qt::ISODate).isValid();
+    if (has_expiry)
+        scope += QStringLiteral(" · ") + tr("Expiry %1").arg(chain_.expiration.toHtmlEscaped());
+    if (pagination_.has_more)
+        scope += QStringLiteral(" · ") + tr("More contracts are available on later pages");
+
+    const auto row = [](const QString& title, const equity_options::FieldTotal& call,
+                        const equity_options::FieldTotal& put) {
+        const auto ratio = equity_options::put_call_ratio(call, put);
+        return tr("<b>%1</b> · Calls %2 (%3/%4 reported) · Puts %5 (%6/%7 reported) · Put/call %8")
+            .arg(title)
+            .arg(count(call.reported ? call.total : fd::kNaN))
+            .arg(call.reported)
+            .arg(call.contracts)
+            .arg(count(put.reported ? put.total : fd::kNaN))
+            .arg(put.reported)
+            .arg(put.contracts)
+            .arg(ratio ? ui::formatting::number(*ratio, 2) : equity_fmt::dash());
+    };
+    QStringList lines{scope, row(tr("Volume"), calls.volume(), puts.volume()),
+                      row(tr("Open interest"), calls.open_interest(), puts.open_interest())};
+    const bool single_expiry = has_expiry &&
+        std::all_of(chain_.contracts.cbegin(), chain_.contracts.cend(), [this](const auto& contract) {
+            return contract.expiration.isEmpty() || contract.expiration == chain_.expiration;
+        });
+    if (single_expiry) {
+        const auto display_wall = [](const std::optional<equity_options::InterestWall>& wall) {
+            if (!wall)
+                return equity_fmt::dash();
+            QString label = tr("%1 strike (%2 contracts)").arg(num(wall->strike, 3), count(wall->interest));
+            if (wall->tied_strikes > 1)
+                label += tr(" · %1 strikes tied").arg(wall->tied_strikes);
+            return label;
+        };
+        lines << tr("<b>Open interest walls</b> · Call %1 · Put %2").arg(display_wall(calls.wall()), display_wall(puts.wall()));
+        const auto call_iv = calls.iv_at_25_delta();
+        const auto put_iv = puts.iv_at_25_delta();
+        lines << tr("<b>25Δ IV skew (call − put)</b> %1")
+                     .arg(call_iv && put_iv ? equity_fmt::pp((*call_iv - *put_iv) * 100, 2) : equity_fmt::dash());
+        lines << tr("<b>OI-weighted mean gamma</b> · Call %1 · Put %2")
+                     .arg(num(calls.mean_gamma().value_or(fd::kNaN), 6), num(puts.mean_gamma().value_or(fd::kNaN), 6));
+    }
+    positioning_label_->setText(lines.join(QStringLiteral("<br>")));
+}
+
 void EquityOptionsTab::update_analytics() {
     namespace ou = fincept::ui::formatting;
     const QVector<fd::StraddleRow> rows = fd::straddle_rows(chain_.contracts);
@@ -477,23 +555,19 @@ void EquityOptionsTab::update_analytics() {
     call_iv.rebase = put_iv.rebase = false;
     call_iv.color = ui::ChartColorRole::Positive;
     put_iv.color = ui::ChartColorRole::Negative;
-    double call_oi = 0, put_oi = 0, call_vol = 0, put_vol = 0;
+    bool has_chart_values = false, has_oi = false, missing_oi = false;
     for (const auto& r : rows) {
         const fd::OptionContract* c = r.call >= 0 ? &chain_.contracts[r.call] : nullptr;
         const fd::OptionContract* p = r.put >= 0 ? &chain_.contracts[r.put] : nullptr;
         cats << num(r.strike, r.strike < 10 ? 2 : r.strike == std::floor(r.strike) ? 0 : 1);
         const double cv = c ? (vol_mode ? c->volume : c->open_interest) : fd::kNaN;
         const double pv = p ? (vol_mode ? p->volume : p->open_interest) : fd::kNaN;
-        calls.values << (fd::has(cv) ? cv : 0.0);
-        puts.values << (fd::has(pv) ? pv : 0.0);
-        if (c && fd::has(c->open_interest))
-            call_oi += c->open_interest;
-        if (p && fd::has(p->open_interest))
-            put_oi += p->open_interest;
-        if (c && fd::has(c->volume))
-            call_vol += c->volume;
-        if (p && fd::has(p->volume))
-            put_vol += p->volume;
+        calls.values << (equity_options::valid_count(cv) ? cv : fd::kNaN);
+        puts.values << (equity_options::valid_count(pv) ? pv : fd::kNaN);
+        has_chart_values |= equity_options::valid_count(cv) || equity_options::valid_count(pv);
+        has_oi |= (c && c->open_interest > 0) || (p && p->open_interest > 0);
+        missing_oi |= (c && !equity_options::valid_count(c->open_interest)) ||
+                      (p && !equity_options::valid_count(p->open_interest));
         if (c && fd::has(c->iv) && c->iv > 0)
             call_iv.points << QPointF(r.strike, c->iv);
         if (p && fd::has(p->iv) && p->iv > 0)
@@ -502,7 +576,8 @@ void EquityOptionsTab::update_analytics() {
     oi_chart_->set_categories(cats);
     oi_chart_->set_series({calls, puts});
     oi_chart_->set_value_formatter([](double v) { return ou::compact(v); });
-    oi_chart_->set_state(ui::PaintedChart::Ready);
+    oi_chart_->set_state(has_chart_values ? ui::PaintedChart::Ready : ui::PaintedChart::Empty,
+                         vol_mode ? tr("No volume from this source") : tr("No open interest from this source"));
 
     if (!call_iv.points.isEmpty())
         iv_chart_->add_series(call_iv);
@@ -519,30 +594,27 @@ void EquityOptionsTab::update_analytics() {
                                                                              : ui::TimeSeriesChart::State::Ready,
                          tr("No implied volatility from this source"));
 
-    // Put/call ratios, max pain (the strike where option holders lose the most at expiry,
-    // over the loaded band), and the expected move priced by the at-the-money straddle.
+    // Max pain over the displayed strikes and the expected move priced by the ATM straddle.
     QStringList parts;
-    if (call_oi > 0)
-        parts << tr("<b>Put/call OI</b> %1").arg(ou::number(put_oi / call_oi, 2));
-    if (call_vol > 0)
-        parts << tr("<b>Put/call volume</b> %1").arg(ou::number(put_vol / call_vol, 2));
     double best_pain = std::numeric_limits<double>::infinity(), max_pain = fd::kNaN;
-    for (const auto& k : rows) {
-        double pain = 0.0;
-        for (const auto& r : rows) {
-            const fd::OptionContract* c = r.call >= 0 ? &chain_.contracts[r.call] : nullptr;
-            const fd::OptionContract* p = r.put >= 0 ? &chain_.contracts[r.put] : nullptr;
-            if (c && fd::has(c->open_interest))
-                pain += c->open_interest * std::max(0.0, k.strike - r.strike);
-            if (p && fd::has(p->open_interest))
-                pain += p->open_interest * std::max(0.0, r.strike - k.strike);
-        }
-        if (pain < best_pain) {
-            best_pain = pain;
-            max_pain = k.strike;
+    if (has_oi && !missing_oi) {
+        for (const auto& k : rows) {
+            double pain = 0.0;
+            for (const auto& r : rows) {
+                const fd::OptionContract* c = r.call >= 0 ? &chain_.contracts[r.call] : nullptr;
+                const fd::OptionContract* p = r.put >= 0 ? &chain_.contracts[r.put] : nullptr;
+                if (c)
+                    pain += c->open_interest * std::max(0.0, k.strike - r.strike);
+                if (p)
+                    pain += p->open_interest * std::max(0.0, r.strike - k.strike);
+            }
+            if (pain < best_pain) {
+                best_pain = pain;
+                max_pain = k.strike;
+            }
         }
     }
-    if (fd::has(max_pain) && (call_oi > 0 || put_oi > 0))
+    if (fd::has(max_pain))
         parts << tr("<b>Max pain</b> %1 (within the loaded strikes)").arg(num(max_pain, 2));
     const int atm = fd::at_the_money_row(rows, spot);
     if (atm >= 0 && fd::has(spot) && spot > 0) {

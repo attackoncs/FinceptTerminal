@@ -1,6 +1,7 @@
 #include "services/markets/MarketDataService.h"
 
 #include "core/logging/Logger.h"
+#include "core/events/EventBus.h"
 #include "core/market/MarketSessions.h"
 #include "datahub/DataHub.h"
 #include "datahub/DataHubMetaTypes.h"
@@ -10,9 +11,11 @@
 #include "services/markets/MarketDataParsing.h"
 #include "services/instruments/InstrumentIndex.h"
 #include "services/markets/MarketPerformance.h"
+#include "services/markets/SharedMarketCoverage.h"
 #include "storage/cache/CacheManager.h"
 #include "storage/repositories/SettingsRepository.h"
 #include "storage/sqlite/CacheDatabase.h"
+#include "trading/ExchangeDaemonPool.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -41,6 +44,169 @@ namespace fincept::services {
 namespace {
 
 namespace mk = fincept::core::market;
+using equity::MarketDataKind;
+using equity::MarketDataProvider;
+
+QString mds_feed_setting(MarketDataKind kind) {
+    if (kind == MarketDataKind::History)
+        return QStringLiteral("market_history_source");
+    if (kind == MarketDataKind::Profile)
+        return QStringLiteral("market_profile_source");
+    return QStringLiteral("market_quote_source");
+}
+
+constexpr auto mds_kFallbackKey = "market_yahoo_uncovered";
+
+QString mds_asset_feed_key(SharedMarketAsset asset) {
+    switch (asset) {
+    case SharedMarketAsset::Forex: return QStringLiteral("market_forex_source");
+    case SharedMarketAsset::Commodity: return QStringLiteral("market_commodity_source");
+    case SharedMarketAsset::Index: return QStringLiteral("market_index_source");
+    case SharedMarketAsset::Crypto: return QStringLiteral("market_crypto_source");
+    default: return {};
+    }
+}
+
+bool mds_valid_asset_feed(SharedMarketAsset asset, MarketDataProvider provider) {
+    if (asset == SharedMarketAsset::Crypto)
+        return provider == MarketDataProvider::Yahoo || equity::is_crypto_spot_source(provider);
+    return asset != SharedMarketAsset::Other &&
+           (provider == MarketDataProvider::Yahoo || provider == MarketDataProvider::Eodhd ||
+            (asset == SharedMarketAsset::Forex &&
+             (provider == MarketDataProvider::TwelveData || provider == MarketDataProvider::Frankfurter)) ||
+            (asset == SharedMarketAsset::Index &&
+             (provider == MarketDataProvider::Massive || provider == MarketDataProvider::FredDaily)));
+}
+
+struct MdsAssetFeeds {
+    std::optional<MarketDataProvider> forex = MarketDataService::configured_asset_source(SharedMarketAsset::Forex);
+    std::optional<MarketDataProvider> commodity = MarketDataService::configured_asset_source(SharedMarketAsset::Commodity);
+    std::optional<MarketDataProvider> index = MarketDataService::configured_asset_source(SharedMarketAsset::Index);
+    std::optional<MarketDataProvider> crypto = MarketDataService::configured_asset_source(SharedMarketAsset::Crypto);
+
+    MarketDataProvider source(MarketDataProvider main, const QString& symbol) const {
+        const auto asset = shared_market_asset(symbol);
+        if (asset == SharedMarketAsset::Forex)
+            return forex.value_or(main);
+        if (asset == SharedMarketAsset::Commodity)
+            return commodity.value_or(main);
+        if (asset == SharedMarketAsset::Index)
+            return index.value_or(main);
+        if (asset == SharedMarketAsset::Crypto)
+            return crypto.value_or(main);
+        return main;
+    }
+
+    MarketDataProvider effective(MarketDataProvider quotes, MarketDataProvider history, MarketDataKind kind,
+                                 const QString& symbol, const QString& interval, bool allow_yahoo) const {
+        const auto primary = kind == MarketDataKind::History ? history : quotes;
+        const auto secondary = kind == MarketDataKind::History ? quotes : history;
+        return shared_market_compatible_source(source(primary, symbol), secondary, kind, symbol, interval, allow_yahoo);
+    }
+
+    bool operator==(const MdsAssetFeeds&) const = default;
+};
+
+MarketDataProvider mds_current_topic_source(MarketDataKind kind, const QString& symbol, const QString& interval) {
+    return MdsAssetFeeds{}.effective(MarketDataService::configured_source(MarketDataKind::Quote),
+        MarketDataService::configured_source(MarketDataKind::History), kind, symbol, interval,
+        MarketDataService::yahoo_for_uncovered_markets());
+}
+
+qint64 mds_feed_gap(MarketDataProvider provider) {
+    switch (provider) {
+    case MarketDataProvider::Finnhub: return 2'000;
+    case MarketDataProvider::Frankfurter: return 2'000;
+    case MarketDataProvider::Kraken:
+    case MarketDataProvider::Coinbase: return 2'000;
+    case MarketDataProvider::TwelveData: return 12'000;
+    case MarketDataProvider::Massive: return 15'000;
+    case MarketDataProvider::Longbridge:
+    case MarketDataProvider::Futu: return 3'000;
+    default: return 15'000;
+    }
+}
+
+bool mds_batch_provider(MarketDataProvider provider) {
+    return provider == MarketDataProvider::Longbridge || provider == MarketDataProvider::Futu ||
+           equity::is_crypto_spot_source(provider);
+}
+
+QString mds_crypto_pair(const QString& symbol) {
+    if (symbol == QLatin1String("UNI7083-USD"))
+        return QStringLiteral("UNI/USD"); // Yahoo's numeric suffix denotes Uniswap.
+    return QString(symbol).replace(QLatin1Char('-'), QLatin1Char('/'));
+}
+
+QJsonDocument mds_crypto_feed(MarketDataProvider provider, const QStringList& args) {
+    auto& daemon = trading::ExchangeDaemonPool::instance();
+    const QString exchange = QString::fromLatin1(equity::equity_market_data_source(provider)->id);
+    const QString operation = args.value(0);
+    if (operation == QLatin1String("historical_period")) {
+        const QString pair = mds_crypto_pair(args.value(1));
+        const QString interval = args.value(3);
+        static const QHash<QString, int> mds_crypto_history_days{
+            {"1d", 1}, {"5d", 5}, {"1mo", 31}, {"3mo", 92}, {"6mo", 183},
+            {"1y", 365}, {"2y", 730}, {"5y", 1826}, {"10y", 3652}
+        };
+        static const QHash<QString, int> mds_crypto_interval_minutes{
+            {"1m", 1}, {"5m", 5}, {"15m", 15}, {"30m", 30}, {"1h", 60}, {"2h", 120}, {"4h", 240},
+            {"6h", 360}, {"1d", 1440}, {"1wk", 10080}
+        };
+        const int maximum = provider == MarketDataProvider::Kraken ? 720 : 350;
+        const int bars = std::min(maximum, (mds_crypto_history_days.value(args.value(2), 3652) * 1440 +
+                                            mds_crypto_interval_minutes.value(interval, 1440) - 1) /
+                                               mds_crypto_interval_minutes.value(interval, 1440));
+        const auto native_interval = interval == QLatin1String("1wk") ? QStringLiteral("1w") : interval;
+        auto reply = daemon.fetch_public_ohlcv(exchange, pair, native_interval, bars);
+        if (reply.contains("error"))
+            return QJsonDocument(reply);
+        QJsonArray history;
+        if (reply.value("market_symbol").toString() == pair) {
+            for (const auto& value : reply.value("candles").toArray()) {
+                auto candle = value.toObject();
+                candle["timestamp"] = candle.value("timestamp").toInteger() / 1000;
+                history.append(candle);
+            }
+        }
+        return QJsonDocument(history);
+    }
+
+    const auto symbols = args.mid(1);
+    QStringList pairs;
+    for (const auto& symbol : symbols)
+        pairs.append(mds_crypto_pair(symbol));
+    const auto reply = daemon.fetch_public_tickers(exchange, pairs);
+    if (reply.contains("error"))
+        return QJsonDocument(reply);
+
+    QHash<QString, QJsonObject> tickers;
+    for (const auto& value : reply.value("tickers").toArray()) {
+        const auto ticker = value.toObject();
+        const auto pair = ticker.value("market_symbol").toString();
+        if (ticker.value("symbol").toString() == pair && ticker.value("last").toDouble() > 0)
+            tickers.insert(pair, ticker);
+    }
+    QJsonObject quotes;
+    for (const auto& symbol : symbols) {
+        const auto pair = mds_crypto_pair(symbol);
+        const auto ticker = tickers.value(pair);
+        if (ticker.isEmpty())
+            continue;
+        const auto time = ticker.value("timestamp").toInteger() / 1000;
+        quotes.insert(symbol, QJsonObject{
+            {"symbol", symbol}, {"price", ticker.value("last")}, {"open", ticker.value("open")},
+            {"change", ticker.value("change")}, {"change_percent", ticker.value("percentage")},
+            {"high", ticker.value("high")}, {"low", ticker.value("low")}, {"volume", ticker.value("baseVolume")},
+            {"currency", pair.section(QLatin1Char('/'), 1, 1)}, {"quote_type", "CRYPTOCURRENCY"},
+            {"exchange", exchange}, {"market_state", "REGULAR"},
+            {"timestamp", time > 0 ? time : QDateTime::currentSecsSinceEpoch()}
+        });
+    }
+    if (operation == QLatin1String("quote"))
+        return QJsonDocument(quotes.value(args.value(1)).toObject());
+    return QJsonDocument(QJsonObject{{"quotes_by_symbol", quotes}});
+}
 
 // Yahoo throttles per client for a minute or more; retrying a rate-limited
 // topic on the normal 2 s rung only extends the throttle.
@@ -466,6 +632,243 @@ MarketDataService& MarketDataService::instance() {
 
 MarketDataService::MarketDataService() {}
 
+MarketDataProvider MarketDataService::configured_source(MarketDataKind kind) {
+    const auto value = SettingsRepository::instance().get(mds_feed_setting(kind));
+    return equity::equity_market_data_selection({}, value.is_ok() ? value.value().toStdString() : std::string{}, kind);
+}
+
+QString MarketDataService::configured_source_name(bool history) {
+    return QString::fromLatin1(equity::equity_market_data_source(
+        configured_source(history ? MarketDataKind::History : MarketDataKind::Quote))->name);
+}
+
+QString MarketDataService::history_source_name(const QString& symbol, const QString& interval) {
+    const auto provider = mds_current_topic_source(MarketDataKind::History, symbol, interval);
+    return QString::fromLatin1(equity::equity_market_data_source(provider)->name);
+}
+
+bool MarketDataService::configured_quote_covers(const QString& symbol) {
+    return shared_market_feed_covers(mds_current_topic_source(MarketDataKind::Quote, symbol, {}), symbol);
+}
+
+bool MarketDataService::yahoo_for_uncovered_markets() {
+    const auto value = SettingsRepository::instance().get(QLatin1String(mds_kFallbackKey), QStringLiteral("off"));
+    return value.is_ok() && value.value() == QLatin1String("on");
+}
+
+Result<void> MarketDataService::set_configured_source(MarketDataKind kind, MarketDataProvider provider) {
+    const auto* source = equity::equity_market_data_source(provider);
+    if (!source || provider == MarketDataProvider::Frankfurter || provider == MarketDataProvider::FredDaily ||
+        equity::is_crypto_spot_source(provider) ||
+        !source->supports(kind))
+        return Result<void>::err(tr("This source does not support the selected data type.").toStdString());
+    auto result = SettingsRepository::instance().set(mds_feed_setting(kind), QLatin1String(source->id), "data_sources");
+    if (result.is_ok())
+        refresh_configured_topics();
+    return result;
+}
+
+std::optional<MarketDataProvider> MarketDataService::configured_asset_source(SharedMarketAsset asset) {
+    const auto key = mds_asset_feed_key(asset);
+    if (key.isEmpty())
+        return std::nullopt;
+    const auto setting = SettingsRepository::instance().get(key);
+    if (setting.is_ok()) {
+        if (asset == SharedMarketAsset::Forex && setting.value() == QLatin1String("frankfurter"))
+            return MarketDataProvider::Frankfurter;
+        if (asset == SharedMarketAsset::Index && setting.value() == QLatin1String("fred-daily"))
+            return MarketDataProvider::FredDaily;
+        if (asset == SharedMarketAsset::Crypto && setting.value() == QLatin1String("kraken"))
+            return MarketDataProvider::Kraken;
+        if (asset == SharedMarketAsset::Crypto && setting.value() == QLatin1String("coinbase"))
+            return MarketDataProvider::Coinbase;
+        for (const auto& feed : equity::kEquityMarketDataSources) {
+            if (setting.value() == QLatin1String(feed.id) && mds_valid_asset_feed(asset, feed.provider))
+                return feed.provider;
+        }
+    }
+    return std::nullopt;
+}
+
+Result<void> MarketDataService::set_configured_asset_source(SharedMarketAsset asset,
+                                                            std::optional<MarketDataProvider> provider) {
+    const auto key = mds_asset_feed_key(asset);
+    if (key.isEmpty() || (provider && !mds_valid_asset_feed(asset, *provider)))
+        return Result<void>::err(tr("This source does not support the selected asset class.").toStdString());
+    const QString id = provider ? QString::fromLatin1(equity::equity_market_data_source(*provider)->id) : QString{};
+    auto result = SettingsRepository::instance().set(key, id, QStringLiteral("data_sources"));
+    if (result.is_ok())
+        refresh_configured_topics();
+    return result;
+}
+
+Result<void> MarketDataService::set_yahoo_for_uncovered_markets(bool enabled) {
+    auto result = SettingsRepository::instance().set(QLatin1String(mds_kFallbackKey), enabled ? "on" : "off",
+                                                     "data_sources");
+    if (result.is_ok())
+        refresh_configured_topics();
+    return result;
+}
+
+void MarketDataService::probe_crypto_quote(MarketDataProvider provider, const QString& symbol,
+                                           std::function<void(QJsonObject, QString)> callback) {
+    if (!equity::is_crypto_spot_source(provider) || !shared_market_feed_covers(provider, symbol)) {
+        callback({}, tr("The selected feed does not cover %1.").arg(symbol));
+        return;
+    }
+    request_configured_feed(provider, {"quote", symbol},
+        [callback = std::move(callback)](QJsonDocument doc, QString error, std::chrono::milliseconds) {
+            callback(doc.object(), std::move(error));
+        });
+}
+
+void MarketDataService::refresh_configured_topics() {
+    EventBus::instance().publish(QStringLiteral("market.feed_changed"));
+    auto& hub = datahub::DataHub::instance();
+    QStringList active;
+    for (const auto& topic : hub.stats()) {
+        if (topic.subscriber_count > 0 && topic.topic.startsWith(QLatin1String("market:")))
+            active.append(topic.topic);
+    }
+    hub.request(active, true);
+}
+
+void MarketDataService::request_configured_feed(MarketDataProvider provider, const QStringList& args,
+                                                FeedCallback callback) {
+    const auto* source = equity::equity_market_data_source(provider);
+    const QString id = QString::fromLatin1(source->id);
+    const QString name = QString::fromLatin1(source->name);
+    const bool broker_page = args.value(0) == QLatin1String("historical_period") &&
+        ((provider == MarketDataProvider::Longbridge && args.value(2).startsWith(QLatin1String("lb"))) ||
+         (provider == MarketDataProvider::Futu && args.value(2).startsWith(QLatin1String("ft"))));
+    // The SDK worker reserves each page against the shared historical quota.
+    // A live chart refresh should not reject the next user-initiated scroll.
+    const QString budget = broker_page ? id + QStringLiteral(":history:page")
+                           : provider == MarketDataProvider::FredDaily ? id + QLatin1Char(':') + args.value(1)
+                                                                      : shared_market_request_budget(provider, args.value(0));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const qint64 remaining = next_feed_request_ms_.value(budget) - now;
+    if (remaining > 0 || feeds_in_flight_.contains(budget)) {
+        callback({}, {}, std::chrono::milliseconds{std::max(qint64{2'000}, remaining)});
+        return;
+    }
+    feeds_in_flight_.insert(budget);
+    next_feed_request_ms_.insert(budget, now + (broker_page ? 0 : mds_feed_gap(provider)));
+    if (equity::is_crypto_spot_source(provider)) {
+        (void)QtConcurrent::run([this, provider, args, budget, name, callback = std::move(callback)] {
+            const auto doc = mds_crypto_feed(provider, args);
+            QMetaObject::invokeMethod(this, [this, budget, name, doc, callback] {
+                feeds_in_flight_.remove(budget);
+                const auto error = doc.object().value("error").toString();
+                if (error.isEmpty())
+                    callback(doc, {}, {});
+                else
+                    callback({}, tr("%1: %2").arg(name, error.left(180)), datahub::DataHub::kNegativeCacheRetry);
+            }, Qt::QueuedConnection);
+        });
+        return;
+    }
+    QStringList command = args;
+    QString script = QStringLiteral("equity_market_data.py");
+    if (provider == MarketDataProvider::Frankfurter) {
+        script = QStringLiteral("frankfurter_market_data.py");
+    } else if (provider == MarketDataProvider::FredDaily) {
+        script = QStringLiteral("fred_market_data.py");
+    } else if (provider == MarketDataProvider::Massive) {
+        script = QStringLiteral("polygon_io_data.py");
+        command[0].prepend(QStringLiteral("shared_"));
+    } else {
+        command.prepend(id);
+        command.prepend(QStringLiteral("--shared"));
+    }
+    python::PythonRunner::RunOptions options;
+    if (broker_page)
+        options.timeout_ms = 90'000;
+    else if (provider == MarketDataProvider::Longbridge)
+        options.timeout_ms = 20'000;
+    python::PythonRunner::instance().run_with_options(script, command, options,
+        [this, budget, name, broker_page, callback = std::move(callback)](python::PythonResult result) {
+            feeds_in_flight_.remove(budget);
+            const auto doc = QJsonDocument::fromJson(python::extract_json(result.output).toUtf8());
+            if (result.success && !doc.isNull() && !doc.object().contains(QLatin1String("error"))) {
+                callback(doc, {}, {});
+                return;
+            }
+            const auto error = doc.object();
+            const auto code = error.value("code").toString();
+            auto reason = error.value("error").toString();
+            auto retry = datahub::DataHub::kNegativeCacheRetry;
+            if (broker_page && (code == QLatin1String("permission_denied") || code == QLatin1String("no_data")))
+                reason.prepend(QStringLiteral("[history_end] "));
+            if (mds_looks_rate_limited(code, reason)) {
+                next_feed_request_ms_[budget] = std::max(next_feed_request_ms_.value(budget),
+                    QDateTime::currentMSecsSinceEpoch() + 60'000);
+            }
+            if (reason.isEmpty() && result.error.startsWith(QLatin1String("Script timed out")))
+                reason = tr("The request timed out. Check the network connection and retry.");
+            callback({}, reason.isEmpty() ? tr("%1 did not return market data.").arg(name)
+                                          : tr("%1: %2").arg(name, reason.left(180)), retry);
+        });
+}
+
+void MarketDataService::refresh_configured_topic(const QString& topic, MarketDataProvider provider,
+                                                  const QString& symbol, const QString& period,
+                                                  const QString& interval) {
+    const auto kind = period.isEmpty() ? MarketDataKind::Quote : MarketDataKind::History;
+    const auto* source = equity::equity_market_data_source(provider);
+    if (!shared_market_feed_covers(provider, symbol, interval)) {
+        const QString name = QString::fromLatin1(source->name);
+        const auto message = shared_market_feed_covers(provider, symbol)
+            ? tr("%1 supplies %2, but not at %3. Select a supported chart interval or another history source.")
+                  .arg(name, symbol, interval)
+            : tr("%1 does not cover %2. Select a data source that covers this instrument.").arg(name, symbol);
+        mds_publish_failure(topic, {message,
+                                    datahub::DataHub::kNegativeCacheRetry});
+        return;
+    }
+    const QString provider_interval = interval == QLatin1String("60m") ? QStringLiteral("1h") : interval;
+    const QStringList args = kind == MarketDataKind::Quote
+                               ? QStringList{QStringLiteral("quote"), symbol}
+                               : QStringList{QStringLiteral("historical_period"), symbol, period, provider_interval};
+    request_configured_feed(provider, args,
+        [this, topic, provider, kind, symbol, period, interval](QJsonDocument doc, QString error,
+                                                               std::chrono::milliseconds retry) {
+            if (provider != mds_current_topic_source(kind, symbol, interval)) {
+                mds_publish_failure(topic, {tr("Market data source changed. Refreshing…")});
+                datahub::DataHub::instance().request(topic, true);
+                return;
+            }
+            if (doc.isNull()) {
+                mds_publish_failure(topic, {std::move(error), retry});
+                return;
+            }
+            if (kind == MarketDataKind::Quote && doc.object().value("price").isDouble()) {
+                auto row = doc.object();
+                row["market_time"] = row.value("timestamp");
+                publish_quote_to_hub(mds_quote_from_reply(row), provider);
+                return;
+            }
+            QVector<HistoryPoint> points;
+            QVector<double> closes;
+            for (const auto& value : doc.array()) {
+                const auto row = value.toObject();
+                if (!row.value("timestamp").isDouble() || !row.value("close").isDouble())
+                    continue;
+                points.append({static_cast<qint64>(row.value("timestamp").toDouble()), row.value("open").toDouble(),
+                               row.value("high").toDouble(), row.value("low").toDouble(), row.value("close").toDouble(),
+                               static_cast<qint64>(row.value("volume").toDouble())});
+                closes.append(points.back().close);
+            }
+            if (points.isEmpty())
+                mds_publish_failure(topic, {tr("No market data returned for %1.").arg(symbol),
+                                           datahub::DataHub::kNegativeCacheRetry});
+            else if (topic.startsWith(QLatin1String("market:sparkline:")))
+                publish_sparkline_to_hub(symbol, closes);
+            else
+                publish_history_to_hub(symbol, period, interval, points);
+        });
+}
+
 // ── DataHub Producer integration ────────────────────────────────────────────
 
 QStringList MarketDataService::topic_patterns() const {
@@ -504,25 +907,130 @@ void MarketDataService::refresh(const QStringList& topics) {
         QString interval;
     };
     QVector<HistReq> hist_reqs;
-    for (const auto& t : topics) {
+    const auto quote_source = configured_source(MarketDataKind::Quote);
+    const auto history_source = configured_source(MarketDataKind::History);
+    const auto profile_source = configured_source(MarketDataKind::Profile);
+    const MdsAssetFeeds asset_feeds;
+    const bool allow_yahoo = yahoo_for_uncovered_markets();
+    const auto use_alternative = [allow_yahoo](MarketDataProvider provider, const QString& symbol,
+                                               const QString& interval = {}) {
+        return provider != MarketDataProvider::Yahoo && (!allow_yahoo || shared_market_feed_covers(provider, symbol, interval));
+    };
+    const auto routed_source = [&](MarketDataKind kind, const QString& symbol, const QString& interval = {}) {
+        return asset_feeds.effective(quote_source, history_source, kind, symbol, interval, allow_yahoo);
+    };
+    QHash<MarketDataProvider, QStringList> batched_quotes;
+    for (const auto& topic : topics) {
+        if (!topic.startsWith(kQuote))
+            continue;
+        const auto symbol = topic.mid(kQuote.size());
+        const auto provider = routed_source(MarketDataKind::Quote, symbol);
+        if (mds_batch_provider(provider) && shared_market_feed_covers(provider, symbol))
+            batched_quotes[provider].append(symbol);
+    }
+    for (auto group = batched_quotes.constBegin(); group != batched_quotes.constEnd(); ++group) {
+        const auto provider = group.key();
+        const auto overflow = group.value().mid(300);
+        const auto batch_symbols = group.value().mid(0, 300);
+        for (const auto& symbol : overflow)
+            mds_publish_failure(quote_topic(symbol), {{}, std::chrono::seconds{4}});
+        request_configured_feed(provider, QStringList{"batch_quotes"} + batch_symbols,
+            [this, batch_symbols, provider](QJsonDocument doc, QString error, std::chrono::milliseconds retry) {
+                const auto rows = doc.object().value("quotes_by_symbol").toObject();
+                for (const auto& symbol : batch_symbols) {
+                    const QString topic = quote_topic(symbol);
+                    if (provider != mds_current_topic_source(MarketDataKind::Quote, symbol, {})) {
+                        mds_publish_failure(topic, {{}, std::chrono::milliseconds{1}});
+                        continue;
+                    }
+                    if (doc.isNull()) {
+                        mds_publish_failure(topic, {error, retry});
+                        continue;
+                    }
+                    auto row = rows.value(symbol).toObject();
+                    if (!row.value("price").isDouble()) {
+                        const auto message = row.value("error").toString();
+                        mds_publish_failure(topic, {message.isEmpty() ? tr("No market data returned for %1.").arg(symbol)
+                                                                     : message,
+                                                    datahub::DataHub::kNegativeCacheRetry});
+                        continue;
+                    }
+                    row["market_time"] = row.value("timestamp");
+                    publish_quote_to_hub(mds_quote_from_reply(row), provider);
+                }
+            });
+    }
+    // Explicit history (e.g. the trading chart) gets the next history slot
+    // before the small background sparklines that use the same endpoint.
+    auto ordered_topics = topics;
+    std::stable_partition(ordered_topics.begin(), ordered_topics.end(), [](const QString& topic) {
+        return topic.startsWith(kHist);
+    });
+    for (const auto& t : ordered_topics) {
         if (t.startsWith(kQuote)) {
-            quote_syms.append(t.mid(kQuote.size()));
+            const QString symbol = t.mid(kQuote.size());
+            const auto provider = routed_source(MarketDataKind::Quote, symbol);
+            if (use_alternative(provider, symbol)) {
+                if (!mds_batch_provider(provider) || !shared_market_feed_covers(provider, symbol))
+                    refresh_configured_topic(t, provider, symbol);
+            } else {
+                quote_syms.append(symbol);
+            }
         } else if (t.startsWith(kSpark)) {
-            spark_syms.append(t.mid(kSpark.size()));
+            const QString symbol = t.mid(kSpark.size());
+            const auto daily_source = routed_source(MarketDataKind::History, symbol, QStringLiteral("1d"));
+            const auto* daily_feed = equity::equity_market_data_source(daily_source);
+            const QString interval = daily_feed && !daily_feed->intraday &&
+                                             shared_market_feed_covers(daily_source, symbol, QStringLiteral("1d"))
+                                         ? QStringLiteral("1d")
+                                         : QStringLiteral("1h");
+            const auto provider = routed_source(MarketDataKind::History, symbol, interval);
+            if (use_alternative(provider, symbol, interval))
+                refresh_configured_topic(t, provider, symbol, QStringLiteral("5d"), interval);
+            else
+                spark_syms.append(symbol);
         } else if (t.startsWith(kInfo)) {
-            info_syms.append(t.mid(kInfo.size()));
+            const QString symbol = t.mid(kInfo.size());
+            if (!use_alternative(profile_source, symbol)) {
+                info_syms.append(symbol);
+            } else if (!shared_market_feed_covers(profile_source, symbol, {})) {
+                mds_publish_failure(t, {tr("The selected company profile provider does not cover %1.").arg(symbol),
+                                        datahub::DataHub::kNegativeCacheRetry});
+            } else {
+                request_configured_feed(profile_source, {"info", symbol},
+                    [profile_source, t, symbol](QJsonDocument doc, QString error, std::chrono::milliseconds retry) {
+                        if (profile_source != configured_source(MarketDataKind::Profile)) {
+                            mds_publish_failure(t, {tr("Market data source changed. Refreshing…")});
+                            datahub::DataHub::instance().request(t, true);
+                        } else if (doc.isNull()) {
+                            mds_publish_failure(t, {std::move(error), retry});
+                        } else {
+                            auto row = doc.object();
+                            row["name"] = row.value("company_name");
+                            datahub::DataHub::instance().publish(t, QVariant::fromValue(info_from_batch_row(row, symbol)));
+                        }
+                    });
+            }
         } else if (t.startsWith(kHist)) {
             const QString tail = t.mid(kHist.size());
             const QStringList parts = tail.split(QLatin1Char(':'));
-            if (parts.size() == 3)
-                hist_reqs.append({t, parts.at(0), parts.at(1), parts.at(2)});
-            else
+            if (parts.size() == 3) {
+                const auto provider = routed_source(MarketDataKind::History, parts.at(0), parts.at(2));
+                if ((parts.at(1).startsWith(QLatin1String("lb")) && provider != MarketDataProvider::Longbridge) ||
+                    (parts.at(1).startsWith(QLatin1String("ft")) && provider != MarketDataProvider::Futu))
+                    mds_publish_failure(t, {tr("Market data source changed. Refreshing…")});
+                else if (use_alternative(provider, parts.at(0), parts.at(2)))
+                    refresh_configured_topic(t, provider, parts.at(0), parts.at(1), parts.at(2));
+                else
+                    hist_reqs.append({t, parts.at(0), parts.at(1), parts.at(2)});
+            } else
                 mds_publish_failure(t, {QCoreApplication::translate("MarketDataService",
                                                                     "Malformed history topic (expected "
                                                                     "market:history:<symbol>:<period>:<interval>)"),
                                         datahub::DataHub::kNegativeCacheRetry});
         }
     }
+
 
     // Fundamentals go to their own subprocess(es): slow, and must not hold the
     // serial yfinance daemon that serves the quote refreshes below.
@@ -571,9 +1079,25 @@ void MarketDataService::refresh(const QStringList& topics) {
     // PythonWorker docs — scope is yfinance_data.py only.
     python::PythonWorker::instance().submit(
         "batch_all", payload,
-        [self, quote_syms, spark_syms, hist_reqs, refresh_t0](bool ok, QJsonObject root, QString err) {
+        [self, quote_syms, spark_syms, hist_reqs, refresh_t0, quote_source, history_source, asset_feeds,
+         allow_yahoo](bool ok, QJsonObject root, QString err) {
             if (!self)
                 return;
+            if (quote_source != configured_source(MarketDataKind::Quote) ||
+                history_source != configured_source(MarketDataKind::History) ||
+                allow_yahoo != yahoo_for_uncovered_markets() || asset_feeds != MdsAssetFeeds{}) {
+                QStringList retry;
+                for (const auto& symbol : quote_syms)
+                    retry.append(quote_topic(symbol));
+                for (const auto& symbol : spark_syms)
+                    retry.append(sparkline_topic(symbol));
+                for (const auto& history : hist_reqs)
+                    retry.append(history.topic);
+                for (const auto& topic : retry)
+                    mds_publish_failure(topic, {self->tr("Market data source changed. Refreshing…")});
+                datahub::DataHub::instance().request(retry, true);
+                return;
+            }
 
             const qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - refresh_t0;
 
@@ -833,7 +1357,12 @@ void MarketDataService::refresh(const QStringList& topics) {
         });
 }
 
-void MarketDataService::publish_quote_to_hub(const QuoteData& q) {
+void MarketDataService::publish_quote_to_hub(const QuoteData& q, MarketDataProvider provider) {
+    const bool configured = provider != MarketDataProvider::Yahoo;
+    if (configured)
+        configured_hub_quotes_.insert(q.symbol, provider);
+    else
+        configured_hub_quotes_.remove(q.symbol);
     remember_quote_currency(q);
     // The quote row now carries the instrument's name (Yahoo longName / shortName,
     // futures contract month stripped). Keep the in-memory name cache current so
@@ -848,7 +1377,9 @@ void MarketDataService::publish_quote_to_hub(const QuoteData& q) {
     }
     // Fresh for as long as its venue's session says (mds_quote_ttl): a closed
     // market's quote is not refetched before the venue's next session change.
-    const std::chrono::milliseconds ttl = mds_quote_ttl(q, QDateTime::currentMSecsSinceEpoch());
+    const auto* feed = equity::equity_market_data_source(provider);
+    const auto min_ttl = std::chrono::milliseconds{!configured ? 0 : feed->poll_quote ? 5 * 60'000 : 12 * 60 * 60'000};
+    const auto ttl = std::max(mds_quote_ttl(q, QDateTime::currentMSecsSinceEpoch()), min_ttl);
     if (ttl.count() > 0)
         datahub::DataHub::instance().publish(quote_topic(q.symbol), QVariant::fromValue(q), ttl);
     else
@@ -892,6 +1423,8 @@ void MarketDataService::refresh_info(const QStringList& symbols) {
     const QStringList rest = symbols.mid(kInfoBatchMax);
     QPointer<MarketDataService> self = this;
     const qint64 t0 = QDateTime::currentMSecsSinceEpoch();
+    const auto source = configured_source(MarketDataKind::Profile);
+    const bool fallback = yahoo_for_uncovered_markets();
     QStringList args;
     args << QStringLiteral("batch_info");
     args.append(chunk);
@@ -899,11 +1432,21 @@ void MarketDataService::refresh_info(const QStringList& symbols) {
     // PythonRunner runs batch_info as a subprocess (it is not one of the
     // actions it routes to the serial daemon) — on purpose, see header.
     python::PythonRunner::instance().run(
-        QStringLiteral("yfinance_data.py"), args, [self, chunk, rest, t0](python::PythonResult result) {
+        QStringLiteral("yfinance_data.py"), args, [self, chunk, rest, t0, source, fallback](python::PythonResult result) {
             // The service is a process-lifetime singleton; the guard only
             // matters during shutdown, when nobody is subscribed anyway.
             if (!self)
                 return;
+            if (source != configured_source(MarketDataKind::Profile) || fallback != yahoo_for_uncovered_markets()) {
+                QStringList retry;
+                for (const auto& s : chunk + rest) {
+                    const auto topic = info_topic(s);
+                    mds_publish_failure(topic, {self->tr("Market data source changed. Refreshing…")});
+                    retry.append(topic);
+                }
+                datahub::DataHub::instance().request(retry, true);
+                return;
+            }
             // Reply: {"info": {SYM: row}, "info_errors": {SYM: {code, message}}}
             // plus top-level error/code when no symbol succeeded — then
             // PythonRunner reports failure but keeps the JSON in `output`, so
@@ -1106,13 +1649,19 @@ void MarketDataService::fetch_quotes(const QStringList& symbols, QuoteCallback c
     QVector<QuoteData> served;
     QStringList fetch;
     QSet<QString> seen;
-    bool cache_cold = false;
+    const auto provider = configured_source(MarketDataKind::Quote);
+    const bool fallback = yahoo_for_uncovered_markets();
+    bool cache_cold = provider != MarketDataProvider::Yahoo;
     for (const auto& sym : symbols) {
         if (seen.contains(sym))
             continue;
         seen.insert(sym);
         const QVariant hv = hub.peek(quote_topic(sym));
-        if (hv.canConvert<QuoteData>()) {
+        const bool wants_configured = provider != MarketDataProvider::Yahoo && shared_market_feed_covers(provider, sym, {});
+        const bool covered = provider == MarketDataProvider::Yahoo || wants_configured || fallback;
+        const auto expected = wants_configured ? provider : MarketDataProvider::Yahoo;
+        if (covered && hv.canConvert<QuoteData>() &&
+            configured_hub_quotes_.value(sym, MarketDataProvider::Yahoo) == expected) {
             served.append(hv.value<QuoteData>());
             continue;
         }
@@ -1168,12 +1717,15 @@ void MarketDataService::flush_batch() {
     if (requests.size() > 1)
         traffic_.merged += static_cast<quint64>(requests.size() - 1);
 
-    QStringList args;
-    args << "batch_quotes";
-    args.append(all_symbols);
-
-    python::PythonRunner::instance().run(
-        "yfinance_data.py", args, [this, requests = std::move(requests)](python::PythonResult result) {
+    const auto provider = configured_source(MarketDataKind::Quote);
+    const auto on_result = [this, provider, requests = std::move(requests)](python::PythonResult result) {
+            if (provider != configured_source(MarketDataKind::Quote)) {
+                for (const auto& req : requests) {
+                    last_fetch_error_ = tr("Market data source changed. Please retry.");
+                    req.cb(false, {});
+                }
+                return;
+            }
             QVector<QuoteData> all_quotes;
             QString batch_failure;     // why the whole batch produced nothing, if known
             QJsonObject quote_errors;  // per-symbol reasons (object-shaped replies only)
@@ -1215,7 +1767,8 @@ void MarketDataService::flush_batch() {
                         continue;
                     const QuoteData quote = mds_quote_from_reply(q);
                     all_quotes.append(quote);
-                    publish_quote_to_hub(quote);
+                    const auto actual = shared_market_feed_covers(provider, quote.symbol, {}) ? provider : MarketDataProvider::Yahoo;
+                    publish_quote_to_hub(quote, actual);
                 }
                 for (auto it = quote_errors.constBegin(); it != quote_errors.constEnd(); ++it) {
                     const QJsonObject e = it.value().toObject();
@@ -1225,7 +1778,8 @@ void MarketDataService::flush_batch() {
                 // Cached off the GUI thread (mds_cache_quotes_async). The stale-cache
                 // fallback below only runs for requests that got none of these quotes,
                 // so it never needed them in the cache.
-                mds_cache_quotes_async(all_quotes, kQuoteCacheTtlSec);
+                if (provider == MarketDataProvider::Yahoo)
+                    mds_cache_quotes_async(all_quotes, kQuoteCacheTtlSec);
 
                 LOG_DEBUG("MarketData", QString("Fetched %1 quotes (cached)").arg(all_quotes.size()));
             } else {
@@ -1241,12 +1795,14 @@ void MarketDataService::flush_batch() {
 
             // Why `req` got nothing: the batch-level reason if there is one,
             // else the first per-symbol reason, else a plain statement.
-            auto failure_for = [&batch_failure, &quote_errors](const QStringList& syms) -> QString {
+            auto failure_for = [&batch_failure, &quote_errors, provider](const QStringList& syms) -> QString {
                 if (!batch_failure.isEmpty())
                     return batch_failure;
                 for (const auto& s : syms) {
                     const QJsonObject e = quote_errors.value(s).toObject();
                     if (!e.isEmpty()) {
+                        if (provider != MarketDataProvider::Yahoo && shared_market_feed_covers(provider, s, {}))
+                            return e.value("message").toString();
                         const QString code = e.value("code").toString();
                         return mds_classify(code, e.value("message").toString(), s,
                                             mds_default_message(code, s, QCoreApplication::translate("MarketDataService", "quote")),
@@ -1290,19 +1846,129 @@ void MarketDataService::flush_batch() {
                             logf("No quotes fetched", {{"count", req.fetch.size()}, {"error", last_fetch_error_}}));
                 // CacheManager::get() still honours the 30 s cache TTL, so
                 // these are recent quotes another caller stored, not old ones.
-                for (const auto& sym : req.fetch) {
-                    const QVariant cv = fincept::CacheManager::instance().get("market:" + sym);
-                    if (!cv.isNull())
-                        out.append(mds_quote_from_cache(QJsonDocument::fromJson(cv.toString().toUtf8()).object()));
+                if (provider == MarketDataProvider::Yahoo) {
+                    for (const auto& sym : req.fetch) {
+                        const QVariant cv = fincept::CacheManager::instance().get("market:" + sym);
+                        if (!cv.isNull())
+                            out.append(mds_quote_from_cache(QJsonDocument::fromJson(cv.toString().toUtf8()).object()));
+                    }
                 }
                 req.cb(!out.isEmpty(), out);
             }
-        });
+    };
+    if (provider == MarketDataProvider::Yahoo) {
+        python::PythonRunner::instance().run("yfinance_data.py", QStringList{"batch_quotes"} + all_symbols, on_result);
+        return;
+    }
+    struct BatchQuotes {
+        QJsonArray quotes;
+        QJsonObject errors;
+        qsizetype remaining = 0;
+    };
+    const auto batch = std::make_shared<BatchQuotes>();
+    const bool fallback = yahoo_for_uncovered_markets();
+    QStringList alternative;
+    QStringList yahoo;
+    for (const auto& symbol : all_symbols) {
+        if (shared_market_feed_covers(provider, symbol, {}))
+            alternative.append(symbol);
+        else if (fallback)
+            yahoo.append(symbol);
+        else
+            batch->errors.insert(symbol, QJsonObject{{"message", tr("The selected feed does not cover %1.").arg(symbol)}});
+    }
+    const bool batch_alternative = mds_batch_provider(provider) && !alternative.isEmpty();
+    batch->remaining = (batch_alternative ? 1 : alternative.size()) + (yahoo.isEmpty() ? 0 : 1);
+    const auto finish = [batch, on_result]() {
+        if (batch->remaining != 0)
+            return;
+        const auto json = QJsonDocument(QJsonObject{{"quotes", batch->quotes}, {"quote_errors", batch->errors}});
+        python::PythonResult result;
+        result.success = true;
+        result.output = QString::fromUtf8(json.toJson(QJsonDocument::Compact));
+        on_result(std::move(result));
+    };
+    if (batch->remaining == 0) {
+        finish();
+        return;
+    }
+    if (batch_alternative) {
+        const auto selected = alternative.mid(0, 300);
+        request_configured_feed(provider, QStringList{"batch_quotes"} + selected,
+            [batch, finish, alternative](QJsonDocument doc, QString error, std::chrono::milliseconds) {
+                const auto quotes = doc.object().value("quotes_by_symbol").toObject();
+                for (const auto& symbol : alternative) {
+                    auto row = quotes.value(symbol).toObject();
+                    if (row.value("price").isDouble()) {
+                        row["market_time"] = row.value("timestamp");
+                        batch->quotes.append(row);
+                    } else {
+                        const auto reason = row.value("error").toString(error);
+                        batch->errors.insert(symbol, QJsonObject{{"message", reason.isEmpty()
+                            ? MarketDataService::tr("The market data source is busy. Please retry.") : reason}});
+                    }
+                }
+                --batch->remaining;
+                finish();
+            });
+    }
+    for (const auto& symbol : batch_alternative ? QStringList{} : alternative) {
+        request_configured_feed(provider, {"quote", symbol},
+            [batch, finish, symbol](QJsonDocument doc, QString error, std::chrono::milliseconds) {
+                auto quote = doc.object();
+                if (quote.value("price").isDouble()) {
+                    quote["market_time"] = quote.value("timestamp");
+                    batch->quotes.append(quote);
+                } else {
+                    batch->errors.insert(symbol, QJsonObject{{"message", error.isEmpty()
+                        ? MarketDataService::tr("The market data source is busy. Please retry.") : error}});
+                }
+                --batch->remaining;
+                finish();
+            });
+    }
+    if (!yahoo.isEmpty()) {
+        python::PythonRunner::instance().run("yfinance_data.py", QStringList{"batch_quotes"} + yahoo,
+            [batch, finish, yahoo](python::PythonResult result) {
+                const auto doc = QJsonDocument::fromJson(python::extract_json(result.output).toUtf8());
+                const auto rows = doc.isArray() ? doc.array() : doc.object().value("quotes").toArray();
+                for (const auto& row : rows)
+                    batch->quotes.append(row);
+                const auto errors = doc.object().value("quote_errors").toObject();
+                for (const auto& symbol : yahoo) {
+                    const auto error = errors.value(symbol);
+                    batch->errors.insert(symbol, error.isObject() ? error : QJsonObject{
+                        {"message", MarketDataService::tr("Yahoo Finance did not return a quote for %1.").arg(symbol)}});
+                }
+                --batch->remaining;
+                finish();
+            });
+    }
 }
 
 // ── Info fetch (company fundamentals) ───────────────────────────────────────
 
 void MarketDataService::fetch_info(const QString& symbol, InfoCallback cb) {
+    const auto provider = configured_source(MarketDataKind::Profile);
+    if (provider != MarketDataProvider::Yahoo) {
+        if (shared_market_feed_covers(provider, symbol, {})) {
+            request_configured_feed(provider, {"info", symbol},
+                [provider, symbol, cb = std::move(cb)](QJsonDocument doc, QString, std::chrono::milliseconds) {
+                    if (provider != configured_source(MarketDataKind::Profile) || doc.isNull()) {
+                        cb(false, {});
+                        return;
+                    }
+                    auto row = doc.object();
+                    row["name"] = row.value("company_name");
+                    cb(true, info_from_batch_row(row, symbol));
+                });
+            return;
+        }
+        if (!yahoo_for_uncovered_markets()) {
+            cb(false, {});
+            return;
+        }
+    }
     // Use financial_ratios command — it has all ratio fields in one call
     // and falls back gracefully. We run two parallel Python calls and merge:
     // 1) get_info  → name, sector, market cap, 52W range, beta, avg volume
@@ -1603,8 +2269,13 @@ void MarketDataService::resolve_names(const QStringList& symbols, NamesCallback 
     // Symbols still unnamed that nobody has asked for yet this session. A symbol
     // yfinance cannot name is asked once, not on every panel refresh.
     QStringList waiting_on;
+    const auto provider = configured_source(MarketDataKind::Quote);
+    const bool fallback = yahoo_for_uncovered_markets();
     for (const auto& s : symbols) {
         if (s.isEmpty() || name_cache_.contains(s))
+            continue;
+        if (provider != MarketDataProvider::Yahoo &&
+            (!fallback || shared_market_feed_covers(provider, s, {})))
             continue;
         if (names_queued_.contains(s) || names_inflight_.contains(s)) {
             waiting_on.append(s);

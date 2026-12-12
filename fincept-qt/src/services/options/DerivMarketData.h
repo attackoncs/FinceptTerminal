@@ -54,6 +54,7 @@ struct FreeOptionQuote {
     double gamma = kNoValue;
     double theta = kNoValue; ///< per calendar day
     double vega = kNoValue;  ///< per vol point
+    bool open_interest_reported = false; ///< false for an absent count or an ambiguous zero in a legacy cache
     bool quoted() const { return bid > 0 && ask > 0 && ask >= bid; }
 };
 

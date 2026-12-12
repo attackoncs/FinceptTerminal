@@ -3,6 +3,7 @@
 #include "screens/equity_trading/EquityChartPanel.h"
 
 #include "screens/equity_trading/EquityChart.h"
+#include "ui/charts/ChartStrategySelector.h"
 #include "ui/charts/KLineChartWidget.h"
 #include "ui/formatting/FormatWidgets.h"
 #include "ui/formatting/NumberFormat.h"
@@ -68,6 +69,8 @@ EquityChartPanel::EquityChartPanel(QWidget* parent) : QWidget(parent) {
 
     kline_ = new fincept::ui::KLineChartWidget(this);
     if (kline_->is_available()) {
+        connect(kline_, &fincept::ui::KLineChartWidget::older_history_requested,
+                this, &EquityChartPanel::request_older);
         build_kline_ui();
         // Built hidden; showEvent() reveals it one event-loop turn after the panel's
         // first show. Showing it creates the Qt WebEngine view, and the first such
@@ -123,6 +126,7 @@ void EquityChartPanel::build_fallback_ui() {
     // The Qt-Charts chart carries its own timeframe buttons + overlays. Forward
     // its timeframe signal.
     fallback_ = new EquityChart(this);
+    connect(fallback_, &EquityChart::older_history_requested, this, &EquityChartPanel::request_older);
     connect(fallback_, &EquityChart::timeframe_changed, this, [this](const QString& tf) {
         have_bar_ = false; // fresh history will arrive for the new timeframe
         emit timeframe_changed(tf);
@@ -143,6 +147,12 @@ void EquityChartPanel::swap_kline_for_fallback() {
     layout()->removeWidget(dead);
     dead->hide();
     dead->deleteLater();
+    if (strategy_selector_) {
+        layout()->removeWidget(strategy_selector_);
+        strategy_selector_->hide();
+        strategy_selector_->deleteLater();
+        strategy_selector_ = nullptr;
+    }
     if (tf_bar_) {
         layout()->removeWidget(tf_bar_);
         tf_bar_->hide();
@@ -187,6 +197,10 @@ void EquityChartPanel::build_kline_ui() {
 
     tf_bar_ = bar;
     header_->add_control(bar);
+    strategy_selector_ = new fincept::ui::ChartStrategySelector(this);
+    connect(strategy_selector_, &fincept::ui::ChartStrategySelector::overlays_changed, kline_,
+            &fincept::ui::KLineChartWidget::set_strategy_tracks);
+    root->addWidget(strategy_selector_);
     root->addWidget(kline_, 1);
 }
 
@@ -218,6 +232,8 @@ void EquityChartPanel::set_active_tf(int idx) {
     }
     if (changed) {
         have_bar_ = false; // fresh history will arrive for the new timeframe
+        if (strategy_selector_)
+            strategy_selector_->clear_candles();
         emit timeframe_changed(QString::fromLatin1(kTfLabels[idx]));
     }
 }
@@ -228,7 +244,48 @@ QString EquityChartPanel::current_timeframe() const {
     return QString::fromLatin1(kTfLabels[active_tf_]);
 }
 
-void EquityChartPanel::set_candles(const QVector<trading::BrokerCandle>& candles) {
+void EquityChartPanel::set_strategy_market(const QString& symbol, const QString& exchange) {
+    if (fallback_)
+        fallback_->set_strategy_market(symbol, exchange);
+    if (strategy_selector_)
+        strategy_selector_->set_market(symbol, exchange);
+}
+
+void EquityChartPanel::request_older(qint64 before_ms) {
+    if (kline_ && before_ms == (oldest_ms_ / 1000) * 1000)
+        before_ms = oldest_ms_;
+    if (before_ms <= 0 || before_ms != oldest_ms_ || requested_before_ == before_ms)
+        return;
+    requested_before_ = before_ms;
+    emit older_history_requested(before_ms);
+}
+
+void EquityChartPanel::history_retry() {
+    requested_before_ = 0;
+    if (kline_)
+        kline_->history_retry();
+}
+
+void EquityChartPanel::history_exhausted() {
+    requested_before_ = oldest_ms_;
+    if (kline_)
+        kline_->history_exhausted();
+}
+
+void EquityChartPanel::set_candles(const QVector<trading::BrokerCandle>& incoming) {
+    auto candles = incoming;
+    const qint64 first = candles.isEmpty() ? 0 : candles.constFirst().timestamp;
+    if (first && first < oldest_ms_ && requested_before_ == oldest_ms_ && have_bar_) {
+        // A live tick may have advanced the forming candle during the request.
+        const trading::BrokerCandle live{bar_ts_ms_, bar_open_, bar_high_, bar_low_, bar_close_, bar_vol_};
+        if (candles.constLast().timestamp < bar_ts_ms_)
+            candles.append(live);
+        else if (candles.constLast().timestamp == bar_ts_ms_)
+            candles.last() = live;
+    }
+    if (first != oldest_ms_)
+        requested_before_ = 0;
+    oldest_ms_ = first;
     if (!fallback_ && !kline_)
         return;
 
@@ -250,6 +307,8 @@ void EquityChartPanel::set_candles(const QVector<trading::BrokerCandle>& candles
             arr.append(o);
         }
         kline_->set_candles(arr);
+        if (strategy_selector_)
+            strategy_selector_->set_candles(fincept::ui::CandleData::from_broker_candles(candles));
     }
 
     // Seed forming-bar state from the most recent candle for live updates
@@ -275,10 +334,13 @@ void EquityChartPanel::set_candles(const QVector<trading::BrokerCandle>& candles
 }
 
 void EquityChartPanel::clear_candles() {
+    requested_before_ = oldest_ms_ = 0;
     if (fallback_)
         fallback_->clear();
     else if (kline_)
         kline_->clear();
+    if (strategy_selector_)
+        strategy_selector_->clear_candles();
     // Drop the forming-bar baseline too — on_quote() must not extend a bar that
     // belongs to the symbol we just cleared.
     have_bar_ = false;
@@ -402,7 +464,8 @@ void EquityChartPanel::on_quote(const trading::BrokerQuote& quote) {
     // before the current bucket (overnight/weekend gap, market closed, history that
     // lacks the forming bar) — and on the Qt-Charts fallback each one is a full
     // chart rebuild.
-    if (now >= bar_ts_ms_ + interval) {
+    const bool rolled_over = now >= bar_ts_ms_ + interval;
+    if (rolled_over) {
         bar_ts_ms_ += ((now - bar_ts_ms_) / interval) * interval;
         bar_open_ = bar_high_ = bar_low_ = bar_close_ = px;
         bar_vol_ = 0.0;
@@ -431,6 +494,9 @@ void EquityChartPanel::on_quote(const trading::BrokerQuote& quote) {
     o[QStringLiteral("close")] = bar_close_;
     o[QStringLiteral("volume")] = bar_vol_;
     kline_->update_candle(o);
+    const fincept::ui::CandleData forming{bar_ts_ms_, bar_open_, bar_high_, bar_low_, bar_close_, bar_vol_};
+    if (strategy_selector_)
+        strategy_selector_->append_candles({forming});
 }
 
 qint64 EquityChartPanel::interval_ms_for(const QString& tf) {

@@ -12,11 +12,8 @@
 //   Portfolio risk        volatility, drawdown, VaR, beta, correlations             (holdings)
 //   Market pulse          risk appetite, sector breadth and leadership              (no input)
 //
-// Billing: included with Pro; on Free a report costs credits, so it never runs
-// by itself there — the window shows what the report is and its price, and RUN
-// starts it. On Pro it runs when the window opens. Everything here stays hidden
-// while the server has not announced the "pro_analytics" price category
-// (billing::PlanAccess), i.e. against a server without these routes.
+// Cloud reports are included with Pro and cost credits on Free. Supported
+// reports also have a local calculation using configured market data.
 
 #include <QDialog>
 #include <QJsonObject>
@@ -28,6 +25,7 @@
 #include <functional>
 
 class QLabel;
+class QCheckBox;
 class QLineEdit;
 class QPushButton;
 class QScrollArea;
@@ -47,6 +45,7 @@ struct Request {
     QString symbol;
     QStringList symbols;
     QVector<double> weights;
+    bool include_market_history = false;
 };
 
 /// Short name of a report ("Options positioning"), translated.
@@ -81,9 +80,14 @@ class ProAnalyticsPanel : public QWidget {
     /// (no credits) runs at once; otherwise it waits for RUN / run().
     void set_request(const pro::Request& request, bool autorun = true);
     const pro::Request& request() const { return request_; }
+    void set_local_calculation(bool enabled);
+    bool local_calculation() const { return local_calculation_; }
 
     /// Fetch the report now (a run in flight is superseded).
     void run();
+
+  signals:
+    void input_sync_requested();
 
   protected:
     void changeEvent(QEvent* event) override;
@@ -100,14 +104,23 @@ class ProAnalyticsPanel : public QWidget {
     void show_report(const QJsonObject& data, const QJsonObject& meta);
     bool request_ready(QString* why) const;
     QString request_path() const;
+    void run_local_report(quint64 generation);
+    void calculate_local_report(quint64 generation, const QJsonObject& payload);
+    void render_local_portfolio_risk(const QJsonObject& result);
+    void render_local_technical_indicators(const QJsonObject& result);
+    void run_local_market_pulse(quint64 generation);
+    void stop_history_collection();
 
     pro::Request request_;
     quint64 generation_ = 0;
+    bool local_calculation_ = false;
+    QObject* history_owner_ = nullptr;
 
     QStackedWidget* pages_ = nullptr;
     QLabel* intro_title_ = nullptr;
     QLabel* intro_text_ = nullptr;
     QLabel* intro_cost_ = nullptr;
+    QLabel* plan_hint_ = nullptr;
     QPushButton* run_btn_ = nullptr;
     QLabel* loading_label_ = nullptr;
     QLabel* error_label_ = nullptr;
@@ -133,6 +146,8 @@ class ProAnalyticsDialog : public QDialog {
     QLineEdit* symbol_edit_ = nullptr;  ///< symbol, or comma-separated holdings
     QLineEdit* weights_edit_ = nullptr; ///< portfolio risk only
     QPushButton* refresh_btn_ = nullptr;
+    QCheckBox* local_calculation_ = nullptr;
+    QCheckBox* market_history_ = nullptr;
     ProAnalyticsPanel* panel_ = nullptr;
 };
 

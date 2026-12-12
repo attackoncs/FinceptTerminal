@@ -382,6 +382,27 @@ class TestDerivAnalytics : public QObject {
         QVERIFY(mk::strikes(c, 0).size() > 10);
     }
 
+    void parse_open_interest_coverage() {
+        const QByteArray data = R"({"ok":true,"expirations":["2027-12-17"],"columns":["e","k","c","oi"],
+            "rows":[[0,100,1,null],[0,101,1,0],[0,102,1,12],[0,103,0,-3]]%1})";
+        QByteArray fresh = data;
+        fresh.replace("%1", R"(,"open_interest_nullable":true)");
+        const mk::FreeChain chain = mk::parse_free_chain(fresh);
+        QCOMPARE(chain.quotes.size(), 4);
+        QVERIFY(!chain.quotes[0].open_interest_reported);
+        QVERIFY(chain.quotes[1].open_interest_reported);
+        QCOMPARE(chain.quotes[1].open_interest, 0);
+        QVERIFY(chain.quotes[2].open_interest_reported);
+        QCOMPARE(chain.quotes[2].open_interest, 12);
+        QVERIFY(!chain.quotes[3].open_interest_reported);
+        QByteArray saved = data;
+        saved.replace("%1", "");
+        const mk::FreeChain cached = mk::parse_free_chain(saved);
+        QCOMPARE(cached.quotes.size(), 4);
+        QVERIFY(!cached.quotes[1].open_interest_reported);
+        QVERIFY(cached.quotes[2].open_interest_reported);
+    }
+
     void parse_yahoo_and_failures() {
         mk::FreeChain y = mk::parse_free_chain(fixture("aapl_chain_yahoo_sample.json"));
         QVERIFY(y.ok());

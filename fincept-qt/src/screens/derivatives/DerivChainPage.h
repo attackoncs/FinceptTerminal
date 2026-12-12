@@ -130,6 +130,7 @@ class DerivChainPage : public QWidget {
     QLabel* surface_note_ = nullptr;
     // OI
     ui::KpiStrip* oi_kpis_ = nullptr;
+    QLabel* oi_positioning_ = nullptr;
     QComboBox* oi_metric_ = nullptr;
     ui::BarChart* oi_chart_ = nullptr;
     QLabel* footer_ = nullptr;

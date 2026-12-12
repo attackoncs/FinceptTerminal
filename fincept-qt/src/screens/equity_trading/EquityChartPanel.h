@@ -21,6 +21,7 @@ class QLabel;
 class QResizeEvent;
 
 namespace fincept::ui {
+class ChartStrategySelector;
 class KLineChartWidget;
 class PanelHeader;
 }
@@ -36,11 +37,14 @@ class EquityChartPanel : public QWidget {
 
     // Bulk-load historical candles (full reload on symbol/timeframe change).
     void set_candles(const QVector<trading::BrokerCandle>& candles);
+    void set_strategy_market(const QString& symbol, const QString& exchange);
 
     // Drop every candle from whichever backend is active. Used when the symbol
     // or timeframe changes and the new history could not be fetched, so the
     // previous symbol's series is never left on screen (#338).
     void clear_candles();
+    void history_exhausted();
+    void history_retry();
 
     // Roll a live quote into the forming candle (no-op in the fallback backend).
     void on_quote(const trading::BrokerQuote& quote);
@@ -76,6 +80,7 @@ class EquityChartPanel : public QWidget {
     void update_pnl(double ltp);
 
   signals:
+    void older_history_requested(qint64 before_ms);
     void timeframe_changed(const QString& tf);
     // Right-click chart trading: forwarded from the active backend (KLineChart or
     // the Qt-Charts fallback). `price` is the y-axis value under the cursor.
@@ -116,6 +121,7 @@ class EquityChartPanel : public QWidget {
 
     // ── KLine backend (WebEngine available) ──────────────────────────────────
     fincept::ui::KLineChartWidget* kline_ = nullptr;
+    fincept::ui::ChartStrategySelector* strategy_selector_ = nullptr;
     bool kline_reveal_pending_ = false; // kline_ built hidden, shown after the first show
     fincept::ui::PanelHeader* header_ = nullptr; // "CHART · SYMBOL" + timeframes (KLine backend)
     QWidget* tf_bar_ = nullptr; // timeframe button row (KLine backend only), in the header
@@ -141,6 +147,9 @@ class EquityChartPanel : public QWidget {
     QPointer<QWidget> status_body_; // plot widget the overlay covers (geometry source)
     int status_kind_ = -1;          // last applied StatusKind (restyle only on change)
     bool has_candles_ = false;
+    qint64 requested_before_ = 0;
+    qint64 oldest_ms_ = 0;
+    void request_older(qint64 before_ms);
 
     // ── Position overlay (floating card; works over either backend) ───────────
     QFrame* pos_card_ = nullptr;

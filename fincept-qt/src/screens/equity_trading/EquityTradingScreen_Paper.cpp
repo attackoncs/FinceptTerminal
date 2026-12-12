@@ -423,10 +423,10 @@ void EquityTradingScreen::place_simulated_order(const UnifiedOrder& order, bool 
             QString when = q.printed_ms > 0 ? QDateTime::fromMSecsSinceEpoch(q.printed_ms).toString(QStringLiteral("ddd HH:mm"))
                                             : tr("unknown time");
             price_note = detail.exchange_delay_min > 0
-                             ? tr("Price source: Yahoo Finance public data, delayed %1 min \xC2\xB7 last trade %2 (local time).")
+                             ? tr("Price source: shared market data, delayed %1 min \xC2\xB7 last trade %2 (local time).")
                                    .arg(detail.exchange_delay_min)
                                    .arg(when)
-                             : tr("Price source: Yahoo Finance public data \xC2\xB7 last trade %1 (local time).").arg(when);
+                             : tr("Price source: shared market data \xC2\xB7 last trade %1 (local time).").arg(when);
         }
         const double ref_px = req.price.value_or(q.price);
         QString cash_note;
@@ -579,7 +579,7 @@ void EquityTradingScreen::sync_public_paper_tracking() {
             y = EquityPublicFeed::yahoo_symbol(s, ex).ticker;
         return y;
     });
-    LOG_INFO(eqpp_kTag, QString("Paper portfolio %1 now marks and fills on delayed public prices (broker feed down)").arg(pid));
+    LOG_INFO(eqpp_kTag, QString("Paper portfolio %1 now marks and fills on shared market data").arg(pid));
 }
 
 // ============================================================================
@@ -852,12 +852,12 @@ void EquityTradingScreen::update_status_bar() {
         }
         const int delay = quote_detail_.value(selected_symbol_).exchange_delay_min;
         status_bar_->set_item(QStringLiteral("source"),
-                              delay > 0 ? tr("\xE2\x97\x8F YAHOO FINANCE \xC2\xB7 DELAYED %1 MIN").arg(delay)
-                                        : tr("\xE2\x97\x8F YAHOO FINANCE \xC2\xB7 PUBLIC DATA"),
+                              delay > 0 ? tr("\xE2\x97\x8F SHARED DATA \xC2\xB7 DELAYED %1 MIN").arg(delay)
+                                        : tr("\xE2\x97\x8F SHARED DATA"),
                               SB::Tone::Info);
         status_bar_->set_tooltip(QStringLiteral("source"),
-                                 tr("Prices, ranges, volume and charts: public market data from Yahoo Finance, "
-                                    "typically delayed 15 minutes. No depth without a live broker."));
+                                 tr("Quotes and charts use shared market data and may be delayed. "
+                                    "Market depth uses the live broker feed."));
         status_bar_->set_item_visible(QStringLiteral("fresh"), true);
         status_bar_->set_text(QStringLiteral("fresh"),
                               tr("%1 \xC2\xB7 %2/%3 symbols current")

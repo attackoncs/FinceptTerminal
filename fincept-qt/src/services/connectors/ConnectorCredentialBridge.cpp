@@ -26,6 +26,7 @@ struct ConnBridgeEntry {
 // scripts read (resources/data_connectors.json) or that PythonRunner manages by hand.
 constexpr ConnBridgeEntry kConnBridgeTable[] = {
     {"alpha-vantage", {"apiKey", "ALPHA_VANTAGE_API_KEY"}}, // alphavantage_data.py, alpha_vantage_extra_data.py
+    {"finage", {"apiKey", "FINAGE_API_KEY"}},               // equity_market_data.py
     {"finnhub", {"apiKey", "FINNHUB_API_KEY"}},             // finnhub_data.py
     {"polygon-io", {"apiKey", "POLYGON_API_KEY"}},          // polygon_io_data.py
     {"tiingo", {"apiToken", "TIINGO_API_KEY"}},             // tiingo_data.py

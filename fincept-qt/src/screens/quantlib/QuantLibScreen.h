@@ -17,6 +17,9 @@
 #include <QTreeWidget>
 #include <QWidget>
 
+#include <atomic>
+#include <memory>
+
 namespace fincept::screens {
 
 class QuantLibParamForm;
@@ -110,7 +113,7 @@ class QuantLibScreen : public QWidget, public IStatefulScreen, public fincept::s
     void remember_body(const QString& endpoint, const QJsonObject& body);
     /// `automatic` = the view's default run (not the user's): it is cancelled
     /// when the view is left and never draws under another endpoint.
-    void execute_api(const QString& endpoint, const QJsonObject& params, bool automatic = false);
+    void execute_endpoint(const QString& endpoint, const QJsonObject& params, bool automatic = false);
     /// Drops the call in flight without touching the results pane: its callback
     /// becomes stale and its transfer is aborted.
     void abandon_request();
@@ -156,6 +159,7 @@ class QuantLibScreen : public QWidget, public IStatefulScreen, public fincept::s
     bool loading_ = false;
     quint64 request_seq_ = 0;   ///< bumped per call; a callback with an older value is stale
     quint64 request_id_ = 0;    ///< QuantLibClient id of the call in flight (0 = none / cached)
+    std::shared_ptr<std::atomic_bool> local_cancel_;
     QString loading_endpoint_;  ///< endpoint of the call in flight
     bool paid_plan_ = false;
     QString form_endpoint_; ///< endpoint the parameter form currently shows
@@ -196,6 +200,7 @@ class QuantLibScreen : public QWidget, public IStatefulScreen, public fincept::s
     QLineEdit* filter_edit_ = nullptr;
     QComboBox* endpoint_combo_ = nullptr;
     QLabel* access_label_ = nullptr;
+    QPushButton* local_alternative_btn_ = nullptr;
     QLabel* params_title_ = nullptr;
     QuantLibParamForm* param_form_ = nullptr;
     QPushButton* exec_btn_ = nullptr;

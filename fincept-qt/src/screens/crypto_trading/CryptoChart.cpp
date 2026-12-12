@@ -32,6 +32,7 @@
 #include "ui/charts/CandleData.h"
 #include "ui/charts/ChartOverlayManager.h"
 #include "ui/charts/IndicatorPicker.h"
+#include "ui/charts/ChartStrategyGraphics.h"
 #include "ui/charts/layers/BollingerLayer.h"
 #include "ui/charts/layers/EmaLayer.h"
 #include "ui/charts/layers/PivotLayer.h"
@@ -400,6 +401,11 @@ CryptoChart::CryptoChart(QWidget* parent) : QWidget(parent) {
 
     indicator_picker_ = new fincept::ui::IndicatorPicker(overlay_mgr_, this);
     layout->insertWidget(layout->indexOf(plot_pane_), indicator_picker_);
+    strategy_selector_ = new fincept::ui::ChartStrategySelector(this);
+    layout->insertWidget(layout->indexOf(plot_pane_), strategy_selector_);
+    auto* strategy_graphics = new fincept::ui::ChartStrategyGraphics(chart_, series_);
+    connect(strategy_selector_, &fincept::ui::ChartStrategySelector::overlays_changed, strategy_graphics,
+            &fincept::ui::ChartStrategyGraphics::set_tracks);
 
     connect(indicator_picker_, &fincept::ui::IndicatorPicker::indicator_requested, this, [this](const QString& id) {
         using namespace fincept::ui;
@@ -437,6 +443,7 @@ void CryptoChart::set_price_market(const QString& market) {
     if (market == price_market_)
         return;
     price_market_ = market;
+    strategy_selector_->set_market(market);
     // Re-derive the axis decimals and the price tag for the new quote asset.
     if (price_axis_ && last_max_price_ > 0)
         price_axis_->setLabelFormat(QStringLiteral("%.%1f").arg(
@@ -504,6 +511,8 @@ void CryptoChart::set_active_tf(int idx) {
             st->polish(tf_buttons_[i]);
         }
     }
+    if (active_tf_ != idx)
+        strategy_selector_->clear_candles();
     active_tf_ = idx;
     emit timeframe_changed(TF_LABELS[idx]);
 }
@@ -519,6 +528,7 @@ void CryptoChart::set_candles(const QVector<trading::Candle>& candles) {
     nav_.reset();
     rebuild_chart();
     overlay_mgr_->set_candles(fincept::ui::CandleData::from_candles(candles_));
+    strategy_selector_->set_candles(fincept::ui::CandleData::from_candles(candles_));
     apply_tf_axis_format();
     update_last_price_marker();
     // (A "pending timeframe" re-emit used to live here: every timeframe click
@@ -646,6 +656,7 @@ void CryptoChart::append_candles(const QVector<trading::Candle>& candles) {
     update_last_price_marker();
 
     overlay_mgr_->append_candles(accepted);
+    strategy_selector_->append_candles(accepted);
 
     // A streamed candle: live prices flow, so any "live updates stopped" no longer applies.
     if (!live_error_.isEmpty()) {
@@ -674,6 +685,7 @@ void CryptoChart::recompute_bounds() {
 }
 
 void CryptoChart::clear() {
+    strategy_selector_->clear_candles();
     candles_.clear();
     nav_.reset();
     series_->clear();

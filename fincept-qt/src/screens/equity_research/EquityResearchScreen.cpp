@@ -170,8 +170,11 @@ EquityResearchScreen::EquityResearchScreen(QWidget* parent) : QWidget(parent) {
     connect(refresh_timer_, &QTimer::timeout, this, [this]() {
         // Quote only — re-running info/candles every 30 s reset the Overview chart period.
         // A symbol Yahoo said it does not have is not polled again.
-        if (!current_symbol_.isEmpty() && !symbol_not_found_)
-            services::equity::EquityResearchService::instance().load_quote_only(current_symbol_);
+        auto& service = services::equity::EquityResearchService::instance();
+        const auto* source = services::equity::equity_market_data_source(
+            service.market_data_provider(services::equity::MarketDataKind::Quote));
+        if (source->poll_quote && !current_symbol_.isEmpty() && !symbol_not_found_)
+            service.load_quote_only(current_symbol_);
     });
 
     auto& svc = services::equity::EquityResearchService::instance();
@@ -702,7 +705,7 @@ void EquityResearchScreen::load_symbol(const QString& requested, bool publish_to
     ++load_seq_; // any lookup still running belongs to the previous entry
     auto& svc = services::equity::EquityResearchService::instance();
     resolve_allowed_ =
-        allow_resolve && svc.market_data_provider() == services::equity::EquityResearchService::MarketDataProvider::Yahoo;
+        allow_resolve && svc.market_data_provider(services::equity::MarketDataKind::Quote) == services::equity::MarketDataProvider::Yahoo;
     resolve_tried_for_.clear();
     symbol_not_found_ = false;
     resolved_from_ = resolved_from;
@@ -764,7 +767,14 @@ void EquityResearchScreen::on_load_failed(const services::equity::LoadFailure& f
     // fail the same way).
     if (!resolve_allowed_ || resolve_tried_for_ == current_symbol_ || have_quote)
         return;
-    if (f.leg != QLatin1String("Quote") && f.leg != QLatin1String("Info") && f.leg != QLatin1String("Historical"))
+    auto& service = services::equity::EquityResearchService::instance();
+    using services::equity::MarketDataKind;
+    using services::equity::MarketDataProvider;
+    const bool yahoo_leg =
+        f.leg == QLatin1String("Quote") ||
+        (f.leg == QLatin1String("Info") && service.market_data_provider(MarketDataKind::Profile) == MarketDataProvider::Yahoo) ||
+        (f.leg == QLatin1String("Historical") && service.market_data_provider(MarketDataKind::History) == MarketDataProvider::Yahoo);
+    if (!yahoo_leg)
         return;
     const bool not_found = f.code == QLatin1String("not_found");
     const bool transport = f.code == QLatin1String("network") || f.code == QLatin1String("rate_limited");
@@ -923,7 +933,15 @@ void EquityResearchScreen::update_quote_bar(const services::equity::QuoteData& q
 
     sym_label_->setText(q.symbol);
     price_label_->setText(q.price > 0.0 ? equity_fmt::price(q.price, ccy) : kDash);
-    set_price_tone(QString(), QString()); // a fresh quote clears any stale / error marking
+    const auto& service = services::equity::EquityResearchService::instance();
+    const auto* source = services::equity::equity_market_data_source(
+        service.market_data_provider(services::equity::MarketDataKind::Quote));
+    QString tip;
+    if (!source->poll_quote && q.timestamp > 0) {
+        const auto day = QDateTime::fromSecsSinceEpoch(q.timestamp, QTimeZone::UTC).date();
+        tip = tr("%1 close on %2").arg(QLatin1String(source->name), day.toString(Qt::ISODate));
+    }
+    set_price_tone(QString(), tip); // a fresh quote clears any stale / error marking
 
     if (q.price > 0.0) {
         // An unchanged price (RELIANCE.NS before the open: 0.00, 0.00%) is neither up nor
@@ -1016,14 +1034,22 @@ void EquityResearchScreen::on_download_csv_clicked() {
     period_combo->setCurrentText("1y");
     form->addRow(tr("Period:"), period_combo);
     auto* interval_combo = new QComboBox(dlg);
-    interval_combo->addItems({"1m", "5m", "15m", "30m", "1h", "1d", "1wk", "1mo"});
+    const auto& service = services::equity::EquityResearchService::instance();
+    const auto* source = services::equity::equity_market_data_source(
+        service.market_data_provider(services::equity::MarketDataKind::History));
+    if (source->intraday)
+        interval_combo->addItems({"1m", "5m", "15m", "30m", "1h", "1d", "1wk", "1mo"});
+    else
+        interval_combo->addItem(QStringLiteral("1d"));
     interval_combo->setCurrentText("1d");
     form->addRow(tr("Interval:"), interval_combo);
     root->addLayout(form);
 
-    auto* note = new QLabel(tr("Intraday intervals (below 1d) cover roughly the last 60 days. "
-                               "Times are UTC. Price adjustments depend on the selected provider."),
-                            dlg);
+    QString note_text = tr("Source: %1. The available date range and price adjustments depend on the provider and plan. "
+                           "Times are UTC.").arg(QLatin1String(source->name));
+    if (source->provider == services::equity::MarketDataProvider::Tiingo)
+        note_text += QLatin1Char(' ') + tr("CSV retention requires a Tiingo plan that permits local storage.");
+    auto* note = new QLabel(note_text, dlg);
     note->setObjectName(QStringLiteral("erCsvNote"));
     note->setWordWrap(true);
     root->addWidget(note);
@@ -1117,9 +1143,13 @@ void EquityResearchScreen::on_download_csv_clicked() {
                             set_busy(false);
                             return;
                         }
+                        const auto first = QDateTime::fromSecsSinceEpoch(candles.first().timestamp, QTimeZone::UTC);
+                        const auto last = QDateTime::fromSecsSinceEpoch(candles.last().timestamp, QTimeZone::UTC);
                         QMessageBox::information(
                             dlg, tr("Download complete"),
-                            tr("Saved %1 rows for %2 to:\n%3").arg(candles.size()).arg(symbol, path));
+                            tr("Saved %1 rows for %2 from %3 through %4 (UTC).\n%5")
+                                .arg(candles.size())
+                                .arg(symbol, first.date().toString(Qt::ISODate), last.date().toString(Qt::ISODate), path));
                         dlg->accept();
                     });
             });
@@ -1249,8 +1279,8 @@ void EquityResearchScreen::hub_subscribe_broker_quote() {
 
     if (current_symbol_.isEmpty())
         return;
-    if (services::equity::EquityResearchService::instance().market_data_provider() !=
-        services::equity::EquityResearchService::MarketDataProvider::Yahoo)
+    if (services::equity::EquityResearchService::instance().market_data_provider(services::equity::MarketDataKind::Quote) !=
+        services::equity::MarketDataProvider::Yahoo)
         return;
     if (!current_symbol_.endsWith(QStringLiteral(".NS")) && !current_symbol_.endsWith(QStringLiteral(".BO")))
         return;

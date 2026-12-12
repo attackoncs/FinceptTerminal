@@ -122,6 +122,9 @@ class CryptoTradingScreen : public QWidget, public IStatefulScreen, public IGrou
     // `attempt` drives the retry backoff for an empty OHLCV response (#338) —
     // callers always start at 0.
     void async_fetch_candles(const QString& symbol, const QString& timeframe, int attempt = 0);
+    QString chart_exchange() const;
+    void set_chart_exchange(const QString& exchange);
+    void update_chart_exchange_label();
     void async_fetch_live_positions();
     void async_fetch_live_orders();
     void async_fetch_live_balance();
@@ -222,6 +225,7 @@ class CryptoTradingScreen : public QWidget, public IStatefulScreen, public IGrou
     crypto::CryptoTickerBar* ticker_bar_ = nullptr;
     crypto::CryptoWatchlist* watchlist_ = nullptr;
     crypto::CryptoChart* chart_ = nullptr;
+    QLabel* chart_exchange_label_ = nullptr;
     crypto::CryptoOrderEntry* order_entry_ = nullptr;
     crypto::CryptoOrderBook* orderbook_ = nullptr;
     crypto::CryptoBottomPanel* bottom_panel_ = nullptr;
@@ -243,7 +247,9 @@ class CryptoTradingScreen : public QWidget, public IStatefulScreen, public IGrou
     QTimer* clock_timer_ = nullptr;
 
     // ── State ──
-    QString exchange_id_ = "kraken";
+    QString exchange_id_;
+    QString configured_trading_exchange_;
+    QString chart_exchange_override_;
     QString selected_symbol_ = "BTC/USDT";
     crypto::TradingMode trading_mode_ = crypto::TradingMode::Paper;
 
@@ -255,6 +261,8 @@ class CryptoTradingScreen : public QWidget, public IStatefulScreen, public IGrou
     // empty OHLCV response keep a good chart instead of wiping it, while still
     // clearing content that belongs to a symbol the user has left (#338).
     QString chart_symbol_;
+    qint64 last_chart_candle_ms_ = 0;
+    qint64 last_chart_fetch_ms_ = 0;
     static constexpr int CANDLE_FETCH_MAX_ATTEMPTS = 3;
     static constexpr int CANDLE_FETCH_RETRY_MS = 2000;
 

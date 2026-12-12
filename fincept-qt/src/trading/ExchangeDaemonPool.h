@@ -25,9 +25,11 @@
 #include <QMutex>
 #include <QObject>
 #include <QProcess>
+#include <QStringList>
 #include <QWaitCondition>
 
 #include <atomic>
+#include <optional>
 
 namespace fincept::trading {
 
@@ -35,6 +37,8 @@ class ExchangeDaemonPool : public QObject {
     Q_OBJECT
   public:
     static ExchangeDaemonPool& instance();
+    inline static const QString kPublicProxySetting = QStringLiteral("crypto_public_proxy");
+    static void apply_public_proxy(QProcessEnvironment& env);
 
     /// Non-blocking start. Caller may hook `ready()` or call `wait_for_ready()`
     /// from a worker thread. Safe to call multiple times — no-op if already
@@ -75,6 +79,11 @@ class ExchangeDaemonPool : public QObject {
     QJsonObject call(const QString& exchange, const QString& method, const QJsonObject& args,
                      const ExchangeCredentials& credentials = {}, int timeout_ms = 15000);
 
+    /// Public chart data. This RPC leaves the daemon's account credentials untouched.
+    QJsonObject fetch_public_ohlcv(const QString& exchange, const QString& symbol, const QString& timeframe, int limit,
+                                  bool exact_market = true);
+    QJsonObject fetch_public_tickers(const QString& exchange, const QStringList& symbols);
+
     /// Drop cached credential-sent state for a given exchange — use this
     /// after an API-key rotation so the next `call()` re-sends creds (or, if the
     /// caller's credentials are now empty, tells the daemon to drop its copy).
@@ -105,6 +114,8 @@ class ExchangeDaemonPool : public QObject {
     ExchangeDaemonPool();
     ~ExchangeDaemonPool();
 
+    QJsonObject call_impl(const QString& exchange, const QString& method, const QJsonObject& args,
+                          const std::optional<ExchangeCredentials>& credentials, int timeout_ms);
     void drain_buffer();
     void send_credentials_if_needed(const QString& exchange, const ExchangeCredentials& creds);
     /// start() for the automatic paths: honours the back-off (schedules the start

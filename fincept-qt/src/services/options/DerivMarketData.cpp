@@ -119,6 +119,7 @@ FreeChain parse_free_chain(const QByteArray& json) {
     const int ce = col("e"), ck = col("k"), cc = col("c"), cbid = col("bid"), cask = col("ask"), clast = col("last"),
               cvol = col("vol"), coi = col("oi"), civ = col("iv");
     const QJsonArray rows = o.value(QStringLiteral("rows")).toArray();
+    const bool nullable_interest = o.value(QStringLiteral("open_interest_nullable")).toBool();
     c.quotes.reserve(rows.size());
     if (ce < 0 || ck < 0 || cc < 0) {
         c.status = QStringLiteral("parse_error");
@@ -138,7 +139,11 @@ FreeChain parse_free_chain(const QByteArray& json) {
         q.ask = dmd_num(at(cask));
         q.last = dmd_num(at(clast));
         q.volume = dmd_int(at(cvol));
-        q.open_interest = dmd_int(at(coi));
+        const double interest = dmd_num(at(coi));
+        if (std::isfinite(interest) && interest >= 0 && interest < std::ldexp(1.0, 63) && std::trunc(interest) == interest) {
+            q.open_interest = static_cast<qint64>(interest);
+            q.open_interest_reported = interest > 0 || nullable_interest;
+        }
         q.feed_iv = dmd_num(at(civ));
         c.quotes.append(q);
     }

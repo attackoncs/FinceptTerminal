@@ -1,5 +1,6 @@
 #include "screens/dashboard/widgets/TopMoversWidget.h"
 
+#include "core/events/EventBus.h"
 #include "datahub/DataHub.h"
 #include "datahub/DataHubMetaTypes.h"
 #include "screens/dashboard/widgets/RegionPin.h"
@@ -11,6 +12,7 @@
 #include "ui/theme/Theme.h"
 
 #include <QButtonGroup>
+#include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QJsonArray>
@@ -29,6 +31,8 @@ namespace {
 namespace tm_fmt = fincept::ui::formatting;
 using fincept::services::MarketDataService;
 using fincept::services::ScreenerService;
+using fincept::services::equity::MarketDataKind;
+using fincept::services::equity::MarketDataProvider;
 
 enum TmCol { TmSym = 0, TmLast, TmPct, TmVol, TmRel, TmCap, TmCount };
 
@@ -57,7 +61,7 @@ TopMoversWidget::TopMoversWidget(const QJsonObject& cfg, QWidget* parent)
     connect(tabs_, &QButtonGroup::idClicked, this, [this](int id) {
         tab_ = id;
         rows_.clear();
-        if (list_mode_)
+        if (ranks_quotes())
             render();
         else
             run_screen(false);
@@ -84,11 +88,11 @@ TopMoversWidget::TopMoversWidget(const QJsonObject& cfg, QWidget* parent)
 
     auto& svc = ScreenerService::instance();
     connect(&svc, &ScreenerService::results_ready, this, [this](const services::ScreenerResult& r) {
-        if (!list_mode_ && r.key == pending_key_)
+        if (!ranks_quotes() && r.key == pending_key_)
             apply_result(r);
     });
     connect(&svc, &ScreenerService::run_failed, this, [this](const QString& key, const QString& err) {
-        if (list_mode_ || key != pending_key_)
+        if (ranks_quotes() || key != pending_key_)
             return;
         if (rows_.isEmpty())
             set_error(tr("Movers unavailable: %1").arg(err));
@@ -99,24 +103,31 @@ TopMoversWidget::TopMoversWidget(const QJsonObject& cfg, QWidget* parent)
             [this]() {
                 if (!region_pin_.isEmpty())
                     return; // pinned to its own region (RegionPin.h)
-                update_title();
-                if (!list_mode_) {
-                    rows_.clear();
-                    if (isVisible())
-                        run_screen(false);
-                }
+                if (!list_mode_)
+                    restart_source();
             });
+
+    connect(&EventBus::instance(), &EventBus::eventPublished, this, [this](const QString& event, const QVariantMap&) {
+        if (event != QLatin1String("market.feed_changed"))
+            return;
+        const auto provider = MarketDataService::configured_source(MarketDataKind::Quote);
+        if (provider == quote_provider_)
+            return;
+        quote_provider_ = provider;
+        source_changed_ms_ = QDateTime::currentMSecsSinceEpoch();
+        restart_source();
+    });
 
     refresh_timer_ = new QTimer(this);
     refresh_timer_->setInterval(5 * 60 * 1000);
     connect(refresh_timer_, &QTimer::timeout, this, [this]() {
-        if (!list_mode_)
+        if (!ranks_quotes())
             run_screen(false);
     });
     connect(this, &BaseWidget::refresh_requested, this, [this]() {
-        if (list_mode_) {
+        if (ranks_quotes()) {
             QStringList t;
-            for (const auto& s : symbols_)
+            for (const auto& s : ranking_symbols())
                 t << MarketDataService::quote_topic(s);
             datahub::DataHub::instance().request(t, true);
         } else {
@@ -128,6 +139,7 @@ TopMoversWidget::TopMoversWidget(const QJsonObject& cfg, QWidget* parent)
     tm_fmt::on_format_changed(this, [this]() { schedule_render([this]() { render(); }); });
 
     set_configurable(true);
+    quote_provider_ = MarketDataService::configured_source(MarketDataKind::Quote);
     on_theme_changed();
     set_loading(true);
     apply_config(cfg);
@@ -190,27 +202,45 @@ void TopMoversWidget::apply_config(const QJsonObject& cfg) {
     tab_ = std::clamp(cfg.value("tab").toInt(0), 0, 2);
     if (auto* b = tabs_->button(tab_))
         b->setChecked(true);
+    restart_source();
+}
+
+void TopMoversWidget::restart_source() {
+    datahub::DataHub::instance().unsubscribe(this);
+    hub_active_ = false;
+    untrack_topics();
+    refresh_timer_->stop();
+    pending_key_.clear();
     rows_.clear();
     quotes_.clear();
+    footer_->clear();
     update_title();
-    if (isVisible()) {
-        datahub::DataHub::instance().unsubscribe(this);
-        hub_active_ = false;
-        untrack_topics();
-        if (list_mode_)
-            subscribe_list();
-        else
-            run_screen(false);
+    set_loading(true);
+    render();
+    if (!isVisible())
+        return;
+    if (ranks_quotes()) {
+        subscribe_list();
+    } else {
+        run_screen(false);
+        refresh_timer_->start();
     }
+}
+
+bool TopMoversWidget::ranks_quotes() const {
+    return list_mode_ || quote_provider_ != MarketDataProvider::Yahoo;
+}
+
+QStringList TopMoversWidget::ranking_symbols() const {
+    return list_mode_ ? symbols_ : tile_profile(region_pin_).movers;
 }
 
 QDialog* TopMoversWidget::make_config_dialog(QWidget* parent) {
     QVector<QuoteGridEntry> current;
-    const QStringList base = list_mode_ ? symbols_ : tile_profile(region_pin_).movers;
+    const QStringList base = ranking_symbols();
     for (const auto& s : base)
         current.append({s, {}, {}});
-    auto* dlg = new SymbolListDialog(tr("Movers universe — your own list, or Region defaults for the region's "
-                                        "large-cap screener"),
+    auto* dlg = new SymbolListDialog(tr("Choose your own symbols or use the regional defaults."),
                                      current,
                                      [pin = region_pin_]() {
                                          QVector<QuoteGridEntry> d;
@@ -252,14 +282,18 @@ void TopMoversWidget::run_screen(bool force) {
 void TopMoversWidget::subscribe_list() {
     auto& hub = datahub::DataHub::instance();
     hub.unsubscribe(this);
+    const auto symbols = ranking_symbols();
     QStringList topics;
-    for (const auto& s : symbols_)
+    for (const auto& s : symbols)
         topics << MarketDataService::quote_topic(s);
     track_topics(topics, /*drive_loading_overlay=*/true);
-    for (const auto& s : symbols_) {
+    for (const auto& s : symbols) {
         const QString t = MarketDataService::quote_topic(s);
         hub.subscribe(this, t, [this, s, t](const QVariant& v) {
             if (!v.canConvert<services::QuoteData>())
+                return;
+            // Cached values from before a source switch must not enter the new ranking.
+            if (source_changed_ms_ > 0 && datahub::DataHub::instance().last_publish_ms(t) < source_changed_ms_)
                 return;
             quotes_.insert(s, v.value<services::QuoteData>());
             note_topic_value(t);
@@ -267,7 +301,7 @@ void TopMoversWidget::subscribe_list() {
         });
     }
     hub_active_ = true;
-    footer_->setText(tr("Ranked from live quotes of your %n symbol(s)", "", int(symbols_.size())));
+    render();
 }
 
 void TopMoversWidget::on_topic_errors_changed() {
@@ -282,11 +316,13 @@ int TopMoversWidget::visible_rows() const {
 
 void TopMoversWidget::render() {
     QVector<Row> rows = rows_;
-    if (list_mode_) {
+    const bool using_quotes = ranks_quotes();
+    if (using_quotes) {
         rows.clear();
-        for (const auto& s : symbols_) {
+        const auto symbols = ranking_symbols();
+        for (const auto& s : symbols) {
             const auto q = quotes_.constFind(s);
-            if (q == quotes_.constEnd())
+            if (q == quotes_.constEnd() || !std::isfinite(q->price) || q->price <= 0)
                 continue;
             Row r;
             r.symbol = s;
@@ -300,6 +336,8 @@ void TopMoversWidget::render() {
                                : services::kMarketDataAbsent;
             rows.append(r);
         }
+        footer_->setText(list_mode_ ? tr("Your list: quotes for %1 of %2 symbols").arg(rows.size()).arg(symbols.size())
+                                    : tr("Regional list: quotes for %1 of %2 symbols").arg(rows.size()).arg(symbols.size()));
         const auto k = kind();
         std::sort(rows.begin(), rows.end(), [k](const Row& a, const Row& b) {
             if (k == dash_screens::MoverKind::Active)
@@ -358,7 +396,7 @@ void TopMoversWidget::render() {
     // Columns drop out as the tile narrows.
     const int dw = std::max(6, table_->fontMetrics().horizontalAdvance(QLatin1Char('0')));
     const int w = table_->viewport()->width();
-    const bool show[TmCount] = {true, true, true, w >= 40 * dw, w >= 48 * dw, w >= 58 * dw && !list_mode_};
+    const bool show[TmCount] = {true, true, true, w >= 40 * dw, w >= 48 * dw, w >= 58 * dw && !using_quotes};
     for (int c = TmLast; c < TmCount; ++c) {
         table_->setColumnHidden(c, !show[c]);
         table_->horizontalHeader()->setSectionResizeMode(c, QHeaderView::Fixed);
@@ -369,7 +407,7 @@ void TopMoversWidget::render() {
 
 void TopMoversWidget::showEvent(QShowEvent* e) {
     BaseWidget::showEvent(e);
-    if (list_mode_) {
+    if (ranks_quotes()) {
         if (!hub_active_)
             subscribe_list();
     } else {
@@ -414,6 +452,8 @@ void TopMoversWidget::retranslateUi() {
             b->setText(labels[i]);
     table_->set_headers({tr("SYMBOL"), tr("LAST"), tr("CHG%"), tr("VOL"), tr("REL VOL"), tr("MCAP")});
     update_title();
+    if (ranks_quotes())
+        render();
 }
 
 } // namespace fincept::screens::widgets

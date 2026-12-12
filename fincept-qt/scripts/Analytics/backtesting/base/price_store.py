@@ -1103,6 +1103,11 @@ def default_store() -> PriceStore:
 def get_bars(symbols: Sequence[str], start, end, interval: str = '1d', adjust: str = 'split+dividend',
              refresh: bool = False, progress: bool = True, store: Optional[PriceStore] = None) -> BarsResult:
     """See module doc. Never raises for a symbol problem: look at result.errors."""
+    if store is None:
+        from base.configured_history import configured_bars
+        selected = configured_bars(symbols, start, end, interval, refresh=refresh)
+        if selected is not None:
+            return selected
     return (store or default_store()).get(symbols, start, end, interval=interval, adjust=adjust,
                                          refresh=refresh, progress=progress)
 

@@ -3,9 +3,11 @@
 #include "core/logging/Logger.h"
 #include "core/process/ProcessTree.h"
 #include "python/PythonRunner.h"
+#include "storage/repositories/SettingsRepository.h"
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QMutexLocker>
 #include <QThread>
@@ -44,6 +46,12 @@ QString pool_resolve_script_path(const QString& relative) {
     return dir + "/" + relative;
 }
 } // namespace
+
+void ExchangeDaemonPool::apply_public_proxy(QProcessEnvironment& env) {
+    const auto proxy = SettingsRepository::instance().get(kPublicProxySetting);
+    if (proxy.is_ok() && !proxy.value().isEmpty())
+        env.insert(QStringLiteral("FINCEPT_CRYPTO_PUBLIC_PROXY"), proxy.value());
+}
 
 ExchangeDaemonPool& ExchangeDaemonPool::instance() {
     static ExchangeDaemonPool s;
@@ -250,7 +258,9 @@ void ExchangeDaemonPool::launch() {
     // apart from ws_stream's. start() always runs on this object's thread (the
     // main thread, see the constructor); build_python_env() reads SecureStorage,
     // which is safe from any thread.
-    process_->setProcessEnvironment(python::PythonRunner::instance().build_python_env());
+    auto env = python::PythonRunner::instance().build_python_env();
+    apply_public_proxy(env);
+    process_->setProcessEnvironment(env);
 
     QStringList args;
     args << "-u" << "-B" << script_path;
@@ -432,6 +442,24 @@ void ExchangeDaemonPool::drain_buffer() {
 
 QJsonObject ExchangeDaemonPool::call(const QString& exchange, const QString& method, const QJsonObject& args,
                                      const ExchangeCredentials& credentials, int timeout_ms) {
+    return call_impl(exchange, method, args, credentials, timeout_ms);
+}
+
+QJsonObject ExchangeDaemonPool::fetch_public_ohlcv(const QString& exchange, const QString& symbol,
+                                                const QString& timeframe, int limit, bool exact_market) {
+    return call_impl(exchange, QStringLiteral("fetch_ohlcv"),
+                     {{"symbol", symbol}, {"timeframe", timeframe}, {"limit", limit}, {"exact_market", exact_market}},
+                     std::nullopt, 15000);
+}
+
+QJsonObject ExchangeDaemonPool::fetch_public_tickers(const QString& exchange, const QStringList& symbols) {
+    return call_impl(exchange, QStringLiteral("fetch_tickers"),
+                     {{"symbols", QJsonArray::fromStringList(symbols)}, {"exact_market", true}},
+                     std::nullopt, 15000);
+}
+
+QJsonObject ExchangeDaemonPool::call_impl(const QString& exchange, const QString& method, const QJsonObject& args,
+                                         const std::optional<ExchangeCredentials>& credentials, int timeout_ms) {
     if (!ready_.load()) {
         // Given up after repeated failed starts: answer at once with the reason (the
         // give-up was logged once) instead of every caller waiting out 8 s.
@@ -488,7 +516,8 @@ QJsonObject ExchangeDaemonPool::call(const QString& exchange, const QString& met
                 response_ready_.wakeAll();
                 return;
             }
-            send_credentials_if_needed(exchange, credentials);
+            if (credentials)
+                send_credentials_if_needed(exchange, *credentials);
             process_->write(payload);
         },
         Qt::QueuedConnection);

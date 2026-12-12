@@ -1,6 +1,7 @@
 #pragma once
 #include "screens/dashboard/widgets/BaseWidget.h"
 #include "screens/dashboard/widgets/DashboardScreens.h"
+#include "services/equity/EquityMarketData.h"
 #include "services/markets/MarketDataTypes.h"
 
 #include <QHash>
@@ -18,10 +19,10 @@ namespace fincept::screens::widgets {
 
 /// Top movers tile — GAINERS / LOSERS / MOST ACTIVE.
 ///
-/// Default ("region" universe): the user's MarketProfile region large caps from
-/// the Yahoo screener (ScreenerService, sorted server-side), refreshed every
-/// 5 minutes while visible. "List" universe (legacy {"symbols": [...]} configs
-/// keep it): the tile's own symbols ranked from their live quotes. The number of
+/// Default ("region" universe): the Yahoo screener for Yahoo quotes, or a ranking
+/// of the MarketProfile's regional list using the configured quote feed.
+/// "List" universe (legacy {"symbols": [...]} configs keep it): the tile's own
+/// symbols ranked from their quotes. The number of
 /// rows follows the tile height. Config: {"universe": "region"|"list",
 /// "symbols": [...], "tab": 0..2}.
 class TopMoversWidget : public BaseWidget {
@@ -55,7 +56,10 @@ class TopMoversWidget : public BaseWidget {
     };
     void run_screen(bool force);
     void apply_result(const services::ScreenerResult& r);
+    void restart_source();
     void subscribe_list();
+    bool ranks_quotes() const;
+    QStringList ranking_symbols() const;
     void render();
     int visible_rows() const;
     void update_title();
@@ -67,6 +71,8 @@ class TopMoversWidget : public BaseWidget {
     QTimer* refresh_timer_ = nullptr;
 
     bool list_mode_ = false;
+    services::equity::MarketDataProvider quote_provider_ = services::equity::MarketDataProvider::Yahoo;
+    qint64 source_changed_ms_ = 0;
     QString region_pin_; ///< config "market_region" (RegionPin.h); "" = follow the selector
     QStringList symbols_;
     int tab_ = 0;

@@ -118,11 +118,20 @@ void MarketsPulseRibbon::update_tile(int index) {
     if (ticker.isEmpty())
         ticker = t.symbol;
     if (!r || !r->has_quote) {
-        if (r && !r->error.isEmpty())
+        QString detail;
+        if (!services::MarketDataService::configured_quote_covers(t.symbol)) {
+            t.tile->set_state(ui::StatTile::State::Normal);
+            t.tile->set_value(QStringLiteral("—"));
+            t.tile->set_sub_label(tr("No configured source"));
+            detail = tr("Select a source that covers %1 in Settings → Data Sources.").arg(ticker);
+        } else if (r && !r->error.isEmpty()) {
             t.tile->set_state(ui::StatTile::State::Error, r->error);
-        else
+            detail = r->error;
+        } else {
             t.tile->set_state(ui::StatTile::State::Loading);
-        t.tile->set_tooltip_text(QStringLiteral("%1  (%2)").arg(store_ ? store_->display_name(t.symbol) : ticker, ticker));
+        }
+        const auto symbol_tip = QStringLiteral("%1  (%2)").arg(store_ ? store_->display_name(t.symbol) : ticker, ticker);
+        t.tile->set_tooltip_text(detail.isEmpty() ? symbol_tip : symbol_tip + QLatin1Char('\n') + detail);
         return;
     }
     const services::QuoteData& q = r->quote;
@@ -133,7 +142,8 @@ void MarketsPulseRibbon::update_tile(int index) {
     // (S&P 500, VIX, the dollar index) and the 10Y yield are not money and get no unit.
     const bool money = r->cls != core::instrument::AssetClass::Index && r->cls != core::instrument::AssetClass::Fx &&
                        !q.currency.isEmpty() && fmt::is_money_quote(q.quote_type, t.symbol);
-    t.tile->set_value(money ? fmt::price_with_symbol(q.price, inst) : fmt::price(q.price, inst));
+    const auto price = money ? fmt::price_with_symbol(q.price, inst) : fmt::price(q.price, inst);
+    t.tile->set_value(t.symbol == QLatin1String("^TNX") ? fmt::pct(q.price, 2, false) : price);
     const int dir = markets_logic::direction_of(q.change);
     const QString arrow = dir > 0 ? QString::fromUtf8("\xe2\x96\xb2") // ▲
                                   : (dir < 0 ? QString::fromUtf8("\xe2\x96\xbc") : QStringLiteral("=")); // ▼

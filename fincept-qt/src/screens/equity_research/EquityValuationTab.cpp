@@ -668,8 +668,13 @@ QWidget* EquityValuationTab::build_multiples_section() {
 // ═════════════════════════════════════════════════════════════════════════════
 
 void EquityValuationTab::set_symbol(const QString& symbol) {
-    if (symbol.isEmpty() || symbol == current_symbol_)
+    auto& service = services::equity::EquityResearchService::instance();
+    const auto revision = service.market_data_revision();
+    if (symbol.isEmpty() || (symbol == current_symbol_ && revision == market_data_revision_))
         return;
+    if (revision != market_data_revision_)
+        last_info_ = {};
+    market_data_revision_ = revision;
     current_symbol_ = symbol;
     prefilled_for_.clear();
     prefill_notes_.clear();
@@ -691,14 +696,13 @@ void EquityValuationTab::set_symbol(const QString& symbol) {
     financials_failed_ = false;
     if (status_)
         status_->show_loading(tr("Loading statements and profile for %1…").arg(symbol));
-    auto& svc = services::equity::EquityResearchService::instance();
     if (financials_loaded_)
         run_scoring_models();
     else
-        svc.fetch_financials(symbol);
+        service.fetch_financials(symbol);
     if (last_info_.symbol.isEmpty())
-        svc.load_info_only(symbol);
-    svc.load_historical_only(symbol, QStringLiteral("max"));
+        service.load_info_only(symbol);
+    service.load_historical_only(symbol, QStringLiteral("max"));
     pre_fill_inputs();
     if (!last_info_.symbol.isEmpty())
         run_multiples();

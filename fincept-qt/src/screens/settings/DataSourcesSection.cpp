@@ -4,31 +4,121 @@
 
 #include "core/events/EventBus.h"
 #include "core/logging/Logger.h"
+#include "python/PythonRunner.h"
+#include "screens/crypto_trading/CryptoChartSource.h"
 #include "screens/settings/SettingsRowHelpers.h"
 #include "screens/settings/SettingsStyles.h"
 #include "services/equity/EquityResearchService.h"
+#include "services/markets/MarketDataService.h"
+#include "services/markets/SharedMarketCoverage.h"
+#include "datahub/DataHub.h"
 #include "storage/repositories/DataSourceRepository.h"
+#include "storage/repositories/SettingsRepository.h"
+#include "trading/ExchangeDaemonPool.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/EmptyState.h"
+#include "ui/widgets/Requirements.h"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
+#include <QInputDialog>
+#include <QJsonDocument>
+#include <QLineEdit>
 #include <QLabel>
 #include <QMap>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QPointer>
+#include <QRegularExpression>
 #include <QScrollArea>
 #include <QSet>
 #include <QSignalBlocker>
+#include <QSpinBox>
 #include <QString>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <QVector>
+
+#include <algorithm>
 
 namespace fincept::screens {
 
 namespace {
+
+void test_quote_source(QWidget* panel, QPushButton* button, services::equity::MarketDataProvider provider, bool shared,
+                       const QString& example = QStringLiteral("AAPL")) {
+    using services::equity::MarketDataProvider;
+    bool accepted = false;
+    const auto symbol = QInputDialog::getText(panel, DataSourcesSection::tr("Test quote source"), DataSourcesSection::tr("Symbol"),
+                                              QLineEdit::Normal, example, &accepted).trimmed().toUpper();
+    if (!accepted)
+        return;
+    static const QRegularExpression valid_symbol(QStringLiteral("^[A-Z0-9.^=/-]{1,32}$"));
+    if (!valid_symbol.match(symbol).hasMatch()) {
+        QMessageBox::warning(panel, DataSourcesSection::tr("Test quote source"), DataSourcesSection::tr("Enter a valid symbol."));
+        return;
+    }
+    const auto* source = services::equity::equity_market_data_source(provider);
+    if (services::equity::is_crypto_spot_source(provider)) {
+        button->setEnabled(false);
+        const auto name = QString::fromLatin1(source->name);
+        services::MarketDataService::instance().probe_crypto_quote(provider, symbol,
+            [owner = QPointer<QWidget>(panel), control = QPointer<QPushButton>(button), name, symbol](
+                const QJsonObject& row, const QString& error) {
+                if (!owner || !control)
+                    return;
+                control->setEnabled(true);
+                const double price = row.value("price").toDouble();
+                if (price > 0)
+                    QMessageBox::information(owner, DataSourcesSection::tr("Test quote source"),
+                        DataSourcesSection::tr("%1 returned %2 at %3.")
+                            .arg(name, symbol, QString::number(price, 'g', 10)));
+                else
+                    QMessageBox::warning(owner, DataSourcesSection::tr("Test quote source"),
+                        error.isEmpty() ? DataSourcesSection::tr("%1 could not return a quote for %2.").arg(name, symbol)
+                                        : error);
+            });
+        return;
+    }
+    QString script = QStringLiteral("equity_market_data.py");
+    QStringList args{"quote", symbol};
+    if (provider == MarketDataProvider::Yahoo) {
+        script = QStringLiteral("yfinance_data.py");
+    } else if (provider == MarketDataProvider::Frankfurter) {
+        script = QStringLiteral("frankfurter_market_data.py");
+    } else if (provider == MarketDataProvider::FredDaily) {
+        script = QStringLiteral("fred_market_data.py");
+    } else if (provider == MarketDataProvider::Massive) {
+        script = QStringLiteral("polygon_io_data.py");
+        args[0].prepend(shared ? QStringLiteral("shared_") : QStringLiteral("research_"));
+    } else {
+        args.prepend(QString::fromLatin1(source->id));
+        if (shared)
+            args.prepend(QStringLiteral("--shared"));
+    }
+    button->setEnabled(false);
+    const QString name = QString::fromLatin1(source->name);
+    python::PythonRunner::instance().run(script, args,
+        [owner = QPointer<QWidget>(panel), control = QPointer<QPushButton>(button), name, symbol](python::PythonResult result) {
+            if (!owner || !control)
+                return;
+            control->setEnabled(true);
+            const auto row = QJsonDocument::fromJson(python::extract_json(result.output).toUtf8()).object();
+            const auto price = row.value("price");
+            if (result.success && price.isDouble() && price.toDouble() > 0) {
+                QMessageBox::information(owner, DataSourcesSection::tr("Test quote source"),
+                    DataSourcesSection::tr("%1 returned %2 at %3.").arg(name, symbol, QString::number(price.toDouble(), 'g', 10)));
+                return;
+            }
+            const auto reason = row.value("error").toString().trimmed();
+            QMessageBox::warning(owner, DataSourcesSection::tr("Test quote source"),
+                reason.isEmpty() ? DataSourcesSection::tr("%1 could not return a quote for %2.").arg(name, symbol)
+                                 : DataSourcesSection::tr("%1: %2").arg(name, reason.left(280)));
+        });
+}
 
 QString ds_transport_badge(const QString& type) {
     if (type == "websocket")
@@ -150,39 +240,360 @@ QWidget* DataSourcesSection::build_content() {
     vl->addWidget(info);
     vl->addSpacing(4);
 
-    {
+    for (const bool shared : {true, false}) {
         using EquityService = services::equity::EquityResearchService;
-        using Provider = EquityService::MarketDataProvider;
+        using MarketService = services::MarketDataService;
+        using services::equity::kEquityMarketDataSources;
+        using services::equity::MarketDataKind;
+        using services::equity::MarketDataProvider;
         auto& service = EquityService::instance();
-        auto* panel = make_panel(tr("EQUITY RESEARCH"));
+        auto* panel = make_panel(shared ? tr("DASHBOARD AND MARKETS") : tr("EQUITY RESEARCH"));
         auto* layout = qobject_cast<QVBoxLayout*>(panel->layout());
-        auto* row = new QHBoxLayout;
-        row->setContentsMargins(12, 4, 12, 0);
-        auto* label = new QLabel(tr("Overview data provider"), panel);
-        auto* provider = new QComboBox(panel);
-        label->setBuddy(provider);
-        provider->addItem(tr("Yahoo Finance"), static_cast<int>(Provider::Yahoo));
-        provider->addItem(tr("Massive (Polygon.io)"), static_cast<int>(Provider::Massive));
-        provider->setCurrentIndex(provider->findData(static_cast<int>(service.market_data_provider())));
-        row->addWidget(label);
-        row->addWidget(provider);
-        row->addStretch();
-        layout->addLayout(row);
+        auto* rows = new QGridLayout;
+        rows->setContentsMargins(12, 8, 12, 6);
 
-        auto* note = new QLabel(tr("Applies to quotes, price charts and company profiles. "
-                                   "Massive supports US listings and uses the Polygon.io key in Credentials. "
-                                   "Quote availability and history depend on your plan."), panel);
+        const auto add_provider_row = [&](int row, const QString& title, MarketDataKind kind) {
+            constexpr int credential_role = Qt::UserRole + 1;
+            auto* label = new QLabel(title, panel);
+            auto* provider = new QComboBox(panel);
+            auto* key_button = new QPushButton(tr("Configure API Key"), panel);
+            label->setBuddy(provider);
+            provider->setAccessibleName(title);
+            key_button->setAccessibleName(tr("Configure API key for %1").arg(title));
+
+            for (const auto& source : kEquityMarketDataSources) {
+                if (!source.supports(kind))
+                    continue;
+                QString name = QString::fromLatin1(source.name);
+                QString detail;
+                if (kind == MarketDataKind::Quote) {
+                    switch (source.provider) {
+                    case MarketDataProvider::Massive:
+                        name = tr("%1 (paid snapshot)").arg(name);
+                        detail = tr("Quotes require a plan with stock snapshot access.");
+                        if (shared)
+                            detail += QLatin1Char(' ') + tr("Major US index snapshots require an Indices plan.");
+                        break;
+                    case MarketDataProvider::AlphaVantage:
+                    case MarketDataProvider::Eodhd:
+                    case MarketDataProvider::Marketstack:
+                    case MarketDataProvider::Tiingo:
+                        name = tr("%1 (end of day)").arg(name);
+                        detail = tr("Shows the latest available daily close.");
+                        break;
+                    case MarketDataProvider::Intrinio:
+                        name = tr("%1 (paid end of day)").arg(name);
+                        detail = tr("Shows the latest daily close available with your Intrinio subscription.");
+                        break;
+                    case MarketDataProvider::Finage:
+                        name = tr("%1 (trial or subscription)").arg(name);
+                        detail = tr("Stock quotes depend on your Finage plan.");
+                        break;
+                    case MarketDataProvider::Longbridge:
+                        detail = tr("Requires a Longbridge App Key, App Secret, Access Token and active quote permissions.");
+                        break;
+                    case MarketDataProvider::Futu:
+                        detail = tr("Requires a running, signed-in Futu OpenD on this computer and active quote permissions.");
+                        break;
+                    default:
+                        break;
+                    }
+                } else if (kind == MarketDataKind::History) {
+                    detail = source.intraday ? tr("Daily and intraday bars depend on your plan.")
+                                             : tr("Daily bars only.");
+                    switch (source.provider) {
+                    case MarketDataProvider::AlphaVantage:
+                        detail += QLatin1Char(' ') + tr("Returns up to the latest 100 daily bars.");
+                        break;
+                    case MarketDataProvider::Eodhd:
+                    case MarketDataProvider::Marketstack:
+                        detail += QLatin1Char(' ') +
+                                  tr("The Max chart loads the latest year. Longer CSV ranges require an eligible plan.");
+                        break;
+                    case MarketDataProvider::Tiingo:
+                        detail += QLatin1Char(' ') + tr("CSV retention requires a plan that permits local storage.");
+                        break;
+                    case MarketDataProvider::Intrinio:
+                    case MarketDataProvider::Finage:
+                        detail += QLatin1Char(' ') + tr("A trial or subscription with historical access is required.");
+                        break;
+                    default:
+                        break;
+                    }
+                } else if (source.provider == MarketDataProvider::Finnhub ||
+                           source.provider == MarketDataProvider::Tiingo) {
+                    detail = tr("Basic company information.");
+                }
+                const int index = provider->count();
+                provider->addItem(name, static_cast<int>(source.provider));
+                provider->setItemData(index, detail, Qt::ToolTipRole);
+                if (source.credential)
+                    provider->setItemData(index, QString::fromLatin1(source.credential), credential_role);
+            }
+
+            auto update_controls = [provider, key_button](int index) {
+                const auto credential = provider->itemData(index, credential_role).toString();
+                const auto detail = provider->itemData(index, Qt::ToolTipRole).toString();
+                const auto selected = static_cast<MarketDataProvider>(provider->itemData(index).toInt());
+                const bool futu = selected == MarketDataProvider::Futu;
+                provider->setToolTip(detail);
+                provider->setAccessibleDescription(detail);
+                key_button->setText(futu ? tr("OpenD setup") : tr("Configure API Key"));
+                key_button->setEnabled(futu || !credential.isEmpty());
+            };
+            auto sync_provider = [provider, kind, shared, update_controls]() {
+                const auto selected = shared ? MarketService::configured_source(kind)
+                                             : EquityService::instance().market_data_provider(kind);
+                const QSignalBlocker blocker(provider);
+                provider->setCurrentIndex(provider->findData(static_cast<int>(selected)));
+                update_controls(provider->currentIndex());
+            };
+            sync_provider();
+            if (!shared)
+                connect(&service, &EquityService::market_data_provider_changed, panel, sync_provider);
+            connect(provider, &QComboBox::currentIndexChanged, panel,
+                    [panel, provider, kind, shared, sync_provider](int index) {
+                        if (index < 0)
+                            return;
+                        const auto selected = static_cast<MarketDataProvider>(provider->itemData(index).toInt());
+                        const auto saved = shared ? MarketService::instance().set_configured_source(kind, selected)
+                                                  : EquityService::instance().set_market_data_provider(kind, selected);
+                        if (saved.is_err()) {
+                            sync_provider();
+                            QMessageBox::warning(panel, tr("Data Sources"), tr("Could not save the data provider."));
+                        }
+                    });
+            connect(key_button, &QPushButton::clicked, panel, [panel, provider]() {
+                const auto selected = static_cast<MarketDataProvider>(provider->currentData().toInt());
+                if (selected == MarketDataProvider::Futu) {
+                    QMessageBox::information(panel, tr("Futu OpenD"),
+                        tr("Start the official Futu OpenD and sign in. Set its local port in the Futu OpenD section below."));
+                    return;
+                }
+                ui::open_setup_link(
+                    {QStringLiteral("settings"), QStringLiteral("credentials"),
+                     selected == MarketDataProvider::Longbridge ? QStringLiteral("Longbridge")
+                                                                : provider->currentData(credential_role).toString()},
+                    panel);
+            });
+            rows->addWidget(label, row, 0);
+            rows->addWidget(provider, row, 1);
+            rows->addWidget(key_button, row, 2);
+            if (kind == MarketDataKind::Quote) {
+                auto* test = new QPushButton(tr("Test quote"), panel);
+                connect(test, &QPushButton::clicked, panel, [panel, provider, test, shared] {
+                    test_quote_source(panel, test, static_cast<MarketDataProvider>(provider->currentData().toInt()), shared);
+                });
+                rows->addWidget(test, row, 3);
+            }
+        };
+
+        add_provider_row(0, tr("Quotes"), MarketDataKind::Quote);
+        if (shared) {
+            using services::SharedMarketAsset;
+            add_provider_row(1, tr("Company profiles"), MarketDataKind::Profile);
+            add_provider_row(2, tr("Charts and historical prices"), MarketDataKind::History);
+            const auto add_asset_row = [&](int row, const QString& title, SharedMarketAsset asset, const QString& example) {
+                auto* label = new QLabel(title, panel);
+                auto* combo = new QComboBox(panel);
+                auto* key = new QPushButton(tr("Configure API Key"), panel);
+                auto* test = new QPushButton(tr("Test quote"), panel);
+                label->setBuddy(combo);
+                combo->addItem(tr("Follow shared sources"), -1);
+                combo->addItem(QStringLiteral("Yahoo Finance"), static_cast<int>(MarketDataProvider::Yahoo));
+                if (asset == SharedMarketAsset::Crypto) {
+                    combo->addItem(QStringLiteral("Kraken"), static_cast<int>(MarketDataProvider::Kraken));
+                    combo->addItem(QStringLiteral("Coinbase"), static_cast<int>(MarketDataProvider::Coinbase));
+                } else {
+                    combo->addItem(tr("EOD Historical Data (daily close)"), static_cast<int>(MarketDataProvider::Eodhd));
+                }
+                if (asset == SharedMarketAsset::Forex) {
+                    combo->addItem(QStringLiteral("Twelve Data"), static_cast<int>(MarketDataProvider::TwelveData));
+                    combo->addItem(tr("Frankfurter (daily reference rates, no key)"), static_cast<int>(MarketDataProvider::Frankfurter));
+                }
+                if (asset == SharedMarketAsset::Index) {
+                    combo->addItem(QStringLiteral("Massive (Polygon.io)"), static_cast<int>(MarketDataProvider::Massive));
+                    combo->addItem(tr("FRED (daily indices and 10-year yield, no key)"),
+                                   static_cast<int>(MarketDataProvider::FredDaily));
+                }
+                const auto sync = [combo, key, test, asset] {
+                    const auto value = MarketService::configured_asset_source(asset);
+                    const QSignalBlocker blocker(combo);
+                    combo->setCurrentIndex(value ? combo->findData(static_cast<int>(*value)) : 0);
+                    key->setEnabled(value && services::equity::equity_market_data_source(*value)->credential);
+                    test->setEnabled(value.has_value());
+                };
+                sync();
+                connect(combo, &QComboBox::currentIndexChanged, panel, [panel, combo, sync, asset](int index) {
+                    if (index < 0)
+                        return;
+                    const auto value = combo->itemData(index).toInt();
+                    const auto choice = value < 0 ? std::optional<MarketDataProvider>{}
+                                                  : std::optional{static_cast<MarketDataProvider>(value)};
+                    if (MarketService::instance().set_configured_asset_source(asset, choice).is_err())
+                        QMessageBox::warning(panel, tr("Data Sources"), tr("Could not save the data provider."));
+                    sync();
+                });
+                connect(key, &QPushButton::clicked, panel, [panel, asset] {
+                    const auto selected = MarketService::configured_asset_source(asset);
+                    if (selected) {
+                        const auto* feed = services::equity::equity_market_data_source(*selected);
+                        if (feed && feed->credential)
+                            ui::open_setup_link({"settings", "credentials", QString::fromLatin1(feed->credential)}, panel);
+                    }
+                });
+                connect(test, &QPushButton::clicked, panel, [panel, test, asset, example] {
+                    const auto selected = MarketService::configured_asset_source(asset);
+                    if (selected)
+                        test_quote_source(panel, test, *selected, true, example);
+                });
+                rows->addWidget(label, row, 0);
+                rows->addWidget(combo, row, 1);
+                rows->addWidget(key, row, 2);
+                rows->addWidget(test, row, 3);
+            };
+            add_asset_row(3, tr("Forex quotes and history"), SharedMarketAsset::Forex, QStringLiteral("EURUSD=X"));
+            add_asset_row(4, tr("Commodity futures quotes and history"), SharedMarketAsset::Commodity, QStringLiteral("GC=F"));
+            add_asset_row(5, tr("Index quotes and history"), SharedMarketAsset::Index, QStringLiteral("^GSPC"));
+            add_asset_row(6, tr("Crypto spot quotes and history"), SharedMarketAsset::Crypto, QStringLiteral("BTC-USD"));
+            auto* fallback = new QCheckBox(tr("Use Yahoo Finance for symbols or intervals outside the selected feed's coverage"), panel);
+            fallback->setChecked(MarketService::yahoo_for_uncovered_markets());
+            rows->addWidget(fallback, 7, 0, 1, 4);
+            connect(fallback, &QCheckBox::toggled, panel, [panel, fallback](bool enabled) {
+                if (MarketService::instance().set_yahoo_for_uncovered_markets(enabled).is_err()) {
+                    const QSignalBlocker blocker(fallback);
+                    fallback->setChecked(!enabled);
+                    QMessageBox::warning(panel, tr("Data Sources"), tr("Could not save the fallback setting."));
+                }
+            });
+        } else {
+            add_provider_row(1, tr("Company profiles"), MarketDataKind::Profile);
+            add_provider_row(2, tr("Charts and CSV history"), MarketDataKind::History);
+        }
+        rows->setColumnStretch(4, 1);
+        layout->addLayout(rows);
+
+        auto* note = new QLabel(shared
+            ? tr("Also used by the shared feed in Equity Trading. Backtests use the selected historical data source. "
+                 "Alternative feeds mainly cover US stocks and ETFs. "
+                 "Twelve Data supports currency pairs, and Massive supports selected US indices. "
+                 "Longbridge and Futu also support eligible Hong Kong and mainland China listings. "
+                 "Other indices, futures and foreign listings may require Yahoo Finance. "
+                 "For market indices, FX and commodity futures, the selected history feed can supply missing quotes. "
+                 "A compatible quote feed can also supply chart intervals unavailable from the selected history feed.")
+            : tr("Available markets, history and request limits depend on the provider and plan. "
+                 "Yahoo Finance works without an API key."), panel);
         note->setWordWrap(true);
         note->setContentsMargins(12, 0, 12, 8);
         layout->addWidget(note);
-        connect(provider, &QComboBox::currentIndexChanged, panel, [panel, provider](int index) {
-            auto& equity = EquityService::instance();
-            const auto saved = equity.set_market_data_provider(static_cast<Provider>(provider->itemData(index).toInt()));
-            if (saved.is_err()) {
-                const QSignalBlocker blocker(provider);
-                provider->setCurrentIndex(provider->findData(static_cast<int>(equity.market_data_provider())));
-                QMessageBox::warning(panel, tr("Data Sources"), tr("Could not save the overview data provider."));
+        if (shared) {
+            auto* equity_trading = new QPushButton(tr("Stock Trading Data Source"), panel);
+            connect(equity_trading, &QPushButton::clicked, panel, [panel] {
+                ui::open_setup_link({QStringLiteral("equity_trading"), QStringLiteral("market_data"), {}}, panel);
+            });
+            layout->addWidget(equity_trading, 0, Qt::AlignLeft);
+        }
+        vl->addWidget(panel);
+    }
+
+    {
+        auto* panel = make_panel(tr("Futu OpenD"));
+        auto* layout = qobject_cast<QVBoxLayout*>(panel->layout());
+        auto* row = new QHBoxLayout;
+        row->setContentsMargins(12, 6, 12, 6);
+        auto* label = new QLabel(tr("Local OpenD port (127.0.0.1)"), panel);
+        auto* port = new QSpinBox(panel);
+        port->setRange(1, 65535);
+        const auto configured = SettingsRepository::instance().get("futu_opend_port", "11111");
+        bool valid = false;
+        const int value = configured.is_ok() ? configured.value().toInt(&valid) : 11111;
+        port->setValue(valid && value >= 1 && value <= 65535 ? value : 11111);
+        label->setBuddy(port);
+        auto* save = new QPushButton(tr("Save"), panel);
+        row->addWidget(label);
+        row->addWidget(port);
+        row->addWidget(save);
+        row->addStretch();
+        layout->addLayout(row);
+        connect(save, &QPushButton::clicked, panel, [panel, port] {
+            if (SettingsRepository::instance().set("futu_opend_port", QString::number(port->value()), "data_sources").is_err())
+                QMessageBox::warning(panel, tr("Futu OpenD"), tr("Could not save the OpenD port."));
+            else
+                datahub::DataHub::instance().clear_backoff(QStringLiteral("market:*"));
+        });
+        vl->addWidget(panel);
+    }
+
+    {
+        auto* panel = make_panel(tr("CRYPTO TRADING"));
+        auto* layout = qobject_cast<QVBoxLayout*>(panel->layout());
+        const auto add_exchange_row = [panel, layout](const QString& title, const QString& follow_label,
+                                                           const QString& default_exchange, const QString& error,
+                                                           auto read_exchange, auto save_exchange) {
+            auto* row = new QHBoxLayout;
+            row->setContentsMargins(12, 6, 12, 6);
+            auto* label = new QLabel(title, panel);
+            auto* source = new QComboBox(panel);
+            label->setBuddy(source);
+            if (!follow_label.isEmpty())
+                source->addItem(follow_label, QString{});
+            for (const auto& exchange : CryptoChartSource::sources())
+                source->addItem(exchange.toUpper(), exchange);
+            const auto selection_index = [source, read_exchange, default_exchange]() {
+                const auto selected = read_exchange();
+                const int index = selected.is_ok() ? source->findData(selected.value()) : -1;
+                return index >= 0 ? index : source->findData(default_exchange);
+            };
+            source->setCurrentIndex(selection_index());
+            row->addWidget(label);
+            row->addWidget(source, 1);
+            layout->addLayout(row);
+            connect(source, &QComboBox::currentIndexChanged, panel,
+                    [panel, source, selection_index, save_exchange, error](int index) {
+                        if (index < 0 || save_exchange(source->itemData(index).toString()).is_ok())
+                            return;
+                        const QSignalBlocker blocker(source);
+                        source->setCurrentIndex(selection_index());
+                        QMessageBox::warning(panel, tr("Data Sources"), error);
+                    });
+        };
+        add_exchange_row(tr("Trading exchange (quotes and order book)"), {}, CryptoChartSource::kDefaultTradingExchange,
+                         tr("Could not save the trading exchange."), CryptoChartSource::configured_trading_exchange,
+                         CryptoChartSource::set_trading_exchange);
+        add_exchange_row(tr("Chart data exchange"), tr("Follow trading exchange"), {},
+                         tr("Could not save the chart data exchange."), CryptoChartSource::configured,
+                         CryptoChartSource::set_source);
+
+        auto* proxy_row = new QHBoxLayout;
+        proxy_row->setContentsMargins(12, 6, 12, 6);
+        auto* proxy_label = new QLabel(tr("Public market data proxy"), panel);
+        auto* proxy = new QLineEdit(panel);
+        auto* save_proxy = new QPushButton(tr("Save"), panel);
+        const auto saved_proxy = SettingsRepository::instance().get(trading::ExchangeDaemonPool::kPublicProxySetting);
+        if (saved_proxy.is_ok())
+            proxy->setText(saved_proxy.value());
+        proxy->setPlaceholderText(tr("HTTP proxy URL (optional)"));
+        proxy_label->setBuddy(proxy);
+        proxy_row->addWidget(proxy_label);
+        proxy_row->addWidget(proxy, 1);
+        proxy_row->addWidget(save_proxy);
+        layout->addLayout(proxy_row);
+        connect(save_proxy, &QPushButton::clicked, panel, [panel, proxy]() {
+            const QString value = proxy->text().trimmed();
+            const QUrl url(value, QUrl::StrictMode);
+            if (!value.isEmpty() && (!url.isValid() || url.scheme() != QStringLiteral("http") ||
+                                     url.host().isEmpty() || !url.userInfo().isEmpty() ||
+                                     (!url.path().isEmpty() && url.path() != QStringLiteral("/")) ||
+                                     url.hasQuery() || url.hasFragment())) {
+                QMessageBox::warning(panel, tr("Data Sources"), tr("Enter an HTTP proxy URL without credentials."));
+                return;
             }
+            const auto saved = SettingsRepository::instance().set(
+                trading::ExchangeDaemonPool::kPublicProxySetting, value, QStringLiteral("data_sources"));
+            if (saved.is_ok())
+                QMessageBox::information(panel, tr("Data Sources"), tr("Restart Fincept to apply the crypto proxy."));
+            else
+                QMessageBox::warning(panel, tr("Data Sources"), tr("Could not save the crypto proxy."));
         });
         vl->addWidget(panel);
     }

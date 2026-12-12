@@ -31,13 +31,19 @@ QDate mperf_session_date(qint64 ts) {
 
 // Close of the last bar dated on/before `anchor`. When the series starts after
 // the anchor, its first bar if that is within `tolerance_days`; else NaN.
-double mperf_base_close(const QVector<MperfBar>& bars, const QDate& anchor, int tolerance_days) {
+double mperf_base_close(const QVector<MperfBar>& bars, const QDate& anchor, int tolerance_days,
+                        int max_anchor_gap_days) {
     auto it = std::upper_bound(bars.cbegin(), bars.cend(), anchor,
                                [](const QDate& d, const MperfBar& b) { return d < b.date; });
-    if (it != bars.cbegin())
-        return std::prev(it)->close;
-    if (!bars.isEmpty() && tolerance_days > 0 && bars.first().date <= anchor.addDays(tolerance_days))
-        return bars.first().close;
+    if (it != bars.cbegin()) {
+        const auto& prior = *std::prev(it);
+        return max_anchor_gap_days < 0 || prior.date.daysTo(anchor) <= max_anchor_gap_days
+                   ? prior.close : kMarketDataAbsent;
+    }
+    if ((!bars.isEmpty() && max_anchor_gap_days < 0) || bars.size() > 1) {
+        if (tolerance_days > 0 && bars.first().date <= anchor.addDays(tolerance_days))
+            return bars.first().close;
+    }
     return kMarketDataAbsent;
 }
 
@@ -49,7 +55,8 @@ double mperf_pct(double last, double base) {
 
 } // namespace
 
-PerformanceStats compute_performance(const QVector<HistoryPoint>& daily, double live_price, int periods_per_year) {
+PerformanceStats compute_performance(const QVector<HistoryPoint>& daily, double live_price, int periods_per_year,
+                                     int max_anchor_gap_days) {
     PerformanceStats s;
 
     QVector<MperfBar> bars;
@@ -83,13 +90,15 @@ PerformanceStats compute_performance(const QVector<HistoryPoint>& daily, double 
     s.last = (std::isfinite(live_price) && live_price > 0) ? live_price : bars.last().close;
 
     constexpr int kBoundaryToleranceDays = 4;
-    s.change_1w_pct = mperf_pct(s.last, mperf_base_close(bars, s.as_of.addDays(-7), 0));
-    s.change_1m_pct = mperf_pct(s.last, mperf_base_close(bars, s.as_of.addMonths(-1), 0));
-    s.change_3m_pct = mperf_pct(s.last, mperf_base_close(bars, s.as_of.addMonths(-3), 0));
-    s.change_6m_pct = mperf_pct(s.last, mperf_base_close(bars, s.as_of.addMonths(-6), 0));
-    s.change_ytd_pct =
-        mperf_pct(s.last, mperf_base_close(bars, QDate(s.as_of.year() - 1, 12, 31), kBoundaryToleranceDays));
-    s.change_1y_pct = mperf_pct(s.last, mperf_base_close(bars, s.as_of.addYears(-1), kBoundaryToleranceDays));
+    const auto move_since = [&](const QDate& anchor, int tolerance_days = 0) {
+        return mperf_pct(s.last, mperf_base_close(bars, anchor, tolerance_days, max_anchor_gap_days));
+    };
+    s.change_1w_pct = move_since(s.as_of.addDays(-7));
+    s.change_1m_pct = move_since(s.as_of.addMonths(-1));
+    s.change_3m_pct = move_since(s.as_of.addMonths(-3));
+    s.change_6m_pct = move_since(s.as_of.addMonths(-6));
+    s.change_ytd_pct = move_since(QDate(s.as_of.year() - 1, 12, 31), kBoundaryToleranceDays);
+    s.change_1y_pct = move_since(s.as_of.addYears(-1), kBoundaryToleranceDays);
 
     // 52-week range: bars dated after the one-year anchor, plus the live price.
     const QDate year_ago = s.as_of.addYears(-1);

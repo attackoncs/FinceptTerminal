@@ -18,6 +18,23 @@ namespace fincept::screens {
 // Real API endpoint paths per module (from api.fincept.in OpenAPI spec).
 const QHash<QString, QStringList>& module_endpoints() {
     static const QHash<QString, QStringList> data = {
+        {"local", {"local/day-count-fraction", "local/option-price", "local/option-greeks", "local/option-implied-vol",
+                   "local/fixed-rate-bond", "local/dcf", "local/historical-risk", "local/zero-curve",
+                   "local/interest-rate-swap", "local/black76", "local/bachelier", "local/american-option",
+                   "local/bond-yield-risk", "local/expected-credit-loss", "local/par-curve-bootstrap",
+                   "local/vasicek-historical-fit", "local/nelson-siegel-fit", "local/bank-capital-ratios",
+                   "local/curve-forward-rate", "local/dual-curve-swap", "local/irr", "local/xirr",
+                   "local/digital-option", "local/geometric-asian-option", "local/capital-stress-projection",
+                   "local/liquidity-coverage-ratio", "local/net-stable-funding-ratio", "local/lifetime-ecl-scenario",
+                   "local/zero-curve-scenario", "local/sabr-implied-vol", "local/sabr-smile-fit",
+                   "local/heston-price", "local/heston-calibrate", "local/hull-white-bond-option",
+                   "local/hull-white-calibrate", "local/hull-white-swaption", "local/hull-white-swaption-calibrate",
+                   "local/fx-implied-discount-curve", "local/cross-currency-fixed-swap",
+                   "local/zero-coupon-inflation-curve", "local/basel-operational-rwa", "local/basel-saccr-ead",
+                   "local/ifrs9-weighted-ecl", "local/ifrs9-stage-assessment", "local/basel-saccr", "local/basel-saccr-margined",
+                   "local/basel-operational-sma", "local/cross-currency-floating-swap",
+                   "local/cross-currency-basis-bootstrap", "local/cpi-lagged-fixing",
+                   "local/dated-inflation-swap-curve", "local/cpi-seasonality-adjustment"}},
         {"core",
          {"core/types/currencies",
           "core/types/frequencies",
@@ -600,6 +617,159 @@ const QHash<QString, QStringList>& module_endpoints() {
 
 const QHash<QString, QString>& QuantLibScreen::endpoint_examples() {
     static const QHash<QString, QString> map = {
+        {"local/day-count-fraction", R"({"start_date":"2024-01-01","end_date":"2024-07-01","convention":"ACT/365"})"},
+        {"local/option-price",
+         R"({"spot":100,"strike":100,"risk_free_rate":0.05,"dividend_yield":0.0,"volatility":0.2,"time_to_maturity":1.0,"option_type":"call"})"},
+        {"local/option-greeks",
+         R"({"spot":100,"strike":100,"risk_free_rate":0.05,"dividend_yield":0.0,"volatility":0.2,"time_to_maturity":1.0,"option_type":"call"})"},
+        {"local/option-implied-vol",
+         R"({"spot":100,"strike":100,"risk_free_rate":0.05,"dividend_yield":0.0,"market_price":10.4506,"time_to_maturity":1.0,"option_type":"call"})"},
+        {"local/fixed-rate-bond",
+         R"({"face_value":1000,"coupon_rate":0.05,"yield_to_maturity":0.04,"years_to_maturity":5.0,"coupon_frequency":2})"},
+        {"local/dcf",
+         R"({"cash_flows":[100,110,120,130,140],"discount_rate":0.09,"terminal_growth":0.025,"net_debt":150})"},
+        {"local/historical-risk",
+         R"({"returns":[0.01,-0.008,0.014,-0.025,0.009,0.004,-0.003,0.007,-0.012,0.006],"confidence":0.95,"periods_per_year":252})"},
+        {"local/zero-curve",
+         R"({"tenors":[1,3,5],"zero_rates":[0.02,0.03,0.04],"target_tenor":2.0})"},
+        {"local/interest-rate-swap",
+         R"({"notional":1000000,"fixed_rate":0.04,"years_to_maturity":5.0,"payment_frequency":2,"discount_rate":0.04})"},
+        {"local/black76",
+         R"({"forward":100,"strike":100,"risk_free_rate":0.05,"volatility":0.2,"time_to_maturity":1.0,"option_type":"call"})"},
+        {"local/bachelier",
+         R"({"forward":-0.01,"strike":-0.01,"risk_free_rate":0.05,"volatility":0.01,"time_to_maturity":1.0,"option_type":"call"})"},
+        {"local/american-option",
+         R"({"spot":100,"strike":100,"risk_free_rate":0.05,"dividend_yield":0.0,"volatility":0.2,"time_to_maturity":1.0,"option_type":"put","steps":401})"},
+        {"local/bond-yield-risk",
+         R"({"face_value":1000,"coupon_rate":0.05,"yield_to_maturity":0.04,"years_to_maturity":5.0,"coupon_frequency":2})"},
+        {"local/expected-credit-loss",
+         R"({"probability_of_default":0.02,"loss_given_default":0.4,"exposure_at_default":100000})"},
+        {"local/par-curve-bootstrap",
+         R"({"tenors":[0.5,1,2,3,5],"par_rates":[0.037,0.038,0.039,0.041,0.043],"payment_frequency":2})"},
+        {"local/vasicek-historical-fit",
+         R"({"short_rates":[0.05,0.047,0.045,0.046,0.044,0.042,0.043,0.041,0.042,0.04],"step_years":0.08333333333333333})"},
+        {"local/nelson-siegel-fit",
+         R"({"tenors":[0.25,1,2,5,10,30],"zero_rates":[0.024,0.028,0.031,0.037,0.039,0.04],"decay_years":2.5,"target_tenor":7})"},
+        {"local/bank-capital-ratios",
+         R"({"cet1_capital":120,"tier1_capital":140,"total_capital":180,"risk_weighted_assets":1000})"},
+        {"local/curve-forward-rate",
+         R"({"tenors":[1,2,5],"zero_rates":[0.02,0.03,0.04],"start_tenor":0.5,"end_tenor":2})"},
+        {"local/dual-curve-swap",
+         R"({"notional":1000000,"fixed_rate":0.04,"years_to_maturity":5,"payment_frequency":2,"discount_tenors":[1,3,5],)"
+         R"("discount_zero_rates":[0.025,0.029,0.032],"projection_tenors":[1,3,5],"projection_zero_rates":[0.03,0.034,0.039]})"},
+        {"local/irr", R"({"cashflows":[-95,5,5,5,105]})"},
+        {"local/xirr", R"({"cashflows":[-1000,300,400,500],"dates":["2024-01-01","2024-07-01","2025-01-01","2025-07-01"]})"},
+        {"local/digital-option",
+         R"({"spot":100,"strike":100,"time_to_maturity":1,"risk_free_rate":0.05,"dividend_yield":0.02,"volatility":0.2,)"
+         R"("option_type":"call","payoff_type":"cash","cash_payoff":10})"},
+        {"local/geometric-asian-option",
+         R"({"spot":100,"strike":100,"time_to_maturity":1,"risk_free_rate":0.05,"dividend_yield":0.02,"volatility":0.2,)"
+         R"("option_type":"call","fixing_times":[0.25,0.5,0.75,1],"past_fixings":[]})"},
+        {"local/capital-stress-projection",
+         R"({"initial_capital":120,"initial_rwa":1000,"net_capital_flows":[-15,-10,5],"rwa_changes":[50,50,-25]})"},
+        {"local/liquidity-coverage-ratio", R"({"adjusted_hqla":120,"net_cash_outflows_30d":100})"},
+        {"local/net-stable-funding-ratio", R"({"available_stable_funding":125,"required_stable_funding":110})"},
+        {"local/lifetime-ecl-scenario",
+         R"({"period_end_years":[1,2,3],"marginal_default_probabilities":[0.02,0.03,0.04],"exposures_at_default":[1000,700,400],)"
+         R"("loss_given_default":0.4,"effective_interest_rate":0.05})"},
+        {"local/zero-curve-scenario",
+         R"({"tenors":[1,2,5,10],"zero_rates":[0.02,0.03,0.04,0.042],"shock_tenors":[1,5,10],)"
+         R"("shock_bps":[10,-5,10],"start_tenor":1,"end_tenor":5})"},
+        {"local/sabr-implied-vol",
+         R"({"forward":100,"strike":105,"time_to_maturity":1,"alpha":2.0,"beta":0.5,"rho":-0.25,"nu":0.4})"},
+        {"local/sabr-smile-fit",
+         R"({"forward":100,"time_to_maturity":1,"beta":0.5,"strikes":[70,85,95,105,115,130],)"
+         R"("market_volatilities":[0.249315,0.221258,0.207493,0.197389,0.190626,0.185634]})"},
+        {"local/heston-price",
+         R"({"spot":100,"risk_free_rate":0.05,"dividend_yield":0.02,"expiry_days":365,"strike":100,"option_type":"call",)"
+         R"("initial_variance":0.04,"mean_reversion":1.7,"long_run_variance":0.05,"vol_of_vol":0.35,"correlation":-0.65})"},
+        {"local/heston-calibrate",
+         R"({"spot":100,"risk_free_rate":0.05,"dividend_yield":0.02,"quotes":[)"
+         R"({"expiry_days":180,"strike":90,"option_type":"call","market_price":13.08691377},)"
+         R"({"expiry_days":180,"strike":100,"option_type":"call","market_price":6.32243868},)"
+         R"({"expiry_days":180,"strike":110,"option_type":"call","market_price":2.13125244},)"
+         R"({"expiry_days":365,"strike":90,"option_type":"call","market_price":15.78142708},)"
+         R"({"expiry_days":365,"strike":100,"option_type":"call","market_price":9.442672},)"
+         R"({"expiry_days":365,"strike":110,"option_type":"call","market_price":4.844239},)"
+         R"({"expiry_days":730,"strike":90,"option_type":"call","market_price":19.86961133},)"
+         R"({"expiry_days":730,"strike":100,"option_type":"call","market_price":14.07628865},)"
+         R"({"expiry_days":730,"strike":110,"option_type":"call","market_price":9.41837038}]})"},
+        {"local/hull-white-bond-option",
+         R"({"curve_days":[365,730,1825,3650],"zero_rates":[0.03,0.03,0.03,0.03],"expiry_days":365,)"
+         R"("bond_maturity_days":1825,"strike":0.9,"option_type":"call","mean_reversion":0.08,"volatility":0.012})"},
+        {"local/hull-white-calibrate",
+         R"({"curve_days":[365,730,1825,3650],"zero_rates":[0.03,0.03,0.03,0.03],"quotes":[)"
+         R"({"expiry_days":365,"bond_maturity_days":730,"strike":0.9,"option_type":"call","market_price":0.0683635534},)"
+         R"({"expiry_days":365,"bond_maturity_days":1825,"strike":0.9,"option_type":"call","market_price":0.0082395639},)"
+         R"({"expiry_days":730,"bond_maturity_days":1825,"strike":0.9,"option_type":"call","market_price":0.0217763162},)"
+         R"({"expiry_days":730,"bond_maturity_days":3650,"strike":0.9,"option_type":"call","market_price":0.0024025126},)"
+         R"({"expiry_days":1825,"bond_maturity_days":3650,"strike":0.9,"option_type":"call","market_price":0.0140291719}]})"},
+        {"local/hull-white-swaption",
+         R"({"curve_days":[365,730,1825,3650],"zero_rates":[0.03,0.03,0.03,0.03],"expiry_days":365,)"
+         R"("projection_curve_days":[365,730,1825,3650],"projection_zero_rates":[0.04,0.04,0.04,0.04],)"
+         R"("swap_start_days":null,"payment_days":[730,1095,1460],"floating_payment_days":[],"floating_spread":0,)"
+         R"("fixed_day_count_basis":365,"floating_day_count_basis":365,)"
+         R"("settlement_method":"cash_par_yield","cash_settlement_days":null,"cash_compounding_frequency":1,)"
+         R"("fixed_rate":0.04,"side":"payer","mean_reversion":0.08,"volatility":0.012})"},
+        {"local/hull-white-swaption-calibrate",
+         R"({"curve_days":[365,730,1825,3650],"zero_rates":[0.03,0.03,0.03,0.03],)"
+         R"("projection_curve_days":[365,730,1825,3650],"projection_zero_rates":[0.04,0.04,0.04,0.04],"quotes":[)"
+         R"({"expiry_days":365,"payment_days":[730],"fixed_rate":0.04,"side":"payer","settlement_method":"physical","market_price":0.0047259711},)"
+         R"({"expiry_days":365,"payment_days":[730,1095,1460],"fixed_rate":0.04,"side":"payer","settlement_method":"cash_par_yield","market_price":0.0125945702},)"
+         R"({"expiry_days":730,"payment_days":[1095,1460,1825,2190],"fixed_rate":0.04,"side":"payer","settlement_method":"cash_collateralized","market_price":0.0210046012}]})"},
+        {"local/fx-implied-discount-curve",
+         R"({"spot_fx":1.1,"tenors":[0.5,1,2],"domestic_discount_factors":[0.98,0.96,0.92],"fx_forwards":[1.112,1.125,1.15]})"},
+        {"local/cross-currency-fixed-swap",
+         R"({"spot_fx":1.1,"foreign_notional":1000000,"tenors":[0.5,1,1.5,2],"domestic_discount_factors":[0.98,0.96,0.94,0.92],)"
+         R"("fx_forwards":[1.112,1.125,1.138,1.15],"foreign_coupon_rate":0.03,"domestic_coupon_rate":0.04})"},
+        {"local/zero-coupon-inflation-curve",
+         R"({"base_cpi":105,"tenors":[1,2,5,10],"inflation_swap_rates":[0.025,0.026,0.029,0.03],"target_tenor":3})"},
+        {"local/basel-operational-rwa",
+         R"({"business_indicator_eur_bn":35,"apply_internal_loss_multiplier":true,"average_annual_operational_losses_eur_bn":0.4})"},
+        {"local/basel-saccr-ead",
+         R"({"net_market_value":8,"haircut_net_collateral":12,"aggregate_add_on":10,"margined":true,"threshold":4,)"
+         R"("minimum_transfer_amount":1,"nica":2,"unmargined_ead":20})"},
+        {"local/ifrs9-weighted-ecl",
+         R"({"stage":null,"stage_assessment":{"days_past_due":35,"qualitative_sicr":false,"qualitative_default":false,)"
+         R"("credit_impaired":false},"effective_interest_rate":0.05,"scenarios":[{"weight":0.75,"losses":[)"
+         R"({"default_year":0.75,"loss_year":2,"marginal_default_probability":0.03,"cash_shortfall":1500}]},)"
+         R"({"weight":0.25,"losses":[{"default_year":1.5,"loss_year":3,"marginal_default_probability":0.08,"cash_shortfall":2000}]}]})"},
+        {"local/ifrs9-stage-assessment",
+         R"({"days_past_due":35,"qualitative_sicr":false,"qualitative_default":false,"credit_impaired":false,)"
+         R"("sicr_rebuttal_reason":"","default_rebuttal_reason":"","pd_test":{)"
+         R"("origination_pd":0.01,"current_pd":0.012,"relative_increase_threshold":2}})"},
+        {"local/basel-saccr",
+         R"({"reporting_currency":"USD","collateral":1000,"trades":[)"
+         R"({"asset_class":"fx","currency_pair":"EUR/USD","notional":100000,"direction":1,"maturity_years":0.5,"market_value":1500},)"
+         R"({"asset_class":"interest_rate","currency":"USD","notional":200000,"direction":1,"maturity_years":3,)"
+         R"("start_years":0,"end_years":3,"market_value":-400}]})"},
+        {"local/basel-saccr-margined",
+         R"({"reporting_currency":"USD","margining":"margined","margin":{"effective_mpor_business_days":10,"threshold":1000,)"
+         R"("minimum_transfer_amount":100,"nica":200,"variation_margin":1300,"unmargined_collateral":190},"trades":[)"
+         R"({"asset_class":"fx","currency_pair":"EUR/USD","notional":100000,"direction":1,"maturity_years":0.5,"market_value":1500}]})"},
+        {"local/basel-operational-sma",
+         R"({"business_indicator_eur_bn":35,"ilm_mode":"loss_based",)"
+         R"("annual_net_losses_eur_bn":[0.3,0.32,0.34,0.35,0.38,0.4,0.41,0.42,0.43,0.45]})"},
+        {"local/cross-currency-floating-swap",
+         R"({"spot_fx":1.1,"foreign_notional":1000000,"tenors":[0.5,1,1.5,2],"domestic_discount_factors":[0.98,0.96,0.94,0.92],)"
+         R"("foreign_discount_factors":[0.991,0.982,0.971,0.962],"domestic_forward_rates":[0.041,0.04,0.039,0.038],)"
+         R"("foreign_forward_rates":[0.029,0.03,0.031,0.032],"foreign_basis_bps":10})"},
+        {"local/cross-currency-basis-bootstrap",
+         R"({"spot_fx":1.1,"tenors":[0.5,1,1.5,2],"domestic_discount_factors":[0.98,0.96,0.94,0.92],)"
+         R"("domestic_forward_rates":[0.041,0.04,0.039,0.038],"foreign_forward_rates":[0.029,0.03,0.031,0.032],)"
+         R"("foreign_par_basis_bps":[-10,-8,-6,-4]})"},
+        {"local/cpi-lagged-fixing",
+         R"({"observation_date":"2025-04-16","observation_lag_months":3,"interpolation":"linear",)"
+         R"("historical_months":["2025-01","2025-02"],"historical_cpi":[300,303]})"},
+        {"local/dated-inflation-swap-curve",
+         R"({"start_date":"2025-04-16","observation_lag_months":3,"interpolation":"linear",)"
+         R"("historical_months":["2025-01","2025-02"],"historical_cpi":[300,303],)"
+         R"("quote_maturities":["2026-04-16","2027-04-16","2029-04-16"],"inflation_swap_rates":[0.025,0.027,0.029],)"
+         R"("target_maturity_date":"2028-04-16","fixed_rate":0.028,"notional":1000000,"discount_factor":0.9,)"
+         R"("seasonality_factors":[1,1,1,1,1,1,1,1,1,1,1,1]})"},
+        {"local/cpi-seasonality-adjustment",
+         R"({"base_month":"2025-01","target_months":["2025-02","2025-07","2026-01"],"trend_cpi":[300.5,303.0,306.0],)"
+         R"("seasonality_factors":[1.0,1.001,1.002,1.003,1.004,1.003,1.002,1.001,1.0,0.999,0.998,0.999]})"},
         // core/types
         {"core/types/money/create", R"({"amount":100,"currency":"USD"})"},
         {"core/types/money/convert", R"({"amount":100,"from_currency":"USD","to_currency":"EUR","rate":0.92})"},

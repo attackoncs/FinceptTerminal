@@ -222,6 +222,7 @@ class EquityTradingScreen : public QWidget, public IGroupLinked, public IStatefu
     void install_shortcuts();
     // Command-bar actions (BUY / SELL / TICKET / ACCOUNTS / WATCHLIST …).
     void on_bar_action(const QString& id);
+    void choose_market_feed();
     // BUY / SELL from the bar or B / S: the ticket on that side, reachable at every width.
     void open_ticket_side(bool is_buy);
     // Width class changed (EquityWorkspace): depth levels, ticket reachability.
@@ -338,11 +339,9 @@ class EquityTradingScreen : public QWidget, public IGroupLinked, public IStatefu
     QString broker_id_for_focused() const;
 
     // ── Market-data source: focused broker stream, or the public fallback ──
-    // Every price on this screen comes from ONE source at a time. With a usable
-    // broker stream (EquityPublicFeed::assess_broker_feed) it is the broker; with
-    // none — no account, no credentials, expired token, broker refusing market
-    // data, dropped session — it is the public (delayed Yahoo) feed, so the screen
-    // is never blank. sync_market_feed() is the single switch point: re-run on
+    // Automatic mode prefers the focused broker and falls back to shared market data.
+    // The user can display shared market data even when the broker feed is usable.
+    // sync_market_feed() is the single switch point: re-run on
     // focus / connection / credential / visibility changes; idempotent.
     // `fetch_on_switch` = re-request broker chart/depth when switching TO the
     // broker (callers that fetch themselves right after pass false).
@@ -531,7 +530,8 @@ class EquityTradingScreen : public QWidget, public IGroupLinked, public IStatefu
 
     // ── Market-data source state (see sync_market_feed) ──
     equity::EquityPublicFeed* public_feed_ = nullptr;
-    bool public_mode_ = false; // true: market data on screen is the public fallback
+    bool public_mode_ = false; // true: market data on screen comes from the shared feed
+    bool prefer_shared_market_data_ = false;
     equity::EquityPublicFeed::BrokerAssessment feed_state_;
     // A token session that just dropped usually reconnects within seconds: keep the
     // broker as the source for this grace period before falling back.

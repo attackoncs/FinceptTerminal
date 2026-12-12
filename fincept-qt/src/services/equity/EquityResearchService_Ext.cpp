@@ -291,9 +291,15 @@ void EquityResearchService::fetch_price_history(const QString& symbol, const QSt
         done(false, {}, tr("No symbol to download."));
         return;
     }
+    const auto* source = equity_market_data_source(market_data_provider(MarketDataKind::History));
+    if (!source->intraday && interval != QLatin1String("1d")) {
+        done(false, {}, tr("%1 provides daily bars in Equity Research. Select the 1d interval.")
+                            .arg(QLatin1String(source->name)));
+        return;
+    }
     // CSV export and intraday charts share the selected provider.
     const auto revision = market_data_revision_;
-    run_market_data({"historical_period", sym, period, interval},
+    run_market_data(MarketDataKind::History, {"historical_period", sym, period, interval},
                     [this, sym, period, interval, revision, done](bool ok, const QString& out, const QString&) {
                         if (revision != market_data_revision_) {
                             done(false, {}, tr("The market data provider changed. Please retry."));

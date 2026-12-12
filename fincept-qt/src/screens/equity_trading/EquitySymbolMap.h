@@ -11,11 +11,16 @@
 // callers already find it.
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QHash>
+#include <QTimeZone>
 #include <QRegularExpression>
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QVector>
+
+#include <algorithm>
 
 namespace fincept::screens::equity {
 
@@ -235,6 +240,67 @@ inline PublicHistorySpec public_history_spec(const QString& tf) {
     if (tf == QLatin1String("1d"))
         return {QStringLiteral("2y"), QStringLiteral("1d"), 24 * 60 * kMin, false};
     return {QStringLiteral("1y"), QStringLiteral("1d"), 24 * 60 * kMin, false};
+}
+
+// Always choose the date in the listing's time zone, not the workstation's.
+inline QDate history_session_date(const QString& ticker, qint64 before_ms) {
+    if (before_ms <= 0 || ticker.isEmpty())
+        return {};
+    static const QTimeZone hk("Asia/Hong_Kong"), cn("Asia/Shanghai"), us("America/New_York");
+    const auto symbol = ticker.toUpper();
+    const bool hong_kong = symbol.endsWith(".HK") || symbol.startsWith("HK.") || symbol == "^HSI" ||
+                           symbol == "^HSCE" || symbol == "^HSTECH";
+    const bool mainland = symbol.endsWith(".SS") || symbol.endsWith(".SZ") || symbol.endsWith(".SH") ||
+                          symbol.startsWith("SH.") || symbol.startsWith("SZ.");
+    const auto& zone = hong_kong ? hk : mainland ? cn : us;
+    return QDateTime::fromMSecsSinceEpoch(before_ms, zone).date();
+}
+
+inline QString longbridge_history_page(const QString& ticker, qint64 before_ms) {
+    const auto end = history_session_date(ticker, before_ms).addDays(-1);
+    return end.isValid() ? QStringLiteral("lb") + end.toString(QStringLiteral("yyyyMMdd")) : QString{};
+}
+
+inline QString futu_history_page(const QString& ticker, qint64 before_ms, const PublicHistorySpec& spec) {
+    const auto first = history_session_date(ticker, before_ms);
+    if (!first.isValid())
+        return {};
+    // A partial week must not reappear as a second candle for the same week.
+    const auto end = first.addDays(spec.interval == QLatin1String("1wk") ? -first.dayOfWeek() : -1);
+    return end.isValid() ? QStringLiteral("ft") + end.toString(QStringLiteral("yyyyMMdd")) : QString{};
+}
+
+// Other providers and Longbridge daily/weekly histories use widening period topics.
+inline QString older_history_period(const PublicHistorySpec& spec) {
+    if (spec.interval == QLatin1String("1m"))
+        return {};
+    if (spec.period == QLatin1String("1mo"))
+        return QStringLiteral("3mo");
+    if (spec.period == QLatin1String("3mo") && spec.interval == QLatin1String("60m"))
+        return QStringLiteral("6mo");
+    if (spec.period == QLatin1String("6mo"))
+        return QStringLiteral("1y");
+    if (spec.period == QLatin1String("1y"))
+        return QStringLiteral("2y");
+    if (spec.intraday)
+        return {};
+    if (spec.period == QLatin1String("2y"))
+        return QStringLiteral("5y");
+    if (spec.period == QLatin1String("5y"))
+        return QStringLiteral("10y");
+    if (spec.period == QLatin1String("10y"))
+        return QStringLiteral("max");
+    return {};
+}
+
+// A wide cached response may have stale prices. Only take its older prefix.
+template <typename Candle>
+QVector<Candle> history_with_prefix(const QVector<Candle>& older, const QVector<Candle>& latest) {
+    if (latest.isEmpty() || older.isEmpty() || older.first().timestamp >= latest.first().timestamp)
+        return latest;
+    const auto end = std::lower_bound(older.cbegin(), older.cend(), latest.first().timestamp,
+                                      [](const Candle& bar, qint64 stamp) { return bar.timestamp < stamp; });
+    return older.first(end - older.cbegin()) + latest;
 }
 
 } // namespace fincept::screens::equity

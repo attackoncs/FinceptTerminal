@@ -215,6 +215,10 @@ def _error_from(e: BaseException):
     return error_envelope(f'{type(e).__name__}: {e}', 'ENGINE', traceback_text=traceback.format_exc())
 
 
+from base.configured_history import use_configured_history
+
+
+@use_configured_history
 def dispatch(command: str, args: dict) -> dict:
     import fe_engine as E
     simple = {'test_import': lambda a: {'success': True, 'version': E.ENGINE_VERSION, 'engine': 'fincept',

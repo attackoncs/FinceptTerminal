@@ -20,6 +20,7 @@
 #include "screens/equity_trading/EquityTickerBar.h"
 #include "screens/equity_trading/EquityTradingScreen.h"
 #include "screens/equity_trading/EquityWatchlist.h"
+#include "services/markets/MarketDataService.h"
 #include "trading/AccountManager.h"
 #include "trading/BrokerRegistry.h"
 #include "trading/BrokerTopic.h"
@@ -454,6 +455,7 @@ void EquityTradingScreen::on_stream_candles_for_symbol(const QString& account_id
         return;
     }
     chart_pending_key_.clear();   // answered — disarms the last-resort watchdog
+    chart_->set_strategy_market(symbol, selected_exchange_);
     chart_->set_candles(candles); // also hides the loading overlay
     chart_symbol_ = chart_key();
 }
@@ -659,6 +661,7 @@ void EquityTradingScreen::wire_public_feed() {
                                              const QVector<BrokerCandle>& candles) {
         if (!is_current(sym, tf))
             return;
+        chart_->set_strategy_market(sym, selected_exchange_);
         chart_->set_candles(candles); // hides the status overlay
         chart_symbol_ = chart_key();
     };
@@ -678,6 +681,20 @@ void EquityTradingScreen::wire_public_feed() {
                             no_data ? tr("NO DATA · %1 · %2").arg(sym, tf) : tr("CHART UNAVAILABLE · %1").arg(sym),
                             reason);
     };
+    sinks.chart_page_stopped = [this](bool retry) {
+        if (!public_mode_)
+            return;
+        if (retry)
+            chart_->history_retry();
+        else
+            chart_->history_exhausted();
+    };
+    connect(chart_, &EquityChartPanel::older_history_requested, this, [this](qint64 before_ms) {
+        if (public_mode_ && chart_symbol_ == chart_key())
+            public_feed_->request_older(before_ms);
+        else
+            chart_->history_exhausted();
+    });
     public_feed_->set_sinks(std::move(sinks));
 }
 
@@ -705,11 +722,11 @@ void EquityTradingScreen::sync_market_feed(bool fetch_on_switch) {
         feed_grace_expired_ = false;
     }
 
-    bool want_public = !feed_state_.usable();
+    bool want_public = prefer_shared_market_data_ || !feed_state_.usable();
     // A token session that just dropped (socket closed) usually reconnects within
     // seconds — flipping the whole screen to Yahoo and back on every blip would
     // blank it twice. Keep the broker for a grace period first.
-    if (want_public && !public_mode_ && dropped_session && !feed_grace_expired_) {
+    if (!prefer_shared_market_data_ && want_public && !public_mode_ && dropped_session && !feed_grace_expired_) {
         if (feed_grace_timer_ && !feed_grace_timer_->isActive())
             feed_grace_timer_->start();
         want_public = false;
@@ -718,7 +735,7 @@ void EquityTradingScreen::sync_market_feed(bool fetch_on_switch) {
     if (want_public != public_mode_) {
         public_mode_ = want_public;
         LOG_INFO(TAG, QString("Market data source -> %1 (account '%2')")
-                          .arg(public_mode_ ? QStringLiteral("public feed (Yahoo, delayed): ") + public_feed_reason()
+                          .arg(public_mode_ ? QStringLiteral("shared market data: ") + public_feed_reason()
                                             : QStringLiteral("broker stream"),
                                focused_account_id_));
         reset_market_views(); // never show one source's numbers under the other
@@ -753,8 +770,12 @@ void EquityTradingScreen::sync_market_feed(bool fetch_on_switch) {
 
 void EquityTradingScreen::reset_market_views() {
     watchlist_->clear_quotes();
+    quote_detail_.clear();
+    quote_rx_ms_.clear();
     ticker_bar_->clear_quote();
     ticker_bar_->setToolTip(QString());
+    if (snapshot_)
+        snapshot_->set_waiting(display_of(selected_symbol_), tr("Waiting for a quote…"));
     // A "no live quotes" verdict belongs to the previous source.
     broker_quote_seen_ = false;
     broker_quote_refusal_.clear();
@@ -763,6 +784,7 @@ void EquityTradingScreen::reset_market_views() {
     orderbook_symbol_.clear();
     current_price_ = 0.0;
     order_entry_->set_current_price(0.0);
+    order_entry_->set_price_source(simulated_on_delayed_prices());
     chart_->clear_candles();
     chart_symbol_.clear();
     chart_pending_key_.clear();
@@ -870,8 +892,12 @@ QString EquityTradingScreen::chart_key() const {
 }
 
 QString EquityTradingScreen::chart_source_label() const {
-    if (public_mode_)
-        return tr("Yahoo Finance (delayed public data)");
+    if (public_mode_ && chart_) {
+        const auto target = public_target(selected_symbol_);
+        const auto spec = equity::EquityPublicFeed::history_spec(chart_->current_timeframe());
+        return tr("Shared chart data (source: %1)")
+            .arg(services::MarketDataService::history_source_name(target.yahoo, spec.interval));
+    }
     return feed_state_.broker_name.isEmpty() ? tr("The broker") : feed_state_.broker_name;
 }
 
@@ -904,7 +930,7 @@ QString EquityTradingScreen::public_feed_reason() const {
         case Status::Disconnected:
             return tr("%1 is disconnected").arg(name);
         case Status::Usable:
-            break;
+            return tr("shared market data selected");
     }
     return tr("the broker feed is not available");
 }
@@ -933,8 +959,8 @@ void EquityTradingScreen::update_feed_notices() {
     } else if (local_paper) {
         order_entry_->set_broker_notice(
             tr("PAPER · DELAYED PRICES"),
-            tr("No live broker feed: %1. Paper orders now fill on delayed public prices (Yahoo Finance, typically "
-               "15 min) — simulated, as always. Reconnect the broker in ACCOUNTS for live prices.")
+            tr("Shared market data: %1. Paper orders fill on eligible shared quotes and may use delayed prices. "
+               "Choose Automatic in DATA SOURCE to use the broker feed when available.")
                 .arg(public_feed_reason()),
             /*blocking=*/false);
     } else if (feed_state_.status == Status::NoCredentials) {
@@ -950,9 +976,9 @@ void EquityTradingScreen::update_feed_notices() {
         // Expired token / refused market data / dropped socket: the order path may
         // still work (or the broker answers with its own error) — inform, never
         // block a trader who may need to exit a position.
-        order_entry_->set_broker_notice(tr("NO LIVE MARKET DATA"),
-                                        tr("Prices here are delayed Yahoo Finance data: %1. Orders still go to the "
-                                           "broker and may be rejected until it is reconnected in ACCOUNTS.")
+        order_entry_->set_broker_notice(tr("SHARED MARKET DATA"),
+                                        tr("The displayed prices may be delayed: %1. Orders go to the focused broker "
+                                           "account.")
                                             .arg(public_feed_reason()),
                                         /*blocking=*/false);
     }
@@ -960,9 +986,8 @@ void EquityTradingScreen::update_feed_notices() {
     // ── Depth ──
     // A broker that gives no live quotes keeps its reason here too, so a later
     // notice refresh does not turn it back into a bare "No depth data".
-    orderbook_->set_empty_message(public_mode_ ? tr("Market depth needs a live broker connection.\n\nPrices on this "
-                                                    "screen are delayed public data from Yahoo Finance. Connect a "
-                                                    "broker in ACCOUNTS for live depth.")
+    orderbook_->set_empty_message(public_mode_ ? tr("Market depth needs the live broker feed. Choose Automatic in "
+                                                    "DATA SOURCE and connect a broker in ACCOUNTS.")
                                   : broker_quote_refusal_.isEmpty()
                                       ? QString()
                                       : tr("No market depth for %1.\n\n%2").arg(selected_symbol_, broker_quote_refusal_));
@@ -989,9 +1014,8 @@ void EquityTradingScreen::update_feed_notices() {
                        "broker in ACCOUNTS.");
     bottom_panel_->set_empty_notice(account_text, tape_text);
 
-    // ── ACCOUNTS: the obvious next step while on public data (not on the paper
-    // account, where public data is the normal, working state) ──
-    const bool accent = public_mode_ && !focused_is_builtin();
+    // Accent ACCOUNTS only if reconnecting could restore automatic broker data.
+    const bool accent = public_mode_ && !prefer_shared_market_data_ && !focused_is_builtin();
     if (cmd_bar_ && accent != accounts_btn_accented_) {
         accounts_btn_accented_ = accent;
         // The shared bar paints the role from the live theme: a repaint, no stylesheet.

@@ -98,6 +98,13 @@ _DAYS = {
     "1d": 1, "5d": 5, "1mo": 31, "3mo": 92, "6mo": 183,
     "1y": 365, "2y": 730, "5y": 1826, "10y": 3652,
 }
+_SHARED_INDICES = {
+    "^GSPC": "I:SPX",
+    "^IXIC": "I:COMP",
+    "^DJI": "I:DJI",
+    "^NDX": "I:NDX",
+    "^VIX": "I:VIX",
+}
 
 
 def _research_ticker(symbol):
@@ -150,12 +157,15 @@ def _research_info(symbol, ticker):
     }
 
 
-def _research_history(ticker, period, interval):
-    if interval not in _INTERVALS or (period not in _DAYS and period != "max"):
+def _research_history(ticker, period, interval, date_range=None):
+    if interval not in _INTERVALS or (date_range is None and period not in _DAYS and period != "max"):
         return {"error": "Unsupported Massive history period or interval."}
     multiplier, timespan = _INTERVALS[interval]
     today = date.today()
-    if timespan in ("minute", "hour"):
+    if date_range is not None:
+        start, today = date_range
+        starts = [start]
+    elif timespan in ("minute", "hour"):
         # Preserve the export dialog's 60-day intraday bound. Widen the initial
         # 1D/5D request to cover weekends, then keep the latest available sessions.
         cap = 60
@@ -168,7 +178,8 @@ def _research_history(ticker, period, interval):
         starts = [today - timedelta(days=_DAYS[period])]
     for start in starts:
         path = f"/v2/aggs/ticker/{ticker}/range/{multiplier}/{timespan}/{start}/{today}"
-        response = _make_request(_MASSIVE + path, {"adjusted": "true", "sort": "asc", "limit": 50000})
+        response = _make_request(_MASSIVE + path, {"adjusted": "false" if date_range else "true",
+                                                  "sort": "asc", "limit": 50000})
         if "timeframe" not in response.get("error", "").lower():
             break
     rows = []
@@ -181,7 +192,7 @@ def _research_history(ticker, period, interval):
             break
         next_url = urlsplit(response["next_url"])
         cursor = dict(parse_qsl(next_url.query)).get("cursor")
-        if next_url.path != path or not cursor or cursor in seen_cursors:
+        if next_url.path != path or not cursor or cursor in seen_cursors or len(seen_cursors) >= 50:
             return {"error": "Massive returned an invalid history cursor."}
         seen_cursors.add(cursor)
         response = _make_request(_MASSIVE + path, {"cursor": cursor})
@@ -202,6 +213,13 @@ def _research_history(ticker, period, interval):
     ]
 
 
+def history_range(symbol, start, end, interval):
+    ticker = _SHARED_INDICES.get(symbol) or _research_ticker(symbol)
+    if not ticker:
+        return {"error": "Massive does not cover this symbol.", "code": "unsupported"}
+    return _research_history(ticker, "range", interval, (start, end))
+
+
 def _research_data(command, symbol, *args):
     ticker = _research_ticker(symbol)
     if not ticker:
@@ -216,6 +234,33 @@ def _research_data(command, symbol, *args):
     return {"error": f"Unknown research command: {command}"}
 
 
+def _shared_market_data(command, symbol, *args):
+    ticker = _SHARED_INDICES.get(symbol)
+    if ticker is None:
+        return _research_data("research_" + command, symbol, *args)
+    if command == "historical_period":
+        return _research_history(ticker, *args)
+    if command == "info":
+        return _research_info(symbol, ticker)
+    if command != "quote":
+        return {"error": "Unsupported Massive index operation.", "code": "unsupported"}
+    response = _make_request(f"{_MASSIVE}/v3/snapshot/indices", {"ticker": ticker})
+    if "error" in response:
+        return response
+    for item in response.get("results") or []:
+        if item.get("ticker") != ticker or not isinstance(item.get("value"), (int, float)):
+            continue
+        session = item.get("session") or {}
+        return {
+            "symbol": symbol, "name": item.get("name"), "quote_type": "INDEX",
+            "price": item["value"], "timestamp": (item.get("last_updated") or 0) // 1_000_000_000,
+            "open": session.get("open"), "high": session.get("high"), "low": session.get("low"),
+            "change": session.get("change"), "change_percent": session.get("change_percent"),
+            "previous_close": session.get("previous_close"),
+        }
+    return _NO_DATA
+
+
 def main(args=None):
     if args is None:
         args = sys.argv[1:]
@@ -225,7 +270,9 @@ def main(args=None):
     command = args[0]
     result = {"error": f"Unknown command: {command}"}
 
-    if command.startswith("research_"):
+    if command.startswith("shared_"):
+        result = _shared_market_data(command.removeprefix("shared_"), *args[1:])
+    elif command.startswith("research_"):
         result = _research_data(*args)
     elif command == "aggregates":
         ticker = args[1] if len(args) > 1 else "AAPL"

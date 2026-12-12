@@ -204,11 +204,17 @@ void StrategyOptimizeDialog::on_result(const QJsonObject& result) {
     run_btn_->setText(tr("RUN SWEEP"));
     progress_->setVisible(false);
     result_ = result;
-    status_->setText(tr("%1 in-sample bars, %2 out-of-sample bars%3.")
+    QString summary = tr("%1 in-sample bars, %2 out-of-sample bars%3.")
                          .arg(result.value(QStringLiteral("bars_in_sample")).toInt())
                          .arg(result.value(QStringLiteral("bars_out_of_sample")).toInt())
                          .arg(result.value(QStringLiteral("costs_applied")).toBool() ? tr(", net of costs")
-                                                                                     : tr(", GROSS (no costs)")));
+                                                                                     : tr(", GROSS (no costs)"));
+    const QString source = result.value(QStringLiteral("data_source")).toString();
+    if (!source.isEmpty()) {
+        const bool raw = result.value(QStringLiteral("data_adjustment")).toString() == QLatin1String("unadjusted");
+        summary += QLatin1Char(' ') + (raw ? tr("Data: %1 (unadjusted).").arg(source) : tr("Data: %1.").arg(source));
+    }
+    status_->setText(summary);
     show_metric();
 
     const QJsonObject b = result.value(QStringLiteral("best")).toObject();

@@ -41,6 +41,7 @@ except ImportError:
 
 _stdout_write = sys.stdout.write
 _stdout_flush  = sys.stdout.flush
+_waiting_for_feed = None
 
 # Dedicated executor for the blocking sys.stdin.readline() in the stdin command
 # loop. It is NOT asyncio's default executor on purpose: a readline() parked at
@@ -54,8 +55,15 @@ _stdin_executor = _ThreadPoolExecutor(max_workers=1, thread_name_prefix="stdin-r
 
 def emit(obj):
     """Write a JSON line to stdout and flush immediately."""
+    global _waiting_for_feed
     try:
         _stdout_write(_dumps(obj) + "\n")
+        if _waiting_for_feed is not None and (
+            (obj.get("type") == "ticker" and obj.get("last"))
+            or (obj.get("type") == "orderbook" and obj.get("bids") and obj.get("asks"))
+        ):
+            _stdout_write(_dumps(_waiting_for_feed) + "\n")
+            _waiting_for_feed = None
         _stdout_flush()
     except Exception:
         pass
@@ -693,6 +701,7 @@ async def stdin_command_loop(exchange, exchange_id, caps, ticker_cache, state):
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 async def main():
+    global _waiting_for_feed
     if len(sys.argv) < 3:
         emit({"type": "error",
               "message": "Usage: ws_stream.py <exchange_id> <symbol> [symbols...]"})
@@ -740,11 +749,23 @@ async def main():
     # 10 s per REST request, with retries on a hung connection
     # (install_get_retry). The old 30 s budget meant one stalled connection —
     # common to Kraken on some networks — kept the screen dark for minutes.
+    # aiohttp reads WSS_PROXY independently from HTTPS_PROXY.
+    if not (os.environ.get("WSS_PROXY") or os.environ.get("wss_proxy")):
+        https_proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
+        if https_proxy:
+            os.environ["wss_proxy"] = https_proxy
+    public_proxy = os.environ.get("FINCEPT_CRYPTO_PUBLIC_PROXY")
     exchange = exchange_class({
         "enableRateLimit": True,
         "timeout":         10000,
+        "aiohttp_trust_env": True,
+        "https_proxy":     public_proxy,
+        "wss_proxy":       public_proxy,
         "options":         {"defaultType": default_type},
     })
+    # Older CCXT releases still use OKX's retired WebSocket port.
+    if exchange_id == "okx" and exchange.urls["api"].get("ws") == "wss://ws.okx.com:8443/ws/v5":
+        exchange.urls["api"]["ws"] = "wss://ws.okx.com/ws/v5"
     from exchange_client import (load_cached_market_data, save_markets_cache,
                                  apply_cached_markets, install_get_retry)
     install_get_retry(exchange)
@@ -780,10 +801,7 @@ async def main():
     cached_markets, cached_currencies = load_cached_market_data(exchange_id)
     if cached_markets and cached_currencies:
         markets_ready = apply_cached_markets(exchange, cached_markets, cached_currencies)
-    if markets_ready:
-        emit({"type": "status", "connected": True,
-              "exchange": exchange_id, "symbols": all_symbols})
-    else:
+    if not markets_ready:
         MAX_RETRIES = 5
         for attempt in range(1, MAX_RETRIES + 1):
             try:
@@ -809,8 +827,8 @@ async def main():
                   "symbols": all_symbols, "message": "load_markets failed — giving up"})
             await exchange.close()
             sys.exit(1)
-        emit({"type": "status", "connected": True,
-              "exchange": exchange_id, "symbols": all_symbols})
+    _waiting_for_feed = {"type": "status", "connected": True,
+                         "exchange": exchange_id, "symbols": all_symbols}
 
     caps = get_exchange_caps(exchange)
 
